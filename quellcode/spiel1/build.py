@@ -17,7 +17,7 @@ html = f'''<!DOCTYPE html>
 <body>
 <div class="lade"><i></i></div>
 <canvas id="cv"></canvas>
-<script src="../config.js"></script>
+<script src="../config.js?v=1796930750"></script>
 <script>
 {js}
 </script>
