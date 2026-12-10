@@ -308,7 +308,8 @@ const KALK_ONLINE = (() => {
   const cfg = (typeof window !== 'undefined' && window.KALK_CONFIG) || {};
   const url = (cfg.supabaseUrl || '').replace(/\/$/, ''), key = cfg.supabaseKey || '';
   const an = !!(url && key);
-  const kopf = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+  const kopf = { apikey: key, 'Content-Type': 'application/json' };
+  if (/^eyJ/.test(key)) kopf.Authorization = 'Bearer ' + key; /* alte JWT-Schlüssel; neue sb_publishable-Schlüssel nur als apikey */
   const NEIN = ['arsch', 'fick', 'fuck', 'hure', 'nazi', 'hitler', 'nutte', 'wichs', 'schlampe', 'fotze', 'missgeburt', 'spast', 'bitch', 'cunt', 'nigg', 'neger', 'kanake', 'schwuchtel', 'penis', 'vagina', 'porn'];
   function sauber(n) {
     let s = String(n || '').normalize('NFC').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
