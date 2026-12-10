@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#06223f">
+<title>Kalkstapel · Spiel 2 · Schaefer Kalk (Fan-Nachbau)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--blau:#0460ad;--cyan:#70ceec;--cyan-h:#b4e8f7;--cyan-d:#3fa9cf;--nacht:#06223f;--nacht-2:#0a2f54;--nacht-3:#124272;--kalk:#f4f2ec;--gelb:#ffd21f;--gruen:#7ad36f;--gedimmt:#b9cde0;--pixel:"Press Start 2P",ui-monospace,Consolas,monospace;--schrift:"Jersey 15",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--nacht);color:var(--kalk);font-family:var(--schrift);overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;font-size:16px}
+body{background:radial-gradient(ellipse at 50% 40%,#0a2f54 0,#06223f 65%)}
+#cv{position:fixed;display:block;touch-action:none;image-rendering:auto;box-shadow:0 0 0 3px #000,0 10px 0 3px #00000059}
+.rahmen{background:var(--nacht);box-shadow:0 0 0 3px #000,0 6px 0 3px #00000059}
+.versteckt{display:none!important}
+#karte{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,380px);max-height:88vh;overflow:auto;padding:18px 18px 16px;z-index:20;border-top:4px solid var(--cyan);line-height:1.45;user-select:text;-webkit-user-select:text}
+#karte.breit{width:min(94vw,560px)}
+#karte.titel{background:rgba(6,34,63,.94)}
+#karte p{margin:8px 0}
+#karte a{color:var(--cyan-h)}
+.logo{font-family:var(--pixel);font-weight:900;font-size:40px;letter-spacing:2px;line-height:1;text-align:center;margin:4px 0 2px;text-shadow:3px 3px 0 #000}
+.logo span:first-child{color:var(--kalk)}.logo span:last-child{color:var(--cyan)}
+.unter{font-family:var(--pixel);font-weight:700;color:var(--cyan);font-size:12px;letter-spacing:1px;text-align:center;margin:0 0 10px!important}
+.fein{font-size:13px;color:var(--gedimmt)}
+.hinweis{font-size:11px;color:#8aa3bb;margin-top:12px!important}
+kbd{font-family:var(--pixel);font-size:11px;background:var(--nacht-3);border-radius:3px;padding:1px 5px;margin:0 2px;box-shadow:0 2px 0 #000;white-space:nowrap}
+.reihe{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.reihe.klein{margin-top:10px}
+.knopf{font-family:var(--pixel);font-weight:700;color:#033f73;background:var(--cyan);border:0;cursor:pointer;text-transform:uppercase;padding:11px 14px 10px;font-size:13px;line-height:1.2;box-shadow:inset -4px -4px 0 var(--cyan-d),inset 4px 4px 0 var(--cyan-h),0 0 0 3px #000;touch-action:manipulation}
+.knopf:active{transform:translateY(2px)}
+.knopf.gross{font-size:15px;padding:13px 18px 12px}
+.knopf.zweit{background:var(--nacht-3);color:var(--kalk);box-shadow:inset -3px -3px 0 #0a2f54,inset 3px 3px 0 #1d5a94,0 0 0 3px #000;font-size:12px}
+.kbd{font-size:10px;opacity:.7;margin-left:6px;background:#00000022;padding:1px 4px}
+.npc{display:flex;gap:12px;align-items:flex-start;background:var(--kalk);color:#14212c;padding:10px;box-shadow:0 0 0 3px #000}
+.npc img{width:64px;height:64px;image-rendering:pixelated;box-shadow:0 0 0 3px #000;flex:none}
+.npc b{font-family:var(--pixel);font-size:11px;color:var(--blau)}
+.npc p{margin:4px 0 0!important;font-size:14px}
+.fakt{background:var(--nacht-2);padding:10px 12px;margin-top:12px;font-size:14px;border-left:4px solid var(--gelb)}
+.fakt b{color:var(--gelb)}
+.beruf{font-size:14px}
+.gross-zahl{font-family:var(--pixel);font-weight:900;font-size:40px;text-align:center;color:var(--gelb);text-shadow:3px 3px 0 #000;line-height:1}
+.gross-zahl small{display:block;font-size:12px;color:var(--cyan);text-shadow:none;margin-top:4px}
+.werte{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 4px}
+.werte span{background:var(--nacht-2);padding:6px 4px;text-align:center;font-size:11px;color:var(--gedimmt)}
+.werte b{display:block;font-family:var(--pixel);font-size:15px;color:var(--kalk)}
+.name{margin-top:10px}.name label{font-size:13px;color:var(--gedimmt)}
+.name input{font:inherit;font-family:var(--pixel);font-size:16px;padding:9px 10px;border:0;background:var(--kalk);color:#14212c;box-shadow:0 0 0 3px #000;width:150px}
+.beste{margin:8px 0;padding:0;list-style:none;counter-reset:p}
+.beste li{display:grid;grid-template-columns:24px 1fr auto;gap:2px 8px;padding:6px 8px;background:var(--nacht-2);margin-bottom:4px;counter-increment:p;font-family:var(--pixel)}
+.beste li::before{content:counter(p) ".";color:var(--cyan);grid-row:span 2}
+.beste li small{grid-column:2/4;font-size:11px;color:var(--gedimmt);font-family:var(--schrift)}
+.beste li.neu{background:var(--blau);box-shadow:0 0 0 2px var(--gelb)}
+.berufe{display:grid;gap:8px;margin-top:8px}
+.beruf-k{display:block;background:var(--nacht-2);padding:10px 12px;color:var(--kalk)!important;text-decoration:none;border-left:4px solid var(--cyan)}
+.beruf-k:hover{background:var(--nacht-3)}
+.beruf-k b{font-size:14px}.beruf-k small{float:right;color:var(--gelb);font-family:var(--pixel)}
+.beruf-k span{display:block;font-size:13px;color:var(--gedimmt);margin-top:3px}
+#oben{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;display:flex;gap:8px;z-index:15}
+#oben button{font-family:var(--pixel);font-size:16px;width:40px;height:40px;border:0;color:var(--cyan);cursor:pointer}
+/* Touch-Steuerung */
+#steuer{position:fixed;z-index:12;display:grid;gap:10px;touch-action:none}
+#steuer button{font-family:var(--pixel);font-weight:900;font-size:22px;border:0;color:var(--kalk);background:var(--nacht-3);box-shadow:inset -4px -4px 0 #0a2f54,inset 4px 4px 0 #1d5a94,0 0 0 3px #000;touch-action:none;display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1}
+#steuer button small{font-size:9px;margin-top:3px;color:var(--cyan)}
+#steuer button.aktiv{background:var(--blau);transform:translateY(2px)}
+#steuer button.haupt{background:var(--cyan);color:#033f73;box-shadow:inset -4px -4px 0 var(--cyan-d),inset 4px 4px 0 var(--cyan-h),0 0 0 3px #000}
+body.hoch #steuer{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));height:130px;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr}
+body.hoch [data-k=links]{grid-column:1;grid-row:2}body.hoch [data-k=runter]{grid-column:2;grid-row:2}body.hoch [data-k=rechts]{grid-column:3;grid-row:2}
+body.hoch [data-k=halten]{grid-column:1;grid-row:1}body.hoch [data-k=hart]{grid-column:2/4;grid-row:1}
+body.hoch [data-k=drehL]{grid-column:4;grid-row:1/3}body.hoch [data-k=dreh]{grid-column:5;grid-row:1/3}
+body.quer #steuer{inset:0;pointer-events:none;display:block}
+body.quer #steuer button{position:absolute;pointer-events:auto;width:64px;height:58px}
+body.quer [data-k=links]{left:14px;bottom:24px}body.quer [data-k=runter]{left:84px;bottom:24px}body.quer [data-k=rechts]{left:154px;bottom:24px}
+body.quer [data-k=halten]{left:14px;bottom:96px}body.quer [data-k=hart]{left:84px;bottom:96px;width:134px!important}
+body.quer [data-k=drehL]{right:84px;bottom:24px}body.quer [data-k=dreh]{right:14px;bottom:24px;height:130px!important}
+.fan{position:fixed;left:8px;bottom:4px;font-size:10px;color:#5d7a96;z-index:1}
+
+/* Bestenliste an der Seite */
+#rang{position:fixed;z-index:11;width:232px;padding:10px 10px 12px;border-top:4px solid var(--gelb)}
+.rang-kopf{font-family:var(--pixel);font-weight:900;color:var(--gelb);font-size:15px;letter-spacing:1px;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px;text-shadow:2px 2px 0 #000}
+.rang-kopf small{font-size:9px;color:var(--cyan);text-shadow:none;letter-spacing:0}
+.rang-liste{position:relative;transition:height .4s}
+.rz{position:absolute;left:0;right:0;height:31px;display:grid;grid-template-columns:22px 24px 1fr auto;grid-template-rows:15px 12px;align-items:center;column-gap:7px;padding:2px 7px 2px 4px;background:var(--nacht-2);box-shadow:inset 0 -1px 0 #00000055;transition:top .6s cubic-bezier(.3,1.35,.5,1),opacity .3s,transform .3s;opacity:0;transform:translateX(-12px)}
+.rz.da{opacity:1;transform:none}
+.rz .pl{grid-row:1/3;font-family:var(--pixel);font-size:13px;font-weight:900;text-align:center;color:var(--gedimmt);height:20px;line-height:20px}
+.rz[data-rang="1"] .pl{background:#ffd21f;color:#5a3d00;box-shadow:inset -2px -2px 0 #c98a00,0 0 0 2px #000}
+.rz[data-rang="2"] .pl{background:#d6dde2;color:#3a4650;box-shadow:inset -2px -2px 0 #93a1ab,0 0 0 2px #000}
+.rz[data-rang="3"] .pl{background:#d9925a;color:#4a2610;box-shadow:inset -2px -2px 0 #a3612f,0 0 0 2px #000}
+.rz img{grid-row:1/3;width:24px;height:24px;image-rendering:pixelated;box-shadow:0 0 0 2px #000}
+.rz .n{font-weight:700;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.rz .n small{font-family:var(--pixel);font-size:9px;background:var(--gelb);color:#000;padding:0 3px;margin-left:5px;vertical-align:1px}
+.rz.werk .n{color:var(--cyan-h)}
+.rz .p{font-family:var(--pixel);font-weight:800;font-size:13px;text-align:right;grid-column:4;grid-row:1;color:var(--kalk)}
+.rz .lk{grid-column:3/5;grid-row:2;display:flex;gap:3px;align-items:center;height:12px}
+.rz.live{background:linear-gradient(90deg,#0460ad,#0a3f73);box-shadow:0 0 0 2px var(--gelb),0 0 14px #ffd21f66;z-index:2;animation:puls 1.4s ease-in-out infinite}
+.rz.live .p{color:var(--gelb)}
+.rz.aufstieg{animation:aufstieg .9s ease-out}
+.p.hoch{animation:zahl .3s ease-out}
+@keyframes puls{50%{box-shadow:0 0 0 2px var(--gelb),0 0 22px #ffd21faa}}
+@keyframes aufstieg{0%{transform:scale(1.18);background:#ffd21f}40%{transform:scale(1.05)}100%{transform:none}}
+@keyframes zahl{0%{transform:translateY(-3px);color:#fff}100%{transform:none}}
+i.lkw{display:inline-block;width:20px;height:12px;image-rendering:pixelated;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10' shape-rendering='crispEdges'%3E%3Crect x='0' y='1' width='11' height='6' fill='%23000'/%3E%3Crect x='1' y='2' width='9' height='4' fill='%23f4f2ec'/%3E%3Crect x='1' y='4' width='9' height='1' fill='%230460ad'/%3E%3Crect x='4' y='0' width='3' height='2' fill='%23aab6bd'/%3E%3Crect x='11' y='2' width='5' height='6' fill='%23000'/%3E%3Crect x='12' y='3' width='3' height='4' fill='%231a78c4'/%3E%3Crect x='13' y='3' width='2' height='2' fill='%23b4e8f7'/%3E%3Crect x='0' y='7' width='16' height='1' fill='%233a3f44'/%3E%3Crect x='2' y='8' width='3' height='2' fill='%23111'/%3E%3Crect x='6' y='8' width='3' height='2' fill='%23111'/%3E%3Crect x='12' y='8' width='3' height='2' fill='%23111'/%3E%3C/svg%3E") center/contain no-repeat}
+.lkw-n{font-family:var(--pixel);font-size:10px;color:var(--gelb);margin-left:2px}
+.kein-lkw{font-size:10px;color:#5d7a96}
+.lk.neu i:last-of-type{animation:lkwrein .7s ease-out}
+@keyframes lkwrein{0%{transform:translateX(22px) scale(1.6);filter:brightness(2)}100%{transform:none}}
+.rang-toast{position:absolute;left:50%;top:100%;margin-top:10px;transform:translateX(-50%);white-space:nowrap;font-family:var(--pixel);font-weight:900;font-size:13px;background:var(--gelb);color:#000;padding:6px 10px;box-shadow:0 0 0 3px #000,0 4px 0 3px #00000059;animation:toast 1.9s ease-out forwards;z-index:3}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-8px) scale(.6)}12%{opacity:1;transform:translate(-50%,0) scale(1.1)}20%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,6px)}}
+#rang.kompakt{padding:4px 6px 5px;border-top-width:3px}
+#rang.kompakt .rang-kopf{display:none}
+#rang.kompakt .rz{height:19px;grid-template-columns:18px 15px 1fr auto auto;grid-template-rows:15px;column-gap:6px}
+#rang.kompakt .rz .pl{grid-row:1;height:15px;line-height:15px;font-size:11px}
+#rang.kompakt .rz img{grid-row:1;width:15px;height:15px}
+#rang.kompakt .rz .lk{grid-row:1;grid-column:4}
+#rang.kompakt .rz .p{grid-column:5}
+#rang.kompakt .rang-toast{font-size:11px;margin-top:6px}
+/* Bestenliste in Karten */
+.beste li{grid-template-columns:22px 24px 1fr auto!important;align-items:center}
+.beste li img{grid-row:span 2;width:24px;height:24px;image-rendering:pixelated;box-shadow:0 0 0 2px #000}
+.beste li small{grid-column:3/5!important;display:flex;gap:2px;align-items:center}
+.beste li small em{font-style:normal;margin-left:6px}
+.beste li .p{font-weight:800}
+.beste li.werk .n{color:var(--cyan-h)}
+.name input{width:100%!important;margin-top:6px;font-size:18px!important}
+.anreiz{margin:10px 0 4px;padding:10px 12px;background:var(--gelb);color:#000;font-family:var(--pixel);font-weight:800;text-align:center;box-shadow:0 0 0 3px #000;animation:anreiz 1s ease-in-out infinite alternate}
+.anreiz.gold{background:var(--gruen)}
+@keyframes anreiz{to{transform:scale(1.04)}}
+.werte.klein3{margin-top:4px}
+body{font-size-adjust:.56}.knopf,.logo,.unter,.gross-zahl,.werte b,.beste li,kbd,#steuer button{font-weight:400!important}.logo{font-size:34px}.knopf{font-size:11px;line-height:1.5}.knopf.gross{font-size:13px}.unter{font-size:9px}.gross-zahl{font-size:30px}.anreiz{font-weight:400;font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<canvas id="cv" width="240" height="320" aria-label="Spielfeld"></canvas>
+<div id="oben"><button id="pauseBtn" class="rahmen" aria-label="Pause">II</button><button id="tonBtn" class="rahmen" aria-label="Ton an oder aus">♪</button></div>
+<div id="steuer" class="versteckt">
+  <button data-k="links" aria-label="links">◀</button>
+  <button data-k="runter" aria-label="schneller">▼</button>
+  <button data-k="rechts" aria-label="rechts">▶</button>
+  <button data-k="halten" aria-label="halten">⇆<small>HALTEN</small></button>
+  <button data-k="hart" class="haupt" aria-label="fallen lassen">⤓<small style="color:#033f73">FALLEN</small></button>
+  <button data-k="drehL" aria-label="links drehen">↺</button>
+  <button data-k="dreh" class="haupt" aria-label="drehen">↻</button>
+</div>
+<div id="karte" class="rahmen versteckt"></div>
+<div class="fan">Inoffizieller Fan-Nachbau</div>
+<script src="spiel.js"></script>
+</body>
+</html>
