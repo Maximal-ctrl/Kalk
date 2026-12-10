@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <meta name="theme-color" content="#06223f">
-<title>Strom drauf! · Spiel 3 · VR · Elektroniker/-in</title>
+<title>VR-Praktikum · Spiel 3 · Schaefer Kalk</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
@@ -23,21 +23,21 @@ button.k:disabled{opacity:.5;cursor:default}
 a{color:#b4e8f7}
 #hinweis{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:16px;background:#06223fd9;padding:6px 12px;box-shadow:0 0 0 3px #000;z-index:3;white-space:nowrap}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body>
 <div id="start"><div class="karte">
-  <p class="unter">SPIEL 3 · VR · ELEKTRONIKER/-IN FÜR BETRIEBSTECHNIK</p>
-  <h1>STROM DRAUF!</h1>
-  <p>Mia zeigt Dir, was Elektroniker*innen im Kalkwerk machen. Du verdrahtest eine Lampe, lernst den Schaltschrank kennen und findest allein einen Fehler an der Bandanlage.</p>
+  <p class="unter">SPIEL 3 · VR · DEIN PRAKTIKUMSTAG</p>
+  <h1>VR-PRAKTIKUM</h1>
+  <p>Augen auf, Du bist im Praktikum bei Schaefer Kalk! Such Dir einen Beruf aus und pack in der Lehrwerkstatt selbst mit an: verdrahten, Schaltschrank sichern, SPS programmieren.</p>
   <p class="fein" id="vrInfo">VR wird geprüft …</p>
   <button class="k" id="vrBtn" disabled>In VR starten</button>
   <button class="k zweit" id="pcBtn">Am Bildschirm spielen</button>
-  <p class="fein">Quest: im Quest-Browser öffnen. Ohne Controller geht es mit Handtracking: Zeigen und mit Daumen und Zeigefinger kneifen. Am PC: Maus ziehen zum Umsehen, klicken zum Auswählen.</p>
+  <p class="fein">Quest: im Quest-Browser öffnen. Am besten im Sitzen. Ohne Controller geht es mit Handtracking: zeigen und kneifen, oder Knöpfe direkt mit dem Zeigefinger antippen. Am PC: Maus ziehen zum Umsehen, klicken zum Auswählen.</p>
   <p class="fein"><a href="../">← Alle Spiele</a></p>
 </div></div>
 <div id="hinweis" hidden>Maus ziehen zum Umsehen · klicken zum Auswählen</div>
 <script>window.onerror = (m, q, z) => { const i = document.getElementById("vrInfo"); if (i) i.textContent = "Fehler beim Laden: " + m + " (Zeile " + z + ")"; };</script>
-<script type="module" src="spiel.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>
