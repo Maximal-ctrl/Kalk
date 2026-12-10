@@ -39,7 +39,7 @@ function zyl(r, h, farbe, x = 0, y = 0, z = 0, eltern = scene, seg = 16) { const
 const boden = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshLambertMaterial({ map: bodenTex })); boden.rotation.x = -Math.PI / 2; scene.add(boden);
 for (const [x, z, ry] of [[0, -6, 0], [-6, 0, Math.PI / 2], [6, 0, -Math.PI / 2], [0, 6, Math.PI]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.5), new THREE.MeshLambertMaterial({ map: wandTex })); w.position.set(x, 2.25, z); w.rotation.y = ry; scene.add(w); }
 box(12, .5, .05, F.blau, 0, 3.2, -5.97);
-for (let i = -2; i <= 2; i++) { box(.25, .05, 1.6, 0xfffbe6, i * 2.2, 4.3, -1, new THREE.MeshBasicMaterial({ color: 0xfffbe6 })); }
+for (let i = -2; i <= 2; i++) { box(.25, .05, 1.6, new THREE.MeshBasicMaterial({ color: 0xfffbe6 }), i * 2.2, 4.3, -1); }
 // Gelbe Sicherheitslinien
 for (const [x, z, w, d] of [[0, -3.2, 6, .08], [-3, -1.5, .08, 3.4], [3, -1.5, .08, 3.4]]) box(w, .01, d, F.gelb, x, .006, z);
 // Förderband rechts (Fehlerfall)

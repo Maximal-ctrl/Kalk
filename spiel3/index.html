@@ -37,6 +37,7 @@ a{color:#b4e8f7}
   <p class="fein"><a href="../">← Alle Spiele</a></p>
 </div></div>
 <div id="hinweis" hidden>Maus ziehen zum Umsehen · klicken zum Auswählen</div>
-<script type="module" src="spiel.js"></script>
+<script>window.onerror = (m, q, z) => { const i = document.getElementById("vrInfo"); if (i) i.textContent = "Fehler beim Laden: " + m + " (Zeile " + z + ")"; };</script>
+<script type="module" src="spiel.js?v=2"></script>
 </body>
 </html>
