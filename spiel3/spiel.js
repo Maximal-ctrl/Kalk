@@ -86,14 +86,14 @@ const schild = panel(.5, .08, 512); schild.mesh.visible = false; scene.add(schil
 function schildZeigen(text, pos) { const { g, c } = schild; g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = CSS.gelb; g.fillRect(4, 4, c.width - 8, c.height - 8); g.fillStyle = '#000'; g.font = `16px ${PIXEL}`; g.textAlign = 'center'; g.fillText(text, c.width / 2, 52); g.textAlign = 'left'; schild.auf(); schild.mesh.position.copy(pos); schild.mesh.visible = true; }
 
 /* ---------- Mia ---------- */
-const mia = new THREE.Group(); mia.position.set(-1.1, 0, -1.9); scene.add(mia);
+const mia = new THREE.Group(); mia.position.set(-.8, 0, -2.1); scene.add(mia);
 box(.34, .5, .2, F.blau, 0, 1.15, 0, mia); box(.36, .06, .22, 0xe6e6e6, 0, 1.2, 0, mia);
 box(.14, .72, .16, 0x33475b, -.09, .45, 0, mia); box(.14, .72, .16, 0x33475b, .09, .45, 0, mia);
 const kopf = box(.24, .26, .24, 0xf3cfb0, 0, 1.55, 0, mia); box(.27, .1, .27, 0x1a78c4, 0, 1.71, 0, mia); box(.3, .03, .3, 0x1a78c4, 0, 1.66, 0, mia);
 box(.04, .04, .01, 0x1d1d1b, -.05, 1.57, .121, mia); box(.04, .04, .01, 0x1d1d1b, .05, 1.57, .121, mia); box(.08, .02, .01, 0x8a3b2e, 0, 1.49, .121, mia);
 box(.08, .3, .08, 0x2b1d14, .13, 1.45, -.1, mia);
 const armL = box(.08, .45, .1, F.blau, -.22, 1.12, 0, mia), armR = box(.08, .45, .1, F.blau, .22, 1.12, 0, mia);
-rede.mesh.position.set(-1.1, 2.15, -1.75);
+rede.mesh.position.set(-.25, 2.05, -1.95);
 
 /* ---------- Ablauf-Helfer ---------- */
 const warter = [];
@@ -250,7 +250,7 @@ async function ablauf() {
   /* --- A: Verdrahten --- */
   tisch.visible = true; tischBeine.forEach(b => b.visible = true); brett.visible = true;
   zielSetzen('Verbinde: L → 13, 14 → X1, X2 → N. Dann Taster drücken');
-  await sag('Verdrahte die Lampe: Wähl zwei Klemmen nacheinander, dann liegt ein Kabel dazwischen.', { knopf: 'VERSTANDEN' });
+  await sag('Verdrahte die Lampe: Wähl zwei Klemmen nacheinander, dann liegt ein Kabel dazwischen.', { dauer: 5 });
   sag('L ist die Phase, N der Neutralleiter. Der Taster sitzt dazwischen.', { dauer: 4 });
   let alt = 0;
   await bis(() => { if (hinweis === 'falsch') { hinweis = null; sag('Noch nicht ganz. Kabel antippen = Klemmen nochmal wählen löscht es. Tipp: L → 13, 14 → X1, X2 → N.', { dauer: 5 }); } if (kabel.length !== alt) alt = kabel.length; return verdrahtungFertig; });
@@ -281,7 +281,7 @@ async function ablauf() {
   await bis(() => schritt === 'fertig');
   punkte += Math.max(300, 800 - fehlerZahl * 50);
   const zeit = Math.round(uhr.getElapsedTime() - start);
-  modus = null; mia.visible = true; rede.mesh.position.set(-1.1, 2.15, -1.75); rede.mesh.rotation.y = 0;
+  modus = null; mia.visible = true; rede.mesh.position.set(-.25, 2.05, -1.95); rede.mesh.rotation.y = 0;
   zielSetzen('Geschafft! Band 2 läuft');
   await sag(`Band läuft wieder! ${punkte} Punkte, ${fehlerZahl} Fehler, ${Math.floor(zeit / 60)}:${String(zeit % 60).padStart(2, '0')} Minuten. Stark! ⚡`, { dauer: 5 });
   await sag('Genau das machen Elektroniker*innen: verdrahten, prüfen, Fehler finden. 3,5 Jahre Ausbildung, und jeder Tag ist anders.', { dauer: 6 });
