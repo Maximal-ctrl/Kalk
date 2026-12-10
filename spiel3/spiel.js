@@ -154,7 +154,7 @@ function hoverPruefen() {
   if (w) { leuchten(w, true); const k = w.userData.klick; if (k.name && k.name !== 'WEITER') { const p = new THREE.Vector3(); w.getWorldPosition(p); p.y += (k.schildHoehe ?? .14); schildZeigen(k.name, p); schild.mesh.lookAt(kamera.getWorldPosition(new THREE.Vector3())); } else schild.mesh.visible = false; }
   else schild.mesh.visible = false;
 }
-function leuchten(obj, an) { obj.traverse(c => { if (c.isMesh && c.material && c.material.emissive) c.material.emissive.setHex(an ? 0x333300 : 0); }); }
+function leuchten(obj, an) { obj.traverse(c => { if (c.isMesh && c.material && c.material.emissive && !c.userData.gewaehlt) c.material.emissive.setHex(an ? 0x333300 : 0); }); }
 
 /* =========================================================================
    Station A: Lampe verdrahten
@@ -182,9 +182,9 @@ let gewaehlt = null; const kabel = [];
 const RICHTIG = [['L', 'S13'], ['S14', 'X1'], ['X2', 'N']];
 function klemmeWaehlen(id) {
   if (!brett.visible || verdrahtungFertig) return;
-  if (!gewaehlt) { gewaehlt = id; KLEMMEN[id].material.emissive.setHex(0x886600); return; }
-  if (gewaehlt === id) { KLEMMEN[id].material.emissive.setHex(0); gewaehlt = null; return; }
-  const a = gewaehlt, b = id; KLEMMEN[a].material.emissive.setHex(0); gewaehlt = null;
+  if (!gewaehlt) { gewaehlt = id; KLEMMEN[id].userData.gewaehlt = true; KLEMMEN[id].material.emissive.setHex(0x886600); return; }
+  if (gewaehlt === id) { KLEMMEN[id].userData.gewaehlt = false; KLEMMEN[id].material.emissive.setHex(0); gewaehlt = null; return; }
+  const a = gewaehlt, b = id; KLEMMEN[a].userData.gewaehlt = false; KLEMMEN[a].material.emissive.setHex(0); gewaehlt = null;
   const vorhanden = kabel.findIndex(k => (k.a === a && k.b === b) || (k.a === b && k.b === a));
   if (vorhanden >= 0) { brett.remove(kabel[vorhanden].mesh); kabel.splice(vorhanden, 1); return; }
   const pa = KLEMMEN[a].position, pb = KLEMMEN[b].position, mitte = pa.clone().add(pb).multiplyScalar(.5); mitte.z += .07; mitte.y -= .04;
