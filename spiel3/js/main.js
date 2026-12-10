@@ -5,6 +5,7 @@
 import { THREE, scene, kamera, renderer, gruppe, panel, knopfMalen, klick, entklick, Ton, sicht, aufgabe, Quests, warte, bis, CSS, PIXEL, TEXT, vrStarten, blick, funken, umbruch } from './kern.js';
 import { praktikum } from './praktikum.js';
 import { elektro } from './elektro.js';
+import { anlage } from './anlage.js';
 import { licht } from './umgebung.js';
 
 scene.background = new THREE.Color(0x9fd3ea); blick.pitch = -.08; scene.fog = new THREE.Fog(0xc8dce6, 14, 40);
@@ -18,8 +19,8 @@ async function zeugnis(beruf, ergebnis) {
   g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = CSS.nacht; g.fillRect(8, 8, w - 16, h - 16); g.fillStyle = CSS.gelb; g.fillRect(8, 8, w - 16, 10);
   g.fillStyle = CSS.lime; g.font = `30px ${PIXEL}`; g.fillText('PRAKTIKUMSZEUGNIS', 40, 80);
   g.fillStyle = CSS.cyan; g.font = `16px ${PIXEL}`; g.fillText(beruf === 'elektro' ? 'ELEKTRONIKER/-IN FÜR BETRIEBSTECHNIK' : 'INDUSTRIEMECHANIKER/-IN', 40, 120);
-  ergebnis.forEach((e, i) => { g.fillStyle = '#fff'; g.font = `36px ${TEXT}`; g.fillText(e.quest, 60, 190 + i * 56); g.fillStyle = CSS.gelb; g.font = `28px ${PIXEL}`; g.fillText('★'.repeat(e.sterne) + '☆'.repeat(3 - e.sterne), 640, 190 + i * 56); });
-  const y0 = 210 + ergebnis.length * 56;
+  ergebnis.forEach((e, i) => { g.fillStyle = '#fff'; g.font = `36px ${TEXT}`; g.fillText(e.quest, 60, 180 + i * 46); g.fillStyle = CSS.gelb; g.font = `28px ${PIXEL}`; g.fillText('★'.repeat(e.sterne) + '☆'.repeat(3 - e.sterne), 640, 180 + i * 46); });
+  const y0 = 200 + ergebnis.length * 46;
   g.fillStyle = CSS.lime; g.font = `22px ${PIXEL}`; g.fillText(`${sterne} VON ${max} STERNEN`, 60, y0 + 20);
   g.fillStyle = CSS.gedimmt; g.font = `32px ${TEXT}`; umbruch(g, beruf === 'elektro' ? 'Elektroniker*innen bei Schaefer Kalk montieren Anlagen, programmieren Steuerungen und finden Fehler. Ausbildung: 3,5 Jahre im Werk Hahnstätten.' : 'Industriemechaniker*innen halten Maschinen am Laufen, bauen Teile und schweißen. Ausbildung: 3,5 Jahre.', w - 120).forEach((z, i) => g.fillText(z, 60, y0 + 70 + i * 36));
   p.knoepfe = [];
@@ -46,7 +47,7 @@ async function spiel() {
   const ergebnis = [];
   let beruf = await praktikum();
   if (beruf === 'mechanik') beruf = await mechanikBald(ergebnis);
-  if (beruf === 'elektro') await elektro(ergebnis);
+  if (beruf === 'elektro') { await elektro(ergebnis); await anlage(ergebnis); }
   await zeugnis(beruf, ergebnis);
 }
 

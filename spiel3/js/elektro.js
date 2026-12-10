@@ -20,7 +20,7 @@ function halle() {
     person({ shirt: 0x0460ad, haar: 0xd9c070, name: 'Tim' })
   ];
   azubis[0].g.position.set(-3.2, 0, -2.4); azubis[1].g.position.set(3.4, 0, -2.4); azubis[2].g.position.set(-3, 0, 0);
-  azubis.forEach((a, i) => { a.schaut = false; a.kopf.rotation.x = .5; a.g.rotation.y = 0; animiere((dt, t) => { a.arme[1].schulter.rotation.x = -.9 + Math.sin(t * 2 + i) * .12; a.arme[0].schulter.rotation.x = -.7 + Math.cos(t * 1.7 + i) * .1; }); });
+  azubis.forEach((a, i) => { welt.add(a.g); a.schaut = false; a.kopf.rotation.x = .5; a.g.rotation.y = 0; animiere((dt, t) => { a.arme[1].schulter.rotation.x = -.9 + Math.sin(t * 2 + i) * .12; a.arme[0].schulter.rotation.x = -.7 + Math.cos(t * 1.7 + i) * .1; }); });
   // Übungswände mit Schaltschränken an der Seitenwand
   for (let i = 0; i < 3; i++) { const g = gruppe(-6.8, 0, -3 + i * 2.6, welt); g.rotation.y = Math.PI / 2; box(2, 2, .05, matTex(TEX.lochwand([4, 4])), 0, 1.3, 0, g); box(.6, .8, .25, 0xd4d7da, -.4, 1.4, .15, g); box(.5, .4, .1, 0xeeeeee, .45, 1.6, .08, g); for (let k = 0; k < 4; k++) box(.04, .08, .05, [0xffffff, 0x0460ad, 0xe2453b, 0x5fb35a][k], .3 + k * .1, 1.2, .08, g); }
   werkzeugwand(welt, 6.85, 1.6, -2, -Math.PI / 2); werkzeugwand(welt, 6.85, 1.6, 1, -Math.PI / 2);
@@ -224,7 +224,7 @@ export async function elektro(ergebnis) {
   function teilKlick(id) {
     if (aufheben) return aufhebenKlick(id);
     if (spsBereit && id === 'A1') { spsOffen = true; return; }
-    if (schritt === 0) { if (id !== 'Q0') return falsch('Regel 1 zuerst: Freischalten am Hauptschalter Q0!'); S.q0Griff.rotation.z = Math.PI / 2; S.leds.forEach(l => l.material.color.setHex(0x333333)); brummen.laut(0); Ton.summ(false); aufleuchten(S.T.Q0, 0xffff66); schritt++; zeigeRegel(); return; }
+    if (schritt === 0) { if (id !== 'Q0') return falsch('Regel 1 zuerst: Freischalten am Hauptschalter Q0!'); S.q0Griff.rotation.z = Math.PI / 2; S.leds.forEach(l => l.material.color.setHex(0x333333)); brummen && brummen.laut(0); Ton.summ(false); aufleuchten(S.T.Q0, 0xffff66); schritt++; zeigeRegel(); return; }
     if (schritt === 1) { if (id !== 'Q0') return falsch('Regel 2: Sichern! Schloss an den Hauptschalter Q0.'); S.schloss.visible = true; S.tag.mesh.visible = true; Ton.einrasten(); schritt++; zeigeRegel(); sag(sven, 'Dein Schloss, Dein Schlüssel. Jetzt kann niemand einschalten.', { dauer: 3 }); return; }
     if (schritt === 2) {
       if (werkzeug !== 'pruefer') return falsch('Nimm erst den gelben Spannungsprüfer vom Tablett.');
@@ -251,7 +251,7 @@ export async function elektro(ergebnis) {
   function aufhebenKlick(id) {
     const [soll] = RUECK[rueck]; if (id !== soll && !(rueck === 1 && ['L1', 'L2', 'L3'].includes(id))) return falsch(RUECK[rueck][1]);
     if (rueck === 0) S.abdeck.visible = false; if (rueck === 1) S.erdung.visible = false; if (rueck === 2) { S.schloss.visible = false; S.tag.mesh.visible = false; }
-    if (rueck === 3) { S.q0Griff.rotation.z = 0; S.leds.forEach(l => l.material.color.setHex(F.gruen)); brummen.laut(.12); Ton.summ(true); motorLaeuft = true; }
+    if (rueck === 3) { S.q0Griff.rotation.z = 0; S.leds.forEach(l => l.material.color.setHex(F.gruen)); brummen && brummen.laut(.12); Ton.summ(true); motorLaeuft = true; }
     Ton.einrasten(); rueck++;
     if (rueck < 4) aufgabe(RUECK[rueck][1], 'AUFHEBEN · RÜCKWÄRTS');
   }
@@ -269,7 +269,7 @@ export async function elektro(ergebnis) {
   Quests.fertig(3); const s4 = fehler === 0 ? 3 : fehler <= 2 ? 2 : 1; ergebnis.push({ quest: 'SPS programmieren', sterne: s4 });
   motorLaeuft = true;
   await sag(sven, 'Selbsthaltung programmiert, wie im echten Werk! Du hast echt Talent.', { geste: 'daumen', dauer: 3.5 });
-  await sag(sven, 'Draußen im Werk steuern genau solche SPSen die Förderbänder und Öfen. Das schauen wir uns als Nächstes an.', { dauer: 5 });
+  await sag(sven, 'Draußen im Werk steuern genau solche SPSen die Förderbänder. Komm, Ralf zeigt Dir jetzt die echte Anlage!', { dauer: 5 });
   aufgabe(null);
   await sicht.blende(1, .8);
   brummen && brummen.stop(); motorTon && motorTon.stop();
