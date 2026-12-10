@@ -276,12 +276,62 @@ h2.ue{font-size:13px;line-height:1.6}
 
 #blase.oben{top:var(--blaseTop)!important;bottom:auto!important}
 body.dialog #an{visibility:hidden}
+
+/* Kurzdialoge: laufen von selbst weiter, „Mehr erfahren“ für Neugierige */
+#blase.auto .fuss .weiter{display:none}
+#blase.auto.lang .fuss .weiter{display:inline-block}
+#blase .zeitbar{height:4px;background:#0000001a;margin-top:8px;display:none}
+#blase.auto .zeitbar{display:block}
+#blase.auto.lang .zeitbar{visibility:hidden}
+#blase .zeitbar i{display:block;height:100%;width:100%;background:var(--blau)}
+@keyframes zeitbar{to{width:0}}
+#blase .fuss .mehr{background:transparent;color:var(--blau);box-shadow:inset 0 0 0 2px var(--blau);font-size:9px}
+#blase.lang .fuss .mehr{display:none!important}
+#blase.auto{padding:8px 10px}
+#blase.auto .txt{font-size:22px;min-height:0}
+#blase.lang .txt{font-size:18px}
+#blase.auto img{width:52px;height:52px}
+#blase.auto .fuss{margin-top:6px}
+
+.bl-box{display:grid;gap:8px}
+.name-z{display:flex;gap:8px}
+.name-z input{flex:1;min-width:0;font:inherit;font-size:20px;padding:6px 10px;border:0;background:var(--kalk);color:var(--nacht);box-shadow:0 0 0 3px #000}
 </style>
 </head>
 <body>
 <div class="lade"><i></i></div>
 <canvas id="cv"></canvas>
+<script src="../config.js"></script>
 <script>
+/* ===== Gemeinsame Online-Bestenliste (Supabase). Ohne Zugangsdaten läuft alles lokal weiter. ===== */
+const KALK_ONLINE = (() => {
+  const cfg = (typeof window !== 'undefined' && window.KALK_CONFIG) || {};
+  const url = (cfg.supabaseUrl || '').replace(/\/$/, ''), key = cfg.supabaseKey || '';
+  const an = !!(url && key);
+  const kopf = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+  const NEIN = ['arsch', 'fick', 'fuck', 'hure', 'nazi', 'hitler', 'nutte', 'wichs', 'schlampe', 'fotze', 'missgeburt', 'spast', 'bitch', 'cunt', 'nigg', 'neger', 'kanake', 'schwuchtel', 'penis', 'vagina', 'porn'];
+  function sauber(n) {
+    let s = String(n || '').normalize('NFC').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    const flach = s.toLowerCase().replace(/[^a-zäöüß]/g, '').replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a');
+    if (!s || NEIN.some(w => flach.includes(w))) s = 'Azubi';
+    return s;
+  }
+  async function laden(spiel, n = 50) {
+    if (!an) return null;
+    const r = await fetch(`${url}/rest/v1/bestenliste?spiel=eq.${encodeURIComponent(spiel)}&select=id,name,punkte,lkw,reihen,sohle,sterne,created_at&order=punkte.desc&limit=${n}`, { headers: kopf });
+    if (!r.ok) throw new Error('laden ' + r.status);
+    return (await r.json()).map(e => ({ ...e, id: 'o' + e.id }));
+  }
+  async function eintragen(spiel, e) {
+    if (!an) return null;
+    const body = { spiel, name: sauber(e.name), punkte: Math.max(0, Math.round(e.punkte || 0)), lkw: Math.max(0, e.lkw | 0), reihen: Math.max(0, e.reihen | 0), sohle: Math.max(0, e.sohle | 0), sterne: Math.max(0, e.sterne | 0) };
+    const r = await fetch(`${url}/rest/v1/bestenliste`, { method: 'POST', headers: { ...kopf, Prefer: 'return=representation' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('eintragen ' + r.status);
+    const d = await r.json(); return d && d[0] ? { ...d[0], id: 'o' + d[0].id } : null;
+  }
+  return { an, laden, eintragen, sauber };
+})();
+
 'use strict';
 /* ===================== Grundlagen ===================== */
 const W = 400, H = 240;
@@ -603,7 +653,7 @@ const UI = {
     document.body.appendChild(kopf);
     const an = el('div', 'ui versteckt'); an.id = 'an'; an.innerHTML = '<div class="an-kopf"><span>SO GEHT’S</span><span class="an-nr"></span></div><p></p><div class="hilfe versteckt"></div>';
     document.body.appendChild(an);
-    const bl = el('div', 'ui versteckt'); bl.id = 'blase'; bl.innerHTML = '<img alt=""><div class="inh"><div class="kopfzeile"><div class="wer"></div><div class="dots"></div></div><div class="txt"></div><div class="fuss"><button class="knopf klein">Weiter<kbd class="nur-rechner">Enter</kbd></button></div></div>';
+    const bl = el('div', 'ui versteckt'); bl.id = 'blase'; bl.innerHTML = '<img alt=""><div class="inh"><div class="kopfzeile"><div class="wer"></div><div class="dots"></div></div><div class="txt"></div><div class="zeitbar"><i></i></div><div class="fuss"><button class="knopf klein mehr" type="button">Mehr erfahren</button><button class="knopf klein weiter">Weiter<kbd class="nur-rechner">Enter</kbd></button></div></div>';
     document.body.appendChild(bl);
     const ak = el('div', 'ui'); ak.id = 'aktionen'; document.body.appendChild(ak);
     const pl = el('div', 'ui rahmen versteckt'); pl.id = 'plan'; document.body.appendChild(pl);
@@ -647,7 +697,9 @@ const UI = {
     const titelZ = opt.titel || (Game.szene && Game.szene.name === 'station' && Station.def ? Station.def.titel : '');
     bl.querySelector('.wer').innerHTML = (titelZ ? `<span class="st">${esc(titelZ)}</span>` : '') + `<span class="rolle">${esc(n.kopf)}${funk ? ' · Funk' : ''}</span>`;
     const dz = bl.querySelector('.dots'); dz.innerHTML = opt.dots ? Array.from({ length: opt.dots[1] }, (_, k) => `<i class="${k < opt.dots[0] ? 'war' : k === opt.dots[0] ? 'jetzt' : ''}"></i>`).join('') : '';
-    bl.querySelector('.fuss button').firstChild.textContent = knopf;
+    bl.querySelector('.fuss .weiter').firstChild.textContent = knopf;
+    const auto = warten && !!opt.auto; bl.classList.toggle('auto', auto); bl.classList.remove('lang');
+    const mehrB = bl.querySelector('.mehr'); mehrB.style.display = warten && opt.mehr ? '' : 'none';
     bl.classList.toggle('kurz', !warten); bl.classList.toggle('fehler', fehler); bl.classList.toggle('oben', warten && !L.flach); document.body.classList.toggle('dialog', warten);
     bl.classList.remove('versteckt');
     const txt = bl.querySelector('.txt'); let i = 0; txt.textContent = '';
@@ -661,8 +713,15 @@ const UI = {
         res();
       };
       if (warten) {
-        this.blockiert = true; this.blaseAbbrechen = zu;
-        this.blaseWeiter = () => { if (i < text.length) { voll(); return; } Snd.klick(); zu(); };
+        let autoT = 0; const zu2 = () => { clearTimeout(autoT); zu(); };
+        this.blockiert = true; this.blaseAbbrechen = zu2;
+        this.blaseWeiter = () => { if (i < text.length) { voll(); return; } Snd.klick(); zu2(); };
+        if (auto) {
+          const d = clamp(1 + text.length * .055, 2, 5) + text.length / 2 * .022;
+          const bar = bl.querySelector('.zeitbar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = `zeitbar ${d}s linear forwards`;
+          autoT = setTimeout(() => { if (!bl.classList.contains('lang')) zu2(); }, d * 1000);
+        }
+        mehrB.onclick = e => { e.stopPropagation(); clearTimeout(autoT); voll(); bl.classList.add('lang', 'auto-aus'); txt.textContent = opt.mehr; Snd.klick(); };
       } else {
         this.blaseWeiter = null;
         const d = dauer || clamp(text.length / 14, 2.6, 7);
@@ -1187,7 +1246,7 @@ const Titel = {
       <button class="knopf zweit gross" id="erk">Werk erkunden</button>
       <p class="notiz">Mit „Werk erkunden“ sind alle Stationen sofort offen, und die Uhr läuft nicht.</p>
       <div class="fuss2"><p>${IST_TOUCH ? 'Am Handy am besten quer halten.' : 'Am Rechner mit Maus und Tastatur.'}${best ? ` Deine Bestleistung: <b>${best.punkte} Punkte</b>.` : ''}</p><div class="hashtag">#ICH<b>STEH AUF KALK</b></div></div>`, { unten: true, klasse: 'titelkarte' });
-    const los = erk => { Snd.entsperren(); Snd.ok(); Game.neu(erk); UI.fensterZu(); if (erk) Plan.starten(0); else Intro.starten(); };
+    const los = erk => { Snd.entsperren(); Snd.ok(); Game.neu(erk); UI.fensterZu(); if (erk) Plan.starten(0); else { Game.uhrLaeuft = true; Station.starten(STATIONEN[0]); setTimeout(() => UI.sprich('olaf', 'Moin! Um 14 Uhr muss ein Lkw raus. Sammel an 8 Stationen den Code. Los geht’s!', { warten: false, funk: true, dauer: 4 }), 400); } };
     f.querySelector('#los').onclick = () => los(false);
     f.querySelector('#erk').onclick = () => los(true);
     this.fensterEsc = null;
@@ -1348,7 +1407,7 @@ const Station = {
     const api = this.api = {
       def, rt, touch: IST_TOUCH,
       get t() { return rt.zeit; },
-      sag: (text, o = {}) => { if (rt.tot) return Promise.reject(ABBRUCH); rt.dialog++; const nr = rt.sagNr = (rt.sagNr || 0) + 1; const ges = Math.max(nr, rt.sagGes || nr); return UI.sprich(o.npc || def.npc, text, { dots: ges <= 16 ? [nr - 1, ges] : null, ...o }).then(() => { rt.dialog--; if (rt.tot) throw ABBRUCH; }); },
+      sag: (text, o = {}) => { if (rt.tot) return Promise.reject(ABBRUCH); rt.dialog++; const nr = rt.sagNr = (rt.sagNr || 0) + 1; const ges = Math.max(nr, rt.sagGes || nr); return UI.sprich(o.npc || def.npc, text, { dots: ges <= 16 ? [nr - 1, ges] : null, auto: true, ...o }).then(() => { rt.dialog--; if (rt.tot) throw ABBRUCH; }); },
       funk: (text, npc) => UI.sprich(npc || 'olaf', text, { warten: false, funk: true }),
       kurz: (text, npc) => { if (!rt.tot) UI.sprich(npc || def.npc, text, { warten: false }); },
       fehler: (text, npc) => { rt.fehler++; (rt.fehlerTexte = rt.fehlerTexte || []).push(text); Snd.fehler(); if (!rt.tot) UI.sprich(npc || def.npc, text, { warten: false, fehler: true }); },
@@ -1357,7 +1416,7 @@ const Station = {
       warte: s => { const ende = rt.immer + s; return api.bis(() => rt.immer >= ende); },
       knoepfe: l => UI.knoepfe(l), knopf: (k, o) => UI.knopfStatus(k, o),
       joystick: an => { In.joyErlaubt = an && IST_TOUCH; joyHint.style.display = an && IST_TOUCH ? 'grid' : 'none'; if (an) { joyHint.style.left = (innerWidth * .2 - 50) + 'px'; joyHint.style.top = Math.min(innerHeight - 130, L.y + L.h + 30) + 'px'; } },
-      fortschritt: v => rt.fortschritt = v,
+      fortschritt: v => { if (v > (rt.fortschritt || 0) + .08 && v < 1 && !rt.tot) { const lob = ['Stark!', 'Nice, weiter so!', 'Sauber gemacht!', 'Läuft bei Dir!', 'Genau so!', 'Top!']; UI.sprich(def.npc, lob[Math.floor(Math.random() * lob.length)], { warten: false, dauer: 1.6 }); } rt.fortschritt = v; },
       wahl: (frage, optionen) => new Promise((res, rej) => {
         if (rt.tot) return rej(ABBRUCH);
         const f = UI.fenster(`<h2 class="ue">${esc(frage)}</h2>${optionen.map((o, i) => `<button class="knopf zweit" data-i="${i}" style="text-transform:none;font-family:var(--schrift);font-weight:600;font-size:16px;text-align:left">${i + 1}. ${esc(o)}</button>`).join('')}<p class="fein nur-rechner">Die Zahlen 1 bis ${optionen.length} gehen auch.</p>`);
@@ -1418,9 +1477,11 @@ const Station = {
         <div class="zahlen"><div><b>${punkte}</b><small>Punkte</small></div><div><b>${Math.floor(rt.zeit / 60)}:${String(Math.floor(rt.zeit % 60)).padStart(2, '0')}</b><small>Zeit</small></div><div><b>${rt.fehler}</b><small>Hinweise</small></div></div>
         ${!besser ? '<p class="fein" style="text-align:center">Dein früherer Versuch war besser und bleibt stehen.</p>' : ''}
         <div class="fakt"><b>ECHT JETZT?</b><p>${esc(d.fakt)}</p></div>
-        <div class="reihe"><button class="knopf zweit" id="nochmal">Noch mal</button><button class="knopf" id="weiter">Weiter zum Werksplan<kbd class="nur-rechner">Enter</kbd></button></div>`);
-      const weiter = () => { Snd.klick(); UI.fensterZu(); Plan.starten(Math.min(7, STATIONEN.indexOf(d) + 1)); };
+        <button class="knopf gross" id="weiter">${Game.fertigAnzahl() === 8 ? 'Ab zur Waage ▶' : 'Nächste Station ▶'}<kbd class="nur-rechner">Enter</kbd></button>
+        <div class="reihe"><button class="knopf zweit klein" id="nochmal">Noch mal</button><button class="knopf zweit klein" id="plan">Werksplan</button></div>`);
+      const weiter = () => { Snd.klick(); UI.fensterZu(); if (Game.fertigAnzahl() === 8) { Waage.starten(); return; } const n = Game.naechste(); if (n != null && Game.offen(n) && !Game.ergebnisse[STATIONEN[n].id]) Station.starten(STATIONEN[n]); else Plan.starten(); };
       f.querySelector('#weiter').onclick = weiter; Game.fensterEsc = weiter;
+      f.querySelector('#plan').onclick = () => { Snd.klick(); UI.fensterZu(); Plan.starten(Math.min(7, STATIONEN.indexOf(d) + 1)); };
       f.querySelector('#nochmal').onclick = () => { Snd.klick(); UI.fensterZu(); this.starten(d); };
     }, 700);
   },
@@ -1973,7 +2034,7 @@ ST_IMPL.sprengen = api => {
     for (const b of planKnoepfe) {
       const ok = b.id === 'ok';
       R(b.x - 1, b.y - 1, b.w + 2, b.h + 2, '#000'); R(b.x, b.y, b.w, b.h, ok ? P.gelb : P.blau);
-      T(ok ? 'BOHRPLAN FERTIG' + (IST_TOUCH ? '' : ' [E]') : b.id[1] === '+' ? '+' : '-', b.x + b.w / 2, b.y + (b.h - 5) / 2, ok ? '#1d1d1b' : '#fff', 1, 'c');
+      T(ok ? 'BOHRPLAN FERTIG' + (IST_TOUCH ? '' : ' - E') : b.id[1] === '+' ? '+' : '-', b.x + b.w / 2, b.y + (b.h - 5) / 2, ok ? '#1d1d1b' : '#fff', 1, 'c');
       if (!ok && !IST_TOUCH) T({ 'v-': 'S', 'v+': 'W', 'a-': 'A', 'a+': 'D' }[b.id], b.x + b.w / 2, b.y + b.h + 2, '#5d7a96', 1, 'c');
     }
     pfeilRunter(200, P0.y - 8, s.t);
@@ -2025,11 +2086,11 @@ ST_IMPL.sprengen = api => {
     async uebernahme() { if (!s.gezuendet) { s.phase = 'zuend'; boom(); await new Promise(r => setTimeout(r, 2200)); } },
     async ablauf() {
       api.fortschritt(0);
-      await api.sag('Hi, ich bin Anke, die Sprengberechtigte. Heute lösen wir ein Stück aus dieser Wand. Sie ist 14 Meter hoch.');
-      await api.sag('Sprengen darf nur, wer mindestens 21 ist und einen Befähigungsschein hat. Du arbeitest heute unter meiner Aufsicht mit, die Verantwortung trage ich.');
+      await api.sag('Hi, ich bin Anke! Heute sprengen wir diese 14-Meter-Wand.', { mehr: 'Hi, ich bin Anke, die Sprengberechtigte. Heute lösen wir ein Stück aus dieser Wand. Sie ist 14 Meter hoch.' });
+      await api.sag('Ich hab den Sprengschein, Du hilfst mir.', { mehr: 'Sprengen darf nur, wer mindestens 21 ist und einen Befähigungsschein hat. Du arbeitest heute unter meiner Aufsicht mit, die Verantwortung trage ich.' });
       // Schritt 1: Bohrplan
-      await api.sag('Erst planen wir die Bohrlöcher. Der Abstand von der Wandkante bis zur Lochreihe heißt Vorgabe. Zu nah an der Kante fliegen Steine weit, zu weit weg bleibt unten ein Fuß stehen.');
-      await api.sag('Dazu kommt der Abstand der Löcher untereinander. Beides zusammen bestimmt, wie viel Gestein ein Loch löst. Gut sind rund 650 Tonnen pro Loch.');
+      await api.sag('Erst der Bohrplan: Wie weit weg von der Kante bohren wir?', { mehr: 'Erst planen wir die Bohrlöcher. Der Abstand von der Wandkante bis zur Lochreihe heißt Vorgabe. Zu nah an der Kante fliegen Steine weit, zu weit weg bleibt unten ein Fuß stehen.' });
+      await api.sag('Ziel: rund 650 Tonnen Stein pro Loch.', { mehr: 'Dazu kommt der Abstand der Löcher untereinander. Beides zusammen bestimmt, wie viel Gestein ein Loch löst. Gut sind rund 650 Tonnen pro Loch.' });
       api.knoepfe(IST_TOUCH ? [{ key: 's', label: 'Vorgabe −' }, { key: 'w', label: 'Vorgabe +' }, { key: 'a', label: 'Abstand −' }, { key: 'd', label: 'Abstand +' }, { key: 'e', label: 'Fertig', cls: 'gelb' }] : []);
       api.aufgabe('Stell Vorgabe (S/W) und Lochabstand (A/D) auf der Tafel ein. Sind alle drei Werte grün, drück E für „Bohrplan fertig“.',
         'Stell Vorgabe und Lochabstand mit Minus und Plus ein. Sind alle drei Werte grün, tippst Du auf „Fertig“.', 'Probier eine Vorgabe um 4 Meter und einen Lochabstand, der etwas größer ist als die Vorgabe.');
@@ -2040,10 +2101,10 @@ ST_IMPL.sprengen = api => {
         api.fehler({ nah: 'So nah an der Kante fliegen die Steine viel zu weit. Nimm mehr Vorgabe.', weit: 'Bei so viel Vorgabe bleibt unten ein Fuß stehen. Geh näher an die Kante.', breit: 'Zwischen den Löchern bleibt zu viel Stein stehen, das gibt dicke Brocken. Rück die Löcher zusammen.', eng: 'Die Löcher stehen zu dicht. Der Stein wird zu fein, und das bringt im Ofen nichts.', viel: 'So müsste jedes Loch zu viel Stein lösen. Mach Vorgabe oder Abstand etwas kleiner.', wenig: 'Das ist zu wenig Gestein pro Loch, da bohren wir uns arm. Ein bisschen mehr Abstand.' }[b]);
       }
       api.knoepfe([]); api.aufgabe(null); api.fortschritt(.12); Snd.ok();
-      await api.sag('Sieht gut aus, so lasse ich bohren.');
+      await api.sag('Top, so wird gebohrt!', { mehr: 'Sieht gut aus, so lasse ich bohren.' });
       // Schritt 2: Bohren
       s.phase = 'bohren';
-      await api.sag('Das Bohrgerät steht am ersten Loch. Wir bohren 15 Meter tief, also etwas tiefer, als die Wand hoch ist. So bricht sie unten sauber ab.');
+      await api.sag('Bohr 15 Meter tief, etwas tiefer als die Wand.', { mehr: 'Das Bohrgerät steht am ersten Loch. Wir bohren 15 Meter tief, also etwas tiefer, als die Wand hoch ist. So bricht sie unten sauber ab.' });
       api.knoepfe([{ key: 'space', label: 'Bohren', taste: 'Leertaste', cls: 'gelb', halten: true }]);
       api.aufgabe('Halt die Leertaste gedrückt. Kurz vor dem Ziel bohrt das Gerät langsamer. Lass los, sobald die Tiefe im grünen Feld steht.', 'Halt „Bohren“ gedrückt. Lass los, sobald die Tiefe im grünen Feld steht.', 'Die Anzeige rechts neben dem Loch zeigt die Tiefe. Grün ist zwischen 14,6 und 15,4 Metern.');
       for (;;) {
@@ -2056,16 +2117,16 @@ ST_IMPL.sprengen = api => {
       api.knoepfe([]); api.aufgabe(null); api.fortschritt(.25); Snd.ok();
       await api.sag(s.zuTief ? 'Passt schon. Die anderen neun Löcher bohrt das Gerät jetzt nach Deinem Plan, genau auf Tiefe.' : 'Genau richtig. Die anderen neun Löcher bohrt das Gerät jetzt nach Deinem Plan.');
       s.phase = 'laden';
-      await api.sag('Jetzt laden wir. Jedes Loch wird von unten nach oben gefüllt: zuerst die Patrone mit dem Zünder, dann die Hauptladung, oben drauf der Besatz.');
-      await api.sag('Der Besatz ist Steinsplitt. Er verschließt das Loch, damit die Kraft in den Fels geht und nicht oben raus.');
+      await api.sag('Jetzt laden: Zünder, Patrone, Besatz.', { mehr: 'Jetzt laden wir. Jedes Loch wird von unten nach oben gefüllt: zuerst die Patrone mit dem Zünder, dann die Hauptladung, oben drauf der Besatz.' });
+      await api.sag('Der Besatz hält die Kraft im Fels.', { mehr: 'Der Besatz ist Steinsplitt. Er verschließt das Loch, damit die Kraft in den Fels geht und nicht oben raus.' });
       api.knoepfe([{ key: '1', label: 'Zünder', taste: '1', cls: 'rot' }, { key: '2', label: 'Patrone', taste: '2', cls: 'rot' }, { key: '3', label: 'Besatz', taste: '3' }]);
       api.aufgabe('Lade alle vier Löcher. Das gelbe Loch ist dran: 1 für die Patrone mit Zünder, 2 für die Patrone, 3 für den Besatz. Mit A und D wechselst Du das Loch.',
         'Lade alle vier Löcher. Das gelbe Loch ist dran. Tipp unten auf Zünder, Patrone und Besatz, in genau dieser Reihenfolge.', 'Die Reihenfolge ist immer gleich: Zünder, Patrone, Besatz. Du kannst ein Loch auch antippen.');
       await api.bis(() => s.loecher.every(l => l.inhalt.length === 3));
       api.knoepfe([]); api.fortschritt(.35); Snd.ok();
-      await api.sag('Alle Löcher geladen, sauber. Jetzt muss der Sperrbereich leer sein. Im roten Kreis darf bei der Sprengung niemand sein.');
+      await api.sag('Geladen! Jetzt den Sperrbereich räumen.', { mehr: 'Alle Löcher geladen, sauber. Jetzt muss der Sperrbereich leer sein. Im roten Kreis darf bei der Sprengung niemand sein.' });
       s.phase = 'sperr';
-      await api.sag('Schick alle aus dem Kreis und stell an beiden Zufahrten eine Absperrbake auf. Die gelben Rahmen zeigen Dir, wo noch etwas zu tun ist.');
+      await api.sag('Alle raus aus dem roten Kreis, Baken an die Zufahrten.', { mehr: 'Schick alle aus dem Kreis und stell an beiden Zufahrten eine Absperrbake auf. Die gelben Rahmen zeigen Dir, wo noch etwas zu tun ist.' });
       api.aufgabe('Klick auf alles, was im roten Kreis steht, und auf die zwei gelben Plätze für die Baken. Danach meldest Du mit E: Sperrbereich frei.',
         'Tipp auf alles, was im roten Kreis steht, und auf die zwei gelben Plätze für die Baken. Dann tippst Du auf „Frei melden“.', 'Gelb blinkende Rahmen zeigen, was noch im Kreis ist oder wo eine Bake fehlt.');
       api.knoepfe([{ key: 'e', label: 'Frei melden', taste: 'E', cls: 'gelb' }]);
@@ -2075,7 +2136,7 @@ ST_IMPL.sprengen = api => {
         return false || s.sperrOk;
       });
       api.knoepfe([]); api.fortschritt(.65); Snd.ok();
-      await api.sag('Sperrbereich frei, beide Zufahrten zu. Jetzt geben wir das Warnsignal, damit jeder im Steinbruch weiß, dass es gleich knallt.');
+      await api.sag('Alles frei. Zeit fürs Warnsignal!', { mehr: 'Sperrbereich frei, beide Zufahrten zu. Jetzt geben wir das Warnsignal, damit jeder im Steinbruch weiß, dass es gleich knallt.' });
       s.phase = 'zuend';
       api.knoepfe([{ key: 'space', label: 'Signal', taste: 'Leertaste', cls: 'gelb' }]);
       api.aufgabe('Halt die Leertaste gedrückt, bis das lange Warnsignal einmal ganz durchgelaufen ist.', 'Halt den Knopf „Signal“ gedrückt, bis das lange Warnsignal einmal ganz durchgelaufen ist.');
@@ -2092,9 +2153,9 @@ ST_IMPL.sprengen = api => {
       api.knoepfe([]); UI.aufgabe(null); api.fortschritt(.95);
       await api.warte(3.2);
       Snd.hupe(.6); setTimeout(() => Snd.hupe(.6), 800);
-      await api.sag('Bumm! Und gleich das Entwarnungssignal hinterher. Schau mal, wie schön die Wand gekommen ist. Das Haufwerk holt gleich der Bagger.');
+      await api.sag('BUMM! Schau, wie schön die Wand gekommen ist.', { mehr: 'Bumm! Und gleich das Entwarnungssignal hinterher. Schau mal, wie schön die Wand gekommen ist. Das Haufwerk holt gleich der Bagger.' });
       s.protokoll = true;
-      await api.sag('Auf dem Sprengprotokoll steht jetzt „Sprengung 1, Wand frei“. Die 1 ist Dein Code-Teil.');
+      await api.sag('Die 1 ist Dein Code-Teil!', { mehr: 'Auf dem Sprengprotokoll steht jetzt „Sprengung 1, Wand frei“. Die 1 ist Dein Code-Teil.' });
       api.fertig({ geschafft: true, qualitaet: clamp(1 - api.rt.fehler * .12, .2, 1) });
     },
     taste(k) {
@@ -2416,8 +2477,8 @@ ST_IMPL.bagger = api => {
     async uebernahme() { while (s.loeffel < 5) { s.felder[s.loeffel] += 1; s.tonnen += 13; s.loeffel++; Snd.rumpeln(.5); await new Promise(r => setTimeout(r, 350)); } },
     aufraeumen() { motor.stop(); },
     async ablauf() {
-      await api.sag('Hier Bernd von der Förderung. Der SKW neben Dir wartet auf Stein aus dem Haufwerk. Mit fünf vollen Löffeln ist er beladen.');
-      await api.sag('Die Ladeanzeige an der Mulde zählt mit, wie viele Tonnen schon drin sind. Dein Ziel ist der grüne Bereich um 64 Tonnen.');
+      await api.sag('Bernd hier! Belade den SKW mit fünf vollen Löffeln.', { mehr: 'Hier Bernd von der Förderung. Der SKW neben Dir wartet auf Stein aus dem Haufwerk. Mit fünf vollen Löffeln ist er beladen.' });
+      await api.sag('Ziel: der grüne Bereich um 64 Tonnen.', { mehr: 'Die Ladeanzeige an der Mulde zählt mit, wie viele Tonnen schon drin sind. Dein Ziel ist der grüne Bereich um 64 Tonnen.' });
       api.joystick(true);
       api.knoepfe([{ key: 'e', label: 'Kippen', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Schwenk den Löffel mit A zum Haufwerk und senk ihn mit S hinein. Halt S gedrückt, bis die Anzeige am Löffel grün ist.',
@@ -2429,9 +2490,9 @@ ST_IMPL.bagger = api => {
       api.aufgabe('Senk den Löffel mit S knapp über den Rand und drück dann E. Der Löffel klappt auf, und der Stein fällt in die Mulde.',
         'Senk den Löffel knapp über den Rand und tipp dann auf Kippen. Der Löffel klappt auf, und der Stein fällt in die Mulde.', 'Auskippen geht nur, solange der Löffel über der Mulde steht.');
       await api.bis(() => s.loeffel >= 1);
-      await api.sag('Gut so. Die nächsten Löffel verteilst Du von hinten nach vorn, dann liegt die Last gleichmäßig. Die fünf Felder an der Ladeanzeige zeigen Dir, wo noch Platz ist.');
-      await api.sag('Eins ist wichtig: Den Löffel schwenkst Du nie über das Fahrerhaus, denn da sitzt der Fahrer drin.');
-      await api.sag('Und große Brocken passen nicht in den Brecher. Wenn Du so einen erwischst, legst Du ihn mit E zur Seite, nicht in die Mulde.');
+      await api.sag('Gut! Verteil die Löffel von hinten nach vorn.', { mehr: 'Gut so. Die nächsten Löffel verteilst Du von hinten nach vorn, dann liegt die Last gleichmäßig. Die fünf Felder an der Ladeanzeige zeigen Dir, wo noch Platz ist.' });
+      await api.sag('Nie übers Fahrerhaus schwenken, da sitzt jemand drin!', { mehr: 'Eins ist wichtig: Den Löffel schwenkst Du nie über das Fahrerhaus, denn da sitzt der Fahrer drin.' });
+      await api.sag('Riesenbrocken? Mit E zur Seite legen, nicht in die Mulde.', { mehr: 'Und große Brocken passen nicht in den Brecher. Wenn Du so einen erwischst, legst Du ihn mit E zur Seite, nicht in die Mulde.' });
       const rest = () => { const n = 5 - s.loeffel; api.aufgabe(`Grab, schwenk und kipp. Noch ${n} ${n === 1 ? 'Löffel' : 'Löffel'}, von hinten nach vorn verteilt.`, `Grab, schwenk und kipp. Noch ${n} Löffel, von hinten nach vorn verteilt.`, 'Die Ladeanzeige zeigt mit fünf Feldern, wo noch Platz in der Mulde ist.'); };
       rest(); let zuletzt = s.loeffel;
       await api.bis(() => {
@@ -2450,7 +2511,7 @@ ST_IMPL.bagger = api => {
       s.faehrt = true; Snd.hupe(.3);
       await api.warte(2.2);
       s.anzeige = true; Snd.stempel();
-      await api.sag('Die Ladeanzeige am SKW zeigt jetzt Fuhre 8. Die 8 ist Dein Code-Teil. Gleich fährst Du die Fuhre selbst hoch zum Brecher.');
+      await api.sag('Fuhre 8! Die 8 ist Dein Code-Teil.', { mehr: 'Die Ladeanzeige am SKW zeigt jetzt Fuhre 8. Die 8 ist Dein Code-Teil. Gleich fährst Du die Fuhre selbst hoch zum Brecher.' });
       // Qualität
       let q = 1 - api.rt.fehler * .1;
       if (t < 60 || t > 68) q -= .15 * Math.min(2, Math.abs(t - 64) / 6);
@@ -2736,8 +2797,8 @@ ST_IMPL.skw = api => {
         await api.bis(() => In.press('q'));
         Plan.starten(); return;
       }
-      await api.sag('Das ist unser SKW, ein Muldenkipper. Voll beladen wiegt er rund 110 Tonnen. Im echten Werk fährt ihn nur, wer 18 ist und eingewiesen wurde. Hier im Spiel darfst Du ans Steuer, und ich sitze neben Dir.', { npc: 'bernd' });
-      await api.sag('Du fährst ihn die Rampe hoch bis zur Kippstelle. Dort setzt Du rückwärts an und kippst die Ladung in den Brecher.');
+      await api.sag('Das ist der SKW: 110 Tonnen, voll beladen. Ab ans Steuer!', { mehr: 'Das ist unser SKW, ein Muldenkipper. Voll beladen wiegt er rund 110 Tonnen. Im echten Werk fährt ihn nur, wer 18 ist und eingewiesen wurde. Hier im Spiel darfst Du ans Steuer, und ich sitze neben Dir.',  npc: 'bernd' });
+      await api.sag('Rampe hoch, rückwärts an die Kippstelle, abkippen.', { mehr: 'Du fährst ihn die Rampe hoch bis zur Kippstelle. Dort setzt Du rückwärts an und kippst die Ladung in den Brecher.' });
       api.knoepfe([{ key: 'e', label: 'Gurt', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Leg zuerst den Gurt an. Drück dafür die Taste E.', 'Leg zuerst den Gurt an. Tipp dafür unten rechts auf Gurt.', 'Ohne Gurt geht es nicht los.');
       await api.bis(() => s.gurt);
@@ -2759,30 +2820,30 @@ ST_IMPL.skw = api => {
       api.aufgabe('Fahr in die gelb markierte Ausweiche rechts und warte dort, bis der leere SKW vorbei ist.', null, 'Die Ausweiche ist die Bucht rechts neben der Strecke mit der gelben Markierung.');
       await api.bis(() => s.gegen && s.gegen.y > BUCHT.y1 + 40);
       api.fortschritt(.45);
-      await api.sag('Gut gewartet, jetzt ist die Strecke frei. Aus der engen Bucht lenke ich Dich raus, Du gibst nur Gas.');
+      await api.sag('Strecke frei! Gib Gas, ich lenke Dich raus.', { mehr: 'Gut gewartet, jetzt ist die Strecke frei. Aus der engen Bucht lenke ich Dich raus, Du gibst nur Gas.' });
       s.auto = 'raus'; api.aufgabe('Gib Gas mit W, ich lenke Dich zurück auf die Strecke.', 'Schieb den Daumen nach oben, ich lenke Dich zurück auf die Strecke.');
       await api.bis(() => s.auto !== 'raus');
       api.aufgabe('Folge den blauen Pfeilen bis zur Kippstelle. Bleib unter 15 km/h.', null);
       await api.bis(() => s.y < KURVE[0][1] + 8);
       s.phase = 'kurve'; s.auto = 'kurve'; s.kurveT = 0;
-      await api.sag('Da vorn ist die Kippstelle. Bis vor den Anschlag lenke ich, Du gibst nur Gas und bremst.');
+      await api.sag('Kippstelle voraus! Du gibst Gas und bremst.', { mehr: 'Da vorn ist die Kippstelle. Bis vor den Anschlag lenke ich, Du gibst nur Gas und bremst.' });
       api.aufgabe('Halte W gedrückt. Ich lenke Dich in die Kurve vor dem Anschlag.', 'Schieb den Daumen nach oben. Ich lenke Dich in die Kurve vor dem Anschlag.', 'Halte W gedrückt, bis der SKW in der Kurve anhält.');
       await api.bis(() => s.kurveT >= 1);
       api.fortschritt(.7);
       s.phase = 'rueck'; s.v = 0;
-      await api.sag('Jetzt geht es rückwärts an den Anschlag. Dabei hilft Dir die Rückfahrkamera unten rechts. Ihr Bild zeigt, wie weit es noch ist.');
+      await api.sag('Rückwärts an den Anschlag. Die Kamera unten rechts hilft.', { mehr: 'Jetzt geht es rückwärts an den Anschlag. Dabei hilft Dir die Rückfahrkamera unten rechts. Ihr Bild zeigt, wie weit es noch ist.' });
       api.aufgabe('Halte S gedrückt, dann rollst Du rückwärts. Unter einem Meter lässt Du los.', 'Zieh den Daumen nach unten, dann rollst Du rückwärts. Unter einem Meter lässt Du los.', 'Fahr ruhig ein Stück weiter zurück. Erst unter einem Meter bist Du nah genug am Anschlag.');
       await api.bis(() => s.abstand < 1 && Math.abs(s.v) < .3);
       api.joystick(false); s.phase = 'kippen'; s.ampelT = s.t;
       api.knoepfe([{ key: 'e', label: 'Kippen', taste: 'E (halten)', cls: 'gelb' }]);
-      await api.sag('Die Ampel am Brecher zeigt Dir, wann Du kippen darfst. Bei Rot wartest Du, erst bei Grün geht es los.');
+      await api.sag('Bei Rot warten, bei Grün kippen.', { mehr: 'Die Ampel am Brecher zeigt Dir, wann Du kippen darfst. Bei Rot wartest Du, erst bei Grün geht es los.' });
       s.ampelT = s.t;
       api.aufgabe('Sobald die Ampel grün zeigt, hältst Du die Taste E gedrückt. Dann hebt sich die Mulde, und die Ladung rutscht hinaus.', 'Sobald die Ampel grün zeigt, hältst Du den Knopf Kippen gedrückt. Dann hebt sich die Mulde, und die Ladung rutscht hinaus.');
       await api.bis(() => s.leer);
       api.aufgabe('Die Mulde ist leer. Lass E los, dann geht sie wieder runter.', 'Die Mulde ist leer. Lass Kippen los, dann geht sie wieder runter.');
       await api.bis(() => s.kipp <= 0.01);
       api.knoepfe([]); UI.aufgabe(null); s.anzeige = true; Snd.stempel(); api.fortschritt(1);
-      await api.sag('Auf der Anzeige an der Kippstelle leuchtet Dein Code-Teil: die 6. Sauber gefahren!');
+      await api.sag('Die 6 leuchtet! Dein Code-Teil.', { mehr: 'Auf der Anzeige an der Kippstelle leuchtet Dein Code-Teil: die 6. Sauber gefahren!' });
       api.fertig({ geschafft: true, qualitaet: clamp(1 - api.rt.fehler * .1, .15, 1) });
     },
     update(dt, tot) {
@@ -2997,9 +3058,9 @@ ST_IMPL.band = api => {
     async uebernahme() { for (const a of ANTR) s.laeuft[a.id] = true; s.schalter = 1; s.schloss = false; s.display = true; s.phase = 'ende'; },
     aufraeumen() { brumm.stop(); },
     async ablauf() {
-      await api.sag('Hi, ich bin Mia und lerne hier Elektronikerin für Betriebstechnik. Dein Stein aus dem SKW liegt jetzt unten im Bunker, und diese Anlage bringt ihn ins Werk.');
-      await api.sag('Im Brecherhaus wird der Stein zuerst kleingebrochen. Band 1 bringt ihn hoch zum Sieb, dort werden die Steine nach Größe sortiert. Band 2 bringt sie weiter ins Werk.');
-      await api.sag('Gestartet wird immer vom Ende her, also zuerst Band 2. Sonst schiebt ein Band Stein auf eins, das noch steht.');
+      await api.sag('Hi, ich bin Mia, Azubi Elektronik! Diese Anlage bringt Deinen Stein ins Werk.', { mehr: 'Hi, ich bin Mia und lerne hier Elektronikerin für Betriebstechnik. Dein Stein aus dem SKW liegt jetzt unten im Bunker, und diese Anlage bringt ihn ins Werk.' });
+      await api.sag('Brecher macht ihn klein, Band 1 bringt ihn zum Sieb, Band 2 ins Werk.', { mehr: 'Im Brecherhaus wird der Stein zuerst kleingebrochen. Band 1 bringt ihn hoch zum Sieb, dort werden die Steine nach Größe sortiert. Band 2 bringt sie weiter ins Werk.' });
+      await api.sag('Wichtig: Immer vom Ende her starten, also zuerst Band 2.', { mehr: 'Gestartet wird immer vom Ende her, also zuerst Band 2. Sonst schiebt ein Band Stein auf eins, das noch steht.' });
       api.aufgabe('Fang an und klick auf das Schild von Band 2. Mit der Taste 4 geht es auch. Dann die anderen Antriebe, immer vom Ende her.', 'Fang an und tipp auf das Schild von Band 2. Dann die anderen Antriebe, immer vom Ende her.', 'Band 2 ist das Ende der Anlage. Sein Schild ist gelb umrahmt.');
       await api.bis(() => allesLaeuft());
       api.fortschritt(.25); UI.aufgabe(null);
@@ -3008,25 +3069,25 @@ ST_IMPL.band = api => {
       await api.warte(4.5);
       // Störung
       s.phase = 'stoerung'; s.laeuft.band1 = false; s.laeuft.brecher = false; s.zahn.auf = true; s.metallT = s.t; s.stoerungen = 1; Snd.piep(4);
-      await api.sag('Das Metallsuchgerät hat angeschlagen und Band 1 gestoppt. Da liegt etwas auf dem Gurt, das dort nicht hingehört.');
-      await api.sag('Bevor Du an den Gurt fasst, sicherst Du die Anlage. Das machst Du hier am Schaltschrank in drei Schritten.');
+      await api.sag('Alarm! Metall auf dem Gurt, Band 1 steht.', { mehr: 'Das Metallsuchgerät hat angeschlagen und Band 1 gestoppt. Da liegt etwas auf dem Gurt, das dort nicht hingehört.' });
+      await api.sag('Erst sichern, dann anfassen: drei Schritte am Schaltschrank.', { mehr: 'Bevor Du an den Gurt fasst, sicherst Du die Anlage. Das machst Du hier am Schaltschrank in drei Schritten.' });
       api.knoepfe([{ key: 'e', label: 'Nächster Schritt', taste: 'E' }]);
       api.aufgabe('Dreh zuerst den Hauptschalter auf 0. Häng dann Dein eigenes Schloss an den Schalter. Drück zum Schluss auf Start: Wenn nichts anläuft, ist die Anlage sicher.', null, 'Klick auf die Schilder am Schaltschrank unten rechts. Mit E geht immer der nächste Schritt.');
       await api.bis(() => s.testOk);
       s.phase = 'gesperrt'; api.fortschritt(.5);
       api.aufgabe('Läuft nicht an, jetzt ist es sicher. Zieh den Zahn mit der Maus vom Band in die rote Schrottkiste oder drück E.', 'Läuft nicht an, jetzt ist es sicher. Zieh den Zahn vom Band in die rote Schrottkiste.', 'Fass den Zahn unter dem gelben Pfeil an und lass ihn erst über der Kiste wieder los.');
       await api.bis(() => s.zahn.inKiste);
-      await api.sag('Ein Zahn vom Baggerlöffel. Gut, dass der nicht bis ins Sieb gekommen ist.');
+      await api.sag('Ein Baggerzahn! Gut, dass der nicht ins Sieb kam.', { mehr: 'Ein Zahn vom Baggerlöffel. Gut, dass der nicht bis ins Sieb gekommen ist.' });
       api.aufgabe('Unter der Trommel oben am Band 1 sitzt der Abstreifer, er kratzt den Gurt sauber. Sein Halter ist gerissen: Klick drauf oder drück E, dann geht ein Foto an die Werkstatt.', 'Unter der Trommel oben am Band 1 sitzt der Abstreifer. Sein Halter ist gerissen: Tipp drauf, dann geht ein Foto an die Werkstatt.');
       await api.bis(() => s.foto);
-      await api.sag('Das Foto ist bei der Werkstatt, die kümmert sich um den Halter. Jetzt fährst Du die Anlage wieder an, und dazu nimmst Du zuerst Dein Schloss ab.');
+      await api.sag('Foto ist raus. Jetzt Dein Schloss ab und die Anlage wieder starten.', { mehr: 'Das Foto ist bei der Werkstatt, die kümmert sich um den Halter. Jetzt fährst Du die Anlage wieder an, und dazu nimmst Du zuerst Dein Schloss ab.' });
       s.phase = 'wieder';
       api.aufgabe('Nimm Dein Schloss ab, dreh den Hauptschalter auf 1 und starte die Antriebe wie vorhin vom Ende her. Das blinkende Schild zeigt Dir, wer dran ist.', null, 'Mit E geht immer der nächste Schritt.');
       await api.bis(() => allesLaeuft() && s.schalter === 1);
       api.fortschritt(.7);
       s.phase = 'regeln'; s.zufuhr = .2; s.last = 20;
       api.knoepfe([{ key: 'w', label: 'Mehr Stein', taste: 'W' }, { key: 's', label: 'Weniger', taste: 'S', cls: '' }]);
-      await api.sag('Jetzt kommt laufend Stein aus dem Bunker. Wie voll das Band ist, siehst Du an der Anzeige über Band 1. Zwischen 60 und 90 Prozent ist richtig, das ist der grüne Bereich.');
+      await api.sag('Halt das Band im grünen Bereich: 60 bis 90 Prozent.', { mehr: 'Jetzt kommt laufend Stein aus dem Bunker. Wie voll das Band ist, siehst Du an der Anzeige über Band 1. Zwischen 60 und 90 Prozent ist richtig, das ist der grüne Bereich.' });
       api.aufgabe('Am Bunker stellst Du ein, wie viel Stein aufs Band kommt, mit W und S. Bring die Bandlast ins Grüne und halt sie dort.', 'Mit „Mehr Stein“ und „Weniger“ stellst Du am Bunker ein, wie viel Stein aufs Band kommt. Bring die Bandlast ins Grüne und halt sie dort.', 'Das Band braucht einen Moment, bis es auf eine neue Einstellung reagiert.');
       s.regelZeit = 0; s.gruenZeit = 0;
       await api.bis(() => s.regelZeit > 8 || s.last >= 60);
@@ -3036,7 +3097,7 @@ ST_IMPL.band = api => {
       api.knoepfe([]); UI.aufgabe(null);
       s.display = true; s.phase = 'ende'; Snd.stempel();
       const anteil = s.gruenZeit / s.regelZeit;
-      await api.sag('Auf dem Display am Schaltschrank steht jetzt „Störungen: 0“. Die 0 ist Dein Code-Teil.');
+      await api.sag('Störungen: 0. Die 0 ist Dein Code-Teil!', { mehr: 'Auf dem Display am Schaltschrank steht jetzt „Störungen: 0“. Die 0 ist Dein Code-Teil.' });
       api.fertig({ geschafft: true, qualitaet: clamp(.45 + anteil * .65 - api.rt.fehler * .1, .15, 1) });
     },
     taste(k) {
@@ -3244,21 +3305,21 @@ ST_IMPL.werkstatt = api => {
     async uebernahme() { s.phase = 'naht'; for (const h of [0, 1]) for (let f = s.naht[h].length ? s.fort : 0; f <= 1; f += .02) { const [x, y] = herz(haelfteParam(h, f)); s.naht[h].push({ x, y, d: 2, ok: true }); } s.fertig = true; },
     aufraeumen() { surr.stop(); },
     async ablauf() {
-      await api.sag('Ich bin Dirk, Ausbilder hier in der Lehrwerkstatt. Der Halter vom Band ist schon bei uns. Bevor Du da ranmusst, zeigst Du mir am Übungsblech, dass Deine Naht hält.');
-      await api.sag('Heute ist ein Herz dran. Ich bleib die ganze Zeit neben Dir. Auf dem Tisch liegen sechs Sachen. Drei davon brauchst Du, damit Dir beim Schweißen nichts passiert.');
+      await api.sag('Hi, ich bin Dirk, Ausbilder! Heute schweißt Du ein Herz.', { mehr: 'Ich bin Dirk, Ausbilder hier in der Lehrwerkstatt. Der Halter vom Band ist schon bei uns. Bevor Du da ranmusst, zeigst Du mir am Übungsblech, dass Deine Naht hält.' });
+      await api.sag('Erst die Schutzausrüstung: drei von sechs Sachen.', { mehr: 'Heute ist ein Herz dran. Ich bleib die ganze Zeit neben Dir. Auf dem Tisch liegen sechs Sachen. Drei davon brauchst Du, damit Dir beim Schweißen nichts passiert.' });
       api.aufgabe('Klick die drei Teile an, die Dich beim Schweißen schützen. Die Zahlen 1 bis 6 auf der Tastatur gehen auch.', 'Tipp die drei Teile an, die Dich beim Schweißen schützen.', 'Denk an Augen, Hände und Arme. Der Lichtbogen ist grell, und es fliegen Funken.');
       await api.bis(() => s.gewaehlt.size === 3);
       api.fortschritt(.2); s.phase = 'strom';
-      await api.sag('Das ist unser Schweißgerät. Mit dem großen Drehrad stellst Du ein, wie viel Strom fließt. Mit zu wenig verbindet sich die Naht nicht, mit zu viel brennst Du ein Loch hinein.');
+      await api.sag('Am Drehrad stellst Du den Strom ein. Nicht zu wenig, nicht zu viel.', { mehr: 'Das ist unser Schweißgerät. Mit dem großen Drehrad stellst Du ein, wie viel Strom fließt. Mit zu wenig verbindet sich die Naht nicht, mit zu viel brennst Du ein Loch hinein.' });
       api.knoepfe([{ key: 'a', label: '−', taste: 'A' }, { key: 'd', label: '+', taste: 'D' }, { key: 'e', label: 'Übernehmen', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Für dieses Blech passt alles zwischen 110 und 150 Ampere. Halt die Maustaste auf dem Drehrad und dreh im Kreis, oder nimm A und D. Passt der Wert, drück E.', 'Für dieses Blech passt alles zwischen 110 und 150 Ampere. Leg den Finger aufs Drehrad und dreh es im Kreis, bis die Anzeige grün ist. Dann tipp auf Übernehmen.', 'Im Uhrzeigersinn wird es mehr, andersherum weniger.');
       await api.bis(() => s.ampOk);
       api.knoepfe([{ key: 'e', label: 'Heften', taste: 'E' }]); s.phase = 'heften'; api.fortschritt(.4);
-      await api.sag('Bevor Du die Naht ziehst, heftest Du das Herz mit zwei kurzen Punkten fest. Dann verrutscht nichts, wenn das Blech heiß wird.');
+      await api.sag('Erst zwei Heftpunkte, dann verrutscht nichts.', { mehr: 'Bevor Du die Naht ziehst, heftest Du das Herz mit zwei kurzen Punkten fest. Dann verrutscht nichts, wenn das Blech heiß wird.' });
       api.aufgabe('Klick auf die zwei blauen Ringe, unten an der Spitze und oben in der Mitte. Mit E geht es auch.', 'Tipp auf die zwei blauen Ringe, unten an der Spitze und oben in der Mitte.', 'Die Ringe liegen auf dem Herzen: einer unten an der Spitze, einer oben in der Kerbe.');
       await api.bis(() => s.hefte[0] && s.hefte[1]);
       s.phase = 'naht'; api.fortschritt(.55);
-      await api.sag('Jetzt kommt die Naht. Du fährst die Kontur entlang, erst die linke Hälfte von der Spitze bis zur Mitte, dann die rechte. Die Anzeige zeigt Dein Tempo und wie weit Du von der Naht weg bist.');
+      await api.sag('Jetzt die Naht: links von der Spitze zur Mitte, dann rechts.', { mehr: 'Jetzt kommt die Naht. Du fährst die Kontur entlang, erst die linke Hälfte von der Spitze bis zur Mitte, dann die rechte. Die Anzeige zeigt Dein Tempo und wie weit Du von der Naht weg bist.' });
       api.knoepfe([{ key: 'space', label: 'Schweißen', taste: 'Leertaste', cls: 'gelb' }, { key: 's', label: 'Langsamer', taste: 'S' }, { key: 'w', label: 'Schneller', taste: 'W' }]);
       api.aufgabe('Halt die Leertaste, dann folgt der Brenner der Kontur. Mit W wirst Du schneller, mit S langsamer. Mit der Maus geht es auch: Maustaste auf dem gelben Ring halten und die Kontur entlangziehen.', 'Setz den Finger auf den gelben Ring und zieh ihn gleichmäßig die Kontur entlang. Oder halt „Schweißen“ gedrückt.', 'Zieh langsam und gleichmäßig. Wird die Anzeige gelb oder rot, pass Dein Tempo an.');
       await api.bis(() => s.fort >= 1);
@@ -3268,7 +3329,7 @@ ST_IMPL.werkstatt = api => {
       api.knoepfe([]); UI.aufgabe(null); s.fertig = true; surr.setze(0);
       const q = s.proben ? s.gut / s.proben : .5;
       await api.sag(q > .8 ? 'Saubere Naht. Die würde ich so abnehmen.' : q > .55 ? 'Hält. Ein paar Stellen sind noch dünn, das kommt mit Übung.' : 'Zusammen ist es. Wir üben das noch ein paar Mal, dann wird es schön.');
-      await api.sag('Das Herz kommt als Code-Teil auf Deinen Laufzettel.');
+      await api.sag('Das Herz ist Dein Code-Teil!', { mehr: 'Das Herz kommt als Code-Teil auf Deinen Laufzettel.' });
       api.fertig({ geschafft: true, qualitaet: clamp(q * .75 + (s.ampQ || .7) * .25 - api.rt.fehler * .05, .15, 1) });
     },
     taste(k) {
@@ -3461,26 +3522,26 @@ ST_IMPL.labor = api => {
     uebernahmeText: 'Ich mach die Messung schnell zu Ende, schau Dir die Kurve an.',
     async uebernahme() { s.co2Fertig = true; s.co2 = 6.8; s.gramm = 150; s.wasser = true; s.gestoppt = true; s.simT = 90; s.temp = 60; s.bericht = true; s.phase = 'bericht'; },
     async ablauf() {
-      await api.sag('Hallo, ich bin Aylin. Die Probe vom Ofen ist gerade gekommen, jetzt schauen wir, wie gut der Kalk gebrannt ist.');
-      await api.sag('Dafür machen wir zwei Tests. Am Analysator messen wir, wie viel CO₂ noch im Kalk steckt. Danach kommt der Wassertest: Er zeigt, wie schnell der Kalk mit Wasser reagiert und dabei heiß wird.');
-      await api.sag('Vorher ziehst Du Deine Schutzausrüstung an, denn Branntkalk wird heiß, sobald er Wasser abbekommt.');
+      await api.sag('Hi, ich bin Aylin! Wir checken, wie gut der Kalk gebrannt ist.', { mehr: 'Hallo, ich bin Aylin. Die Probe vom Ofen ist gerade gekommen, jetzt schauen wir, wie gut der Kalk gebrannt ist.' });
+      await api.sag('Zwei Tests: CO₂ messen, dann der Wassertest.', { mehr: 'Dafür machen wir zwei Tests. Am Analysator messen wir, wie viel CO₂ noch im Kalk steckt. Danach kommt der Wassertest: Er zeigt, wie schnell der Kalk mit Wasser reagiert und dabei heiß wird.' });
+      await api.sag('Erst Schutzausrüstung, Branntkalk wird mit Wasser heiß!', { mehr: 'Vorher ziehst Du Deine Schutzausrüstung an, denn Branntkalk wird heiß, sobald er Wasser abbekommt.' });
       api.aufgabe('Auf dem Tisch liegen fünf Teile. Klick die drei an, die Dich im Labor schützen, oder drück ihre Zahl.', 'Auf dem Tisch liegen fünf Teile. Tipp die drei an, die Dich im Labor schützen.', 'Denk an Deine Haut, Deine Augen und Deine Hände.');
       await api.bis(() => s.gewaehlt.size === 3);
       s.phase = 'co2'; api.fortschritt(.15);
-      await api.sag('Das ist der Analysator. In seinem Ofen wird die Probe bis zu 1.000 Grad heiß, und er misst das CO₂, das dabei noch herauskommt. Je mehr CO₂ noch drin steckt, desto weniger ist der Kalk durchgebrannt. Erlaubt sind höchstens 4 Prozent.');
+      await api.sag('Der Analysator misst das CO₂. Erlaubt: höchstens 4 Prozent.', { mehr: 'Das ist der Analysator. In seinem Ofen wird die Probe bis zu 1.000 Grad heiß, und er misst das CO₂, das dabei noch herauskommt. Je mehr CO₂ noch drin steckt, desto weniger ist der Kalk durchgebrannt. Erlaubt sind höchstens 4 Prozent.' });
       api.knoepfe([{ key: 'e', label: 'Einschieben', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Die Probe liegt schon im Schiffchen. Schieb sie in den Ofen: Drück E, klick auf „Einschieben“ oder zieh das Schiffchen nach links.', 'Die Probe liegt schon im Schiffchen. Tipp auf „Einschieben“ oder zieh das Schiffchen nach links.');
       await api.bis(() => s.co2Fertig);
       api.knoepfe([]); UI.aufgabe(null);
-      await api.sag('6,8 Prozent, erlaubt sind höchstens 4. Merk Dir den Wert, den brauchen wir gleich noch.');
+      await api.sag('6,8 Prozent, zu viel! Merk Dir den Wert.', { mehr: '6,8 Prozent, erlaubt sind höchstens 4. Merk Dir den Wert, den brauchen wir gleich noch.' });
       s.phase = 'wiegen'; api.fortschritt(.35);
-      await api.sag('Jetzt der Wassertest. Dafür wiegst Du genau 150 Gramm Kalk ab, die Waage zeigt Dir das Gewicht. Ein halbes Gramm daneben ist erlaubt.');
+      await api.sag('Wieg genau 150 Gramm Kalk ab.', { mehr: 'Jetzt der Wassertest. Dafür wiegst Du genau 150 Gramm Kalk ab, die Waage zeigt Dir das Gewicht. Ein halbes Gramm daneben ist erlaubt.' });
       api.knoepfe([{ key: '1', label: 'Spatel voll', taste: '1' }, { key: '2', label: 'Prise', taste: '2' }, { key: '3', label: 'Zurück', taste: '3' }, { key: 'e', label: 'Fertig', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Ein voller Spatel bringt ungefähr 10 Gramm. Kurz vor dem Ziel nimmst Du die Prise, die gibt nur ein halbes Gramm dazu. Zu viel erwischt? Dann legst Du 2 Gramm zurück. Steht die Waage bei 150, drückst Du „Fertig“.', null, 'Ein halbes Gramm daneben ist erlaubt. Zwischen 149,5 und 150,5 passt es.');
       await api.bis(() => s.wiegenOk);
       api.knoepfe([]); s.phase = 'wasser'; api.fortschritt(.55);
-      await api.sag('In diesem Gefäß sind 600 Gramm Wasser mit genau 20 Grad. Es hält die Wärme wie eine Thermoskanne. Wenn der Kalk ins Wasser kommt, wird es heiß. Das nennt man Löschen.');
-      await api.sag('Wir messen, wie lange es bis 60 Grad dauert. Die Stoppuhr läuft dafür im Zeitraffer, kurz vor 60 Grad wird sie langsamer.');
+      await api.sag('Kalk ins Wasser, und es wird heiß. Das heißt Löschen.', { mehr: 'In diesem Gefäß sind 600 Gramm Wasser mit genau 20 Grad. Es hält die Wärme wie eine Thermoskanne. Wenn der Kalk ins Wasser kommt, wird es heiß. Das nennt man Löschen.' });
+      await api.sag('Stopp die Uhr genau bei 60 Grad!', { mehr: 'Wir messen, wie lange es bis 60 Grad dauert. Die Stoppuhr läuft dafür im Zeitraffer, kurz vor 60 Grad wird sie langsamer.' });
       api.knoepfe([{ key: 'e', label: 'Kalk ins Wasser', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Gib jetzt den Kalk ins Wasser, dann läuft die Uhr los: E oder „Kalk ins Wasser“.', 'Tipp auf „Kalk ins Wasser“, dann läuft die Uhr los.');
       await api.bis(() => s.wasser);
@@ -3489,13 +3550,13 @@ ST_IMPL.labor = api => {
       await api.bis(() => s.gestoppt);
       api.knoepfe([]); UI.aufgabe(null);
       const daneben = s.stoppT - 60;
-      if (daneben < -1.5) await api.sag('Das war zu früh, das Thermometer zeigte noch keine 60 Grad. Das Messgerät schreibt die Kurve aber weiter mit, daraus lesen wir die Zeit ab.');
-      else if (daneben > 1.5) await api.sag('Da war es schon über 60 Grad. Das Messgerät hat die Kurve aber mitgeschrieben, daraus lesen wir die Zeit ab.');
+      if (daneben < -1.5) await api.sag('Zu früh, aber die Kurve hat mitgeschrieben.', { mehr: 'Das war zu früh, das Thermometer zeigte noch keine 60 Grad. Das Messgerät schreibt die Kurve aber weiter mit, daraus lesen wir die Zeit ab.' });
+      else if (daneben > 1.5) await api.sag('Zu spät, aber die Kurve hat mitgeschrieben.', { mehr: 'Da war es schon über 60 Grad. Das Messgerät hat die Kurve aber mitgeschrieben, daraus lesen wir die Zeit ab.' });
       else await api.sag('Punktgenau gestoppt!');
       await api.bis(() => s.simT >= 100);
-      await api.sag('Bis 60 Grad hat es anderthalb Minuten gedauert. Der Kalk reagiert schnell, überbrannt ist er also nicht.');
+      await api.sag('Anderthalb Minuten bis 60 Grad: nicht überbrannt.', { mehr: 'Bis 60 Grad hat es anderthalb Minuten gedauert. Der Kalk reagiert schnell, überbrannt ist er also nicht.' });
       s.phase = 'befund'; api.fortschritt(.8);
-      await api.sag('Beide Messwerte stehen noch an den Geräten. Jetzt sagst Du dem Leitstand, was mit dem Ofen los ist.');
+      await api.sag('Jetzt sag dem Leitstand, was mit dem Ofen los ist.', { mehr: 'Beide Messwerte stehen noch an den Geräten. Jetzt sagst Du dem Leitstand, was mit dem Ofen los ist.' });
       let richtig = false;
       while (!richtig) {
         const w = await api.wahl('Was sagst Du dem Leitstand?', ['Im Kern steckt noch Kalkstein. Der Ofen braucht mehr Energie.', 'Der Kalk ist überbrannt. Der Ofen braucht weniger Energie.', 'Alles im grünen Bereich, nichts ändern.']);
@@ -3503,7 +3564,7 @@ ST_IMPL.labor = api => {
         else api.fehler(w === 1 ? 'Überbrannter Kalk reagiert langsam. Deiner war schnell bei 60 Grad, und das viele CO₂ zeigt: Er ist nicht ganz durchgebrannt.' : '6,8 Prozent liegen deutlich über der Grenze von 4. So darf der Kalk nicht raus.');
       }
       Snd.ok(); s.bericht = true; s.phase = 'bericht';
-      await api.sag('Genau so. Der Bericht geht an den Leitstand. Unten auf dem Prüfbericht steht Dein Code-Teil, die 9.');
+      await api.sag('Genau! Die 9 ist Dein Code-Teil.', { mehr: 'Genau so. Der Bericht geht an den Leitstand. Unten auf dem Prüfbericht steht Dein Code-Teil, die 9.' });
       api.knoepfe([{ key: 'e', label: 'Abschicken', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Schick den Prüfbericht ab: E oder „Abschicken“.', 'Tipp auf „Abschicken“.');
       await api.bis(() => In.press('e'));
@@ -3629,9 +3690,9 @@ ST_IMPL.leitstand = api => {
     async uebernahme() { s.brenn = 75; s.temp = 1050; s.fertig = true; s.phase = 'ende'; },
     aufraeumen() { brumm.stop(); },
     async ablauf() {
-      await api.sag('Hier Olaf, Meister im Leitstand. Von hier aus fahren wir alle Öfen im Werk. Das Labor hat gerade Deinen Bericht geschickt.');
-      await api.sag('6,8 Prozent CO₂ im Kalk, also nicht durchgebrannt. Der Ofen ist zu kalt. Du drehst jetzt die Brennstoffzufuhr hoch, bis die Brennzone im grünen Bereich ist: 1.000 bis 1.100 Grad.');
-      await api.sag('Aber Vorsicht: Der Ofen ist träge. Bis eine Änderung in der Brennzone ankommt, dauert es. Und zu heiß ist auch nicht gut, dann wird der Kalk überbrannt.');
+      await api.sag('Olaf hier, Leitstand. Das Labor sagt: Ofen zu kalt.', { mehr: 'Hier Olaf, Meister im Leitstand. Von hier aus fahren wir alle Öfen im Werk. Das Labor hat gerade Deinen Bericht geschickt.' });
+      await api.sag('Dreh den Brennstoff hoch: Ziel 1.000 bis 1.100 Grad.', { mehr: '6,8 Prozent CO₂ im Kalk, also nicht durchgebrannt. Der Ofen ist zu kalt. Du drehst jetzt die Brennstoffzufuhr hoch, bis die Brennzone im grünen Bereich ist: 1.000 bis 1.100 Grad.' });
+      await api.sag('Achtung, der Ofen reagiert träge. Nicht überdrehen!', { mehr: 'Aber Vorsicht: Der Ofen ist träge. Bis eine Änderung in der Brennzone ankommt, dauert es. Und zu heiß ist auch nicht gut, dann wird der Kalk überbrannt.' });
       s.phase = 'regeln';
       api.knoepfe([{ key: 'w', label: 'Mehr Brennstoff', taste: 'W' }, { key: 's', label: 'Weniger', taste: 'S' }]);
       api.aufgabe('Stell mit W und S die Brennstoffzufuhr ein. Bring die Temperatur der Brennzone in den grünen Bereich und halt sie dort.', 'Stell mit „Mehr Brennstoff“ und „Weniger“ die Zufuhr ein. Bring die Temperatur der Brennzone in den grünen Bereich und halt sie dort.', 'Die gestrichelte Linie zeigt, wohin die Temperatur gerade läuft.');
@@ -3656,7 +3717,7 @@ ST_IMPL.leitstand = api => {
       api.aufgabe('Halt die Brennzone im grünen Bereich, bis der Balken „Im Grünen“ voll ist.', 'Halt die Brennzone im grünen Bereich, bis der Balken „Im Grünen“ voll ist.');
       await api.bis(() => s.gruen >= 22);
       api.knoepfe([]); UI.aufgabe(null); s.fertig = true; s.phase = 'ende'; Snd.ok();
-      await api.sag('Sauber gefahren. Der Kalk kommt jetzt gut durchgebrannt aus dem Ofen. Auf dem Monitor steht „Ofen 9: CO₂-Rest im Soll“. Die 9 ist Dein Code-Teil.');
+      await api.sag('Sauber! Die 9 ist Dein Code-Teil.', { mehr: 'Sauber gefahren. Der Kalk kommt jetzt gut durchgebrannt aus dem Ofen. Auf dem Monitor steht „Ofen 9: CO₂-Rest im Soll“. Die 9 ist Dein Code-Teil.' });
       api.fertig({ geschafft: true, qualitaet: clamp(s.gruen / Math.max(1, s.regel) * 1.2 - api.rt.fehler * .1, .15, 1) });
     },
     taste(k) { if (k === 'e' && s.alarm && !s.alarmQuitt && !In.virt.has('e')) { s.alarmQuitt = true; s.alarm = false; Snd.ok(); } },
@@ -3777,9 +3838,9 @@ ST_IMPL.verladung = api => {
     async uebernahme() { s.lx = ROHR_X - 6 - DOM_OFF; s.netto = 24; s.rohr = 0; s.schein = true; s.phase = 'ende'; },
     aufraeumen() { motor.stop(); rausch.stop(); },
     async ablauf() {
-      await api.sag('Moin, ich bin Kemal, Schichtführer in der Verladung. Uwe ist mit seinem Silo-Lkw da und soll um 14 Uhr mit 24 Tonnen PCC vom Hof.');
-      await api.sag('Moin! Ich bin Uwe. Sag mir einfach, wann ich stehen bleiben soll.', { npc: 'uwe' });
-      await api.sag('Zuerst muss der Domdeckel oben auf dem Silo genau unter dem Verladerohr stehen. Die Ampel an der Verladung zeigt Dir, ob er noch vor oder zurück muss.');
+      await api.sag('Moin, Kemal hier! Uwe braucht 24 Tonnen PCC.', { mehr: 'Moin, ich bin Kemal, Schichtführer in der Verladung. Uwe ist mit seinem Silo-Lkw da und soll um 14 Uhr mit 24 Tonnen PCC vom Hof.' });
+      await api.sag('Moin! Sag mir, wann ich halten soll.', { mehr: 'Moin! Ich bin Uwe. Sag mir einfach, wann ich stehen bleiben soll.',  npc: 'uwe' });
+      await api.sag('Erst den Deckel genau unters Rohr. Die Ampel hilft.', { mehr: 'Zuerst muss der Domdeckel oben auf dem Silo genau unter dem Verladerohr stehen. Die Ampel an der Verladung zeigt Dir, ob er noch vor oder zurück muss.' });
       s.phase = 'rangieren';
       api.knoepfe([{ key: 'w', label: 'Vor', taste: 'W' }, { key: 's', label: 'Zurück', taste: 'S' }]);
       api.aufgabe('Lass Uwe mit W vorfahren und mit S zurücksetzen. Halt an, sobald die Ampel grün zeigt und der Pfeil über dem Domdeckel steht.', 'Halt „Vor“ gedrückt, damit Uwe vorfährt, und „Zurück“ zum Zurücksetzen. Halt an, sobald die Ampel grün zeigt.', 'Grün heißt: Der Domdeckel steht höchstens einen halben Meter neben dem Rohr.');
@@ -3791,8 +3852,8 @@ ST_IMPL.verladung = api => {
       api.aufgabe('Senk das Verladerohr mit S, bis es dicht auf dem Domdeckel sitzt.', 'Halt „Rohr runter“, bis das Verladerohr dicht auf dem Domdeckel sitzt.');
       await api.bis(() => rohrUnten());
       s.phase = 'fuellen'; Snd.ok(); api.fortschritt(.45);
-      await api.sag('Sitzt dicht. Jetzt öffnest Du den Schieber, dann läuft das PCC ins Silo. Die Waage unter dem Lkw zeigt Dir, wie viel schon drin ist.');
-      await api.sag('Ein Tipp: Wenn Du den Schieber schließt, läuft noch etwas nach. Mach also kurz vor 24 Tonnen zu.');
+      await api.sag('Dicht! Schieber auf, die Waage zählt mit.', { mehr: 'Sitzt dicht. Jetzt öffnest Du den Schieber, dann läuft das PCC ins Silo. Die Waage unter dem Lkw zeigt Dir, wie viel schon drin ist.' });
+      await api.sag('Tipp: Kurz vor 24 Tonnen zumachen, es läuft noch nach.', { mehr: 'Ein Tipp: Wenn Du den Schieber schließt, läuft noch etwas nach. Mach also kurz vor 24 Tonnen zu.' });
       api.knoepfe([{ key: 'e', label: 'Schieber', taste: 'E', cls: 'gelb' }, { key: 'f', label: 'Fertig', taste: 'F' }]);
       api.aufgabe('Öffne und schließe den Schieber mit E. Ziel sind 24 Tonnen, höchstens 0,3 daneben. Passt es, meldest Du mit F: Fertig.', 'Öffne und schließe den Schieber mit dem Knopf „Schieber“. Ziel sind 24 Tonnen. Passt es, tippst Du auf „Fertig“.', 'Nach dem Schließen läuft noch etwa eine halbe Tonne nach.');
       await api.bis(() => s.fertigGemeldet);
@@ -3803,7 +3864,7 @@ ST_IMPL.verladung = api => {
       s.schein = true; Snd.stempel();
       const d = Math.abs(s.netto - 24);
       await api.sag(`Auf dem Lieferschein steht ${s.netto.toFixed(1).replace('.', ',')} Tonnen PCC. ${d <= .3 ? 'Ladung zu 100 Prozent wie bestellt.' : 'Nicht ganz genau, aber der Kunde nimmt es.'} Das Prozentzeichen ist Dein Code-Teil.`);
-      await api.sag('Danke Dir! Dann fahr ich mal rüber zur Waage, da brauch ich noch Deine Freigabe.', { npc: 'uwe' });
+      await api.sag('Danke! Ich fahr zur Waage.', { mehr: 'Danke Dir! Dann fahr ich mal rüber zur Waage, da brauch ich noch Deine Freigabe.',  npc: 'uwe' });
       const q = (d <= .15 ? 1 : d <= .3 ? .9 : d <= .6 ? .65 : .4) - api.rt.fehler * .08;
       api.fertig({ geschafft: true, qualitaet: clamp(q, .15, 1) });
     },
@@ -4028,7 +4089,9 @@ const Ergebnis = {
           <h2 class="ue">${Waage.puenktlich ? 'Der Lkw ist vom Hof. Schicht im Schacht, gut gemacht.' : 'Der Lkw ist vom Hof, mit etwas Verspätung. Uwe hat seinen Kaffee genossen. Schicht im Schacht.'}</h2>
           <div class="zahlen"><div><b>${pkt}</b><small>Punkte</small></div><div><b>${Game.modus === 'erkunden' ? '—' : Math.floor(sz / 60) + ':' + String(Math.floor(sz % 60)).padStart(2, '0')}</b><small>Schichtzeit</small></div><div><b>${pue}</b><small>Pünktlich</small></div></div>
           <ul class="liste">${zettel}</ul>
-          <details class="berufe"><summary>Deine Bestenliste</summary><ul>${liste}</ul></details>
+          <div class="berufe bl-box"><b class="px" style="font-size:11px;color:var(--gelb)">BESTENLISTE${KALK_ONLINE.an ? ' · FÜR ALLE' : ''}</b>
+            <div class="name-z"><input id="nm" maxlength="12" autocomplete="off" placeholder="Dein Name" value="${esc((() => { try { return localStorage.getItem('kalkwerk-name') || ''; } catch (e) { return ''; } })())}"><button class="knopf klein gelb" id="eintr">Eintragen</button></div>
+            <ol class="liste" id="blListe"><li class="fein">Lädt …</li></ol></div>
         </div>
         <div style="display:grid;gap:14px;align-content:start">
           <div class="beruf"><small>Das könnte Dir liegen</small><b>${esc(emp.erster.titel)}</b><p>${esc(emp.erster.kurz)} Die Ausbildung dauert ${emp.erster.dauer}.</p><p style="margin-top:6px;font-size:14px">Auch interessant für Dich: <b style="font-size:14px">${esc(emp.zweiter.titel)}</b></p><p style="margin-top:6px;font-size:13px;color:#4a5f74">Das ist nur ein Hinweis aus Deiner Schicht. Schau Dir ruhig alle Berufe an.</p></div>
@@ -4037,6 +4100,23 @@ const Ergebnis = {
         </div>
       </div>
       <div class="reihe"><button class="knopf zweit" id="plan2">Zum Werksplan</button><button class="knopf gelb" id="again">Noch mal spielen</button></div>`, { breit: true });
+    const sterneGes = STATIONEN.reduce((n, st) => n + ((Game.ergebnisse[st.id] || {}).sterne || 0), 0);
+    let eigeneId = null, online = null;
+    const lokal = () => { try { return JSON.parse(localStorage.getItem('kalkwerk-namen') || '[]'); } catch (e) { return []; } };
+    const zeigen = () => {
+      const l = (online || lokal()).slice().sort((a, b) => b.punkte - a.punkte).slice(0, 10);
+      $('#blListe').innerHTML = l.length ? l.map((e, i) => `<li style="${e.id === eigeneId ? 'background:#0460ad;padding:2px 6px' : ''}"><span>${i + 1}. ${esc(e.name)} <small class="fein">${e.sterne || 0}★</small></span><b>${e.punkte}</b></li>`).join('') : '<li class="fein">Noch leer. Trag Dich als Erste*r ein!</li>';
+    };
+    if (KALK_ONLINE.an) KALK_ONLINE.laden('spiel1', 30).then(l => { online = l; zeigen(); }).catch(() => zeigen()); else zeigen();
+    f.querySelector('#eintr').onclick = async () => {
+      const name = KALK_ONLINE.sauber($('#nm').value); try { localStorage.setItem('kalkwerk-name', name); } catch (e) {}
+      const e = { id: 'p' + Date.now(), name, punkte: pkt, sterne: sterneGes };
+      const l = lokal(); l.push(e); try { localStorage.setItem('kalkwerk-namen', JSON.stringify(l.sort((a, b) => b.punkte - a.punkte).slice(0, 20))); } catch (x) {}
+      eigeneId = e.id; f.querySelector('.name-z').innerHTML = `<p class="hinweis" style="margin:0">Eingetragen als <b>${esc(name)}</b>!</p>`; Snd.ok();
+      if (KALK_ONLINE.an) { try { const r = await KALK_ONLINE.eintragen('spiel1', e); if (r) eigeneId = r.id; online = await KALK_ONLINE.laden('spiel1', 30); } catch (x) {} }
+      zeigen();
+    };
+    f.querySelector('#nm').addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') f.querySelector('#eintr').click(); });
     f.querySelector('#again').onclick = () => { Snd.klick(); Titel.starten(); };
     f.querySelector('#plan2').onclick = () => { Snd.klick(); UI.fensterZu(); Plan.starten(); };
     Game.fensterEsc = null;

@@ -144,7 +144,37 @@ body{font-size-adjust:.56}.knopf,.logo,.unter,.gross-zahl,.werte b,.beste li,kbd
 </div>
 <div id="karte" class="rahmen versteckt"></div>
 <div class="fan">Inoffizieller Fan-Nachbau</div>
+<script src="../config.js"></script>
 <script>
+/* ===== Gemeinsame Online-Bestenliste (Supabase). Ohne Zugangsdaten läuft alles lokal weiter. ===== */
+const KALK_ONLINE = (() => {
+  const cfg = (typeof window !== 'undefined' && window.KALK_CONFIG) || {};
+  const url = (cfg.supabaseUrl || '').replace(/\/$/, ''), key = cfg.supabaseKey || '';
+  const an = !!(url && key);
+  const kopf = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+  const NEIN = ['arsch', 'fick', 'fuck', 'hure', 'nazi', 'hitler', 'nutte', 'wichs', 'schlampe', 'fotze', 'missgeburt', 'spast', 'bitch', 'cunt', 'nigg', 'neger', 'kanake', 'schwuchtel', 'penis', 'vagina', 'porn'];
+  function sauber(n) {
+    let s = String(n || '').normalize('NFC').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    const flach = s.toLowerCase().replace(/[^a-zäöüß]/g, '').replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a');
+    if (!s || NEIN.some(w => flach.includes(w))) s = 'Azubi';
+    return s;
+  }
+  async function laden(spiel, n = 50) {
+    if (!an) return null;
+    const r = await fetch(`${url}/rest/v1/bestenliste?spiel=eq.${encodeURIComponent(spiel)}&select=id,name,punkte,lkw,reihen,sohle,sterne,created_at&order=punkte.desc&limit=${n}`, { headers: kopf });
+    if (!r.ok) throw new Error('laden ' + r.status);
+    return (await r.json()).map(e => ({ ...e, id: 'o' + e.id }));
+  }
+  async function eintragen(spiel, e) {
+    if (!an) return null;
+    const body = { spiel, name: sauber(e.name), punkte: Math.max(0, Math.round(e.punkte || 0)), lkw: Math.max(0, e.lkw | 0), reihen: Math.max(0, e.reihen | 0), sohle: Math.max(0, e.sohle | 0), sterne: Math.max(0, e.sterne | 0) };
+    const r = await fetch(`${url}/rest/v1/bestenliste`, { method: 'POST', headers: { ...kopf, Prefer: 'return=representation' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('eintragen ' + r.status);
+    const d = await r.json(); return d && d[0] ? { ...d[0], id: 'o' + d[0].id } : null;
+  }
+  return { an, laden, eintragen, sauber };
+})();
+
 'use strict';
 /* =========================================================================
    KALKSTAPEL – Spiel 2 · inoffizieller Fan-Nachbau im Schaefer-Kalk-Stil
@@ -1336,11 +1366,18 @@ function zeichne() {
 const RL_KEY = 'kalkstapel_rangliste_v2';
 try { localStorage.removeItem('kalkstapel_rangliste'); localStorage.removeItem('kalkstapel_beste'); } catch (e) {}
 function spielerListe() { try { return JSON.parse(localStorage.getItem(RL_KEY) || '[]').filter(e => e && typeof e.punkte === 'number'); } catch (e) { return []; } }
-function alleEintraege() { return spielerListe().sort((a, b) => b.punkte - a.punkte); }
+/* Online-Liste (für alle Spieler*innen gleich), lokal als Rückfall */
+let onlineListe = null, onlineFehler = false;
+const istOnline = () => typeof KALK_ONLINE !== 'undefined' && KALK_ONLINE.an;
+async function onlineLaden() { if (!istOnline()) return; try { onlineListe = await KALK_ONLINE.laden('spiel2', 50); onlineFehler = false; } catch (e) { onlineFehler = true; } }
+onlineLaden(); setInterval(onlineLaden, 20000);
+function alleEintraege() { return (onlineListe ? onlineListe.slice() : spielerListe()).sort((a, b) => b.punkte - a.punkte); }
 function eintragSpeichern() {
-  const e = { id: 'p' + Date.now(), name: S.name, punkte: S.punkte, lkw: S.lkwVoll, reihen: S.reihen, sohle: S.sohle };
+  const e = { id: 'p' + Date.now(), name: typeof KALK_ONLINE !== 'undefined' ? KALK_ONLINE.sauber(S.name) : S.name, punkte: S.punkte, lkw: S.lkwVoll, reihen: S.reihen, sohle: S.sohle };
   const l = spielerListe(); l.push(e); l.sort((a, b) => b.punkte - a.punkte);
   try { localStorage.setItem(RL_KEY, JSON.stringify(l.slice(0, 20))); } catch (_) {}
+  if (onlineListe) onlineListe.push(e);
+  if (istOnline()) KALK_ONLINE.eintragen('spiel2', e).then(() => onlineLaden()).catch(() => { onlineFehler = true; });
   return { e, platz: alleEintraege().findIndex(x => x.id === e.id) + 1 };
 }
 const esc = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1399,6 +1436,7 @@ function zeichneRang() {
   R(pn.x + 2, pn.y + pn.h, pn.w, 2, 'rgba(0,0,0,.35)');
   if (hoch) T('BESTENLISTE', pn.x + 4, pn.y + 4, P.gelb);
   else { T('BESTEN-', pn.x + pn.w / 2, pn.y + 5, P.gelb, 1, 'c'); T('LISTE', pn.x + pn.w / 2, pn.y + 12, P.gelb, 1, 'c'); }
+  if (istOnline()) { const an = !onlineFehler; R(pn.x + pn.w - 7, pn.y + 4, 4, 4, an ? (Math.floor(S.zeit * 2) % 2 ? P.gruenH : P.gruen) : P.rot); }
   const zeilen = [...Rang.zeilen.values()].sort((a, b) => (a.e.live ? 1 : 0) - (b.e.live ? 1 : 0));
   if (!zeilen.length) {
     const cx = pn.x + pn.w / 2;

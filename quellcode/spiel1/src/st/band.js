@@ -99,9 +99,9 @@ ST_IMPL.band = api => {
     async uebernahme() { for (const a of ANTR) s.laeuft[a.id] = true; s.schalter = 1; s.schloss = false; s.display = true; s.phase = 'ende'; },
     aufraeumen() { brumm.stop(); },
     async ablauf() {
-      await api.sag('Hi, ich bin Mia und lerne hier Elektronikerin für Betriebstechnik. Dein Stein aus dem SKW liegt jetzt unten im Bunker, und diese Anlage bringt ihn ins Werk.');
-      await api.sag('Im Brecherhaus wird der Stein zuerst kleingebrochen. Band 1 bringt ihn hoch zum Sieb, dort werden die Steine nach Größe sortiert. Band 2 bringt sie weiter ins Werk.');
-      await api.sag('Gestartet wird immer vom Ende her, also zuerst Band 2. Sonst schiebt ein Band Stein auf eins, das noch steht.');
+      await api.sag('Hi, ich bin Mia, Azubi Elektronik! Diese Anlage bringt Deinen Stein ins Werk.', { mehr: 'Hi, ich bin Mia und lerne hier Elektronikerin für Betriebstechnik. Dein Stein aus dem SKW liegt jetzt unten im Bunker, und diese Anlage bringt ihn ins Werk.' });
+      await api.sag('Brecher macht ihn klein, Band 1 bringt ihn zum Sieb, Band 2 ins Werk.', { mehr: 'Im Brecherhaus wird der Stein zuerst kleingebrochen. Band 1 bringt ihn hoch zum Sieb, dort werden die Steine nach Größe sortiert. Band 2 bringt sie weiter ins Werk.' });
+      await api.sag('Wichtig: Immer vom Ende her starten, also zuerst Band 2.', { mehr: 'Gestartet wird immer vom Ende her, also zuerst Band 2. Sonst schiebt ein Band Stein auf eins, das noch steht.' });
       api.aufgabe('Fang an und klick auf das Schild von Band 2. Mit der Taste 4 geht es auch. Dann die anderen Antriebe, immer vom Ende her.', 'Fang an und tipp auf das Schild von Band 2. Dann die anderen Antriebe, immer vom Ende her.', 'Band 2 ist das Ende der Anlage. Sein Schild ist gelb umrahmt.');
       await api.bis(() => allesLaeuft());
       api.fortschritt(.25); UI.aufgabe(null);
@@ -110,25 +110,25 @@ ST_IMPL.band = api => {
       await api.warte(4.5);
       // Störung
       s.phase = 'stoerung'; s.laeuft.band1 = false; s.laeuft.brecher = false; s.zahn.auf = true; s.metallT = s.t; s.stoerungen = 1; Snd.piep(4);
-      await api.sag('Das Metallsuchgerät hat angeschlagen und Band 1 gestoppt. Da liegt etwas auf dem Gurt, das dort nicht hingehört.');
-      await api.sag('Bevor Du an den Gurt fasst, sicherst Du die Anlage. Das machst Du hier am Schaltschrank in drei Schritten.');
+      await api.sag('Alarm! Metall auf dem Gurt, Band 1 steht.', { mehr: 'Das Metallsuchgerät hat angeschlagen und Band 1 gestoppt. Da liegt etwas auf dem Gurt, das dort nicht hingehört.' });
+      await api.sag('Erst sichern, dann anfassen: drei Schritte am Schaltschrank.', { mehr: 'Bevor Du an den Gurt fasst, sicherst Du die Anlage. Das machst Du hier am Schaltschrank in drei Schritten.' });
       api.knoepfe([{ key: 'e', label: 'Nächster Schritt', taste: 'E' }]);
       api.aufgabe('Dreh zuerst den Hauptschalter auf 0. Häng dann Dein eigenes Schloss an den Schalter. Drück zum Schluss auf Start: Wenn nichts anläuft, ist die Anlage sicher.', null, 'Klick auf die Schilder am Schaltschrank unten rechts. Mit E geht immer der nächste Schritt.');
       await api.bis(() => s.testOk);
       s.phase = 'gesperrt'; api.fortschritt(.5);
       api.aufgabe('Läuft nicht an, jetzt ist es sicher. Zieh den Zahn mit der Maus vom Band in die rote Schrottkiste oder drück E.', 'Läuft nicht an, jetzt ist es sicher. Zieh den Zahn vom Band in die rote Schrottkiste.', 'Fass den Zahn unter dem gelben Pfeil an und lass ihn erst über der Kiste wieder los.');
       await api.bis(() => s.zahn.inKiste);
-      await api.sag('Ein Zahn vom Baggerlöffel. Gut, dass der nicht bis ins Sieb gekommen ist.');
+      await api.sag('Ein Baggerzahn! Gut, dass der nicht ins Sieb kam.', { mehr: 'Ein Zahn vom Baggerlöffel. Gut, dass der nicht bis ins Sieb gekommen ist.' });
       api.aufgabe('Unter der Trommel oben am Band 1 sitzt der Abstreifer, er kratzt den Gurt sauber. Sein Halter ist gerissen: Klick drauf oder drück E, dann geht ein Foto an die Werkstatt.', 'Unter der Trommel oben am Band 1 sitzt der Abstreifer. Sein Halter ist gerissen: Tipp drauf, dann geht ein Foto an die Werkstatt.');
       await api.bis(() => s.foto);
-      await api.sag('Das Foto ist bei der Werkstatt, die kümmert sich um den Halter. Jetzt fährst Du die Anlage wieder an, und dazu nimmst Du zuerst Dein Schloss ab.');
+      await api.sag('Foto ist raus. Jetzt Dein Schloss ab und die Anlage wieder starten.', { mehr: 'Das Foto ist bei der Werkstatt, die kümmert sich um den Halter. Jetzt fährst Du die Anlage wieder an, und dazu nimmst Du zuerst Dein Schloss ab.' });
       s.phase = 'wieder';
       api.aufgabe('Nimm Dein Schloss ab, dreh den Hauptschalter auf 1 und starte die Antriebe wie vorhin vom Ende her. Das blinkende Schild zeigt Dir, wer dran ist.', null, 'Mit E geht immer der nächste Schritt.');
       await api.bis(() => allesLaeuft() && s.schalter === 1);
       api.fortschritt(.7);
       s.phase = 'regeln'; s.zufuhr = .2; s.last = 20;
       api.knoepfe([{ key: 'w', label: 'Mehr Stein', taste: 'W' }, { key: 's', label: 'Weniger', taste: 'S', cls: '' }]);
-      await api.sag('Jetzt kommt laufend Stein aus dem Bunker. Wie voll das Band ist, siehst Du an der Anzeige über Band 1. Zwischen 60 und 90 Prozent ist richtig, das ist der grüne Bereich.');
+      await api.sag('Halt das Band im grünen Bereich: 60 bis 90 Prozent.', { mehr: 'Jetzt kommt laufend Stein aus dem Bunker. Wie voll das Band ist, siehst Du an der Anzeige über Band 1. Zwischen 60 und 90 Prozent ist richtig, das ist der grüne Bereich.' });
       api.aufgabe('Am Bunker stellst Du ein, wie viel Stein aufs Band kommt, mit W und S. Bring die Bandlast ins Grüne und halt sie dort.', 'Mit „Mehr Stein“ und „Weniger“ stellst Du am Bunker ein, wie viel Stein aufs Band kommt. Bring die Bandlast ins Grüne und halt sie dort.', 'Das Band braucht einen Moment, bis es auf eine neue Einstellung reagiert.');
       s.regelZeit = 0; s.gruenZeit = 0;
       await api.bis(() => s.regelZeit > 8 || s.last >= 60);
@@ -138,7 +138,7 @@ ST_IMPL.band = api => {
       api.knoepfe([]); UI.aufgabe(null);
       s.display = true; s.phase = 'ende'; Snd.stempel();
       const anteil = s.gruenZeit / s.regelZeit;
-      await api.sag('Auf dem Display am Schaltschrank steht jetzt „Störungen: 0“. Die 0 ist Dein Code-Teil.');
+      await api.sag('Störungen: 0. Die 0 ist Dein Code-Teil!', { mehr: 'Auf dem Display am Schaltschrank steht jetzt „Störungen: 0“. Die 0 ist Dein Code-Teil.' });
       api.fertig({ geschafft: true, qualitaet: clamp(.45 + anteil * .65 - api.rt.fehler * .1, .15, 1) });
     },
     taste(k) {

@@ -221,8 +221,8 @@ ST_IMPL.bagger = api => {
     async uebernahme() { while (s.loeffel < 5) { s.felder[s.loeffel] += 1; s.tonnen += 13; s.loeffel++; Snd.rumpeln(.5); await new Promise(r => setTimeout(r, 350)); } },
     aufraeumen() { motor.stop(); },
     async ablauf() {
-      await api.sag('Hier Bernd von der Förderung. Der SKW neben Dir wartet auf Stein aus dem Haufwerk. Mit fünf vollen Löffeln ist er beladen.');
-      await api.sag('Die Ladeanzeige an der Mulde zählt mit, wie viele Tonnen schon drin sind. Dein Ziel ist der grüne Bereich um 64 Tonnen.');
+      await api.sag('Bernd hier! Belade den SKW mit fünf vollen Löffeln.', { mehr: 'Hier Bernd von der Förderung. Der SKW neben Dir wartet auf Stein aus dem Haufwerk. Mit fünf vollen Löffeln ist er beladen.' });
+      await api.sag('Ziel: der grüne Bereich um 64 Tonnen.', { mehr: 'Die Ladeanzeige an der Mulde zählt mit, wie viele Tonnen schon drin sind. Dein Ziel ist der grüne Bereich um 64 Tonnen.' });
       api.joystick(true);
       api.knoepfe([{ key: 'e', label: 'Kippen', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Schwenk den Löffel mit A zum Haufwerk und senk ihn mit S hinein. Halt S gedrückt, bis die Anzeige am Löffel grün ist.',
@@ -234,9 +234,9 @@ ST_IMPL.bagger = api => {
       api.aufgabe('Senk den Löffel mit S knapp über den Rand und drück dann E. Der Löffel klappt auf, und der Stein fällt in die Mulde.',
         'Senk den Löffel knapp über den Rand und tipp dann auf Kippen. Der Löffel klappt auf, und der Stein fällt in die Mulde.', 'Auskippen geht nur, solange der Löffel über der Mulde steht.');
       await api.bis(() => s.loeffel >= 1);
-      await api.sag('Gut so. Die nächsten Löffel verteilst Du von hinten nach vorn, dann liegt die Last gleichmäßig. Die fünf Felder an der Ladeanzeige zeigen Dir, wo noch Platz ist.');
-      await api.sag('Eins ist wichtig: Den Löffel schwenkst Du nie über das Fahrerhaus, denn da sitzt der Fahrer drin.');
-      await api.sag('Und große Brocken passen nicht in den Brecher. Wenn Du so einen erwischst, legst Du ihn mit E zur Seite, nicht in die Mulde.');
+      await api.sag('Gut! Verteil die Löffel von hinten nach vorn.', { mehr: 'Gut so. Die nächsten Löffel verteilst Du von hinten nach vorn, dann liegt die Last gleichmäßig. Die fünf Felder an der Ladeanzeige zeigen Dir, wo noch Platz ist.' });
+      await api.sag('Nie übers Fahrerhaus schwenken, da sitzt jemand drin!', { mehr: 'Eins ist wichtig: Den Löffel schwenkst Du nie über das Fahrerhaus, denn da sitzt der Fahrer drin.' });
+      await api.sag('Riesenbrocken? Mit E zur Seite legen, nicht in die Mulde.', { mehr: 'Und große Brocken passen nicht in den Brecher. Wenn Du so einen erwischst, legst Du ihn mit E zur Seite, nicht in die Mulde.' });
       const rest = () => { const n = 5 - s.loeffel; api.aufgabe(`Grab, schwenk und kipp. Noch ${n} ${n === 1 ? 'Löffel' : 'Löffel'}, von hinten nach vorn verteilt.`, `Grab, schwenk und kipp. Noch ${n} Löffel, von hinten nach vorn verteilt.`, 'Die Ladeanzeige zeigt mit fünf Feldern, wo noch Platz in der Mulde ist.'); };
       rest(); let zuletzt = s.loeffel;
       await api.bis(() => {
@@ -255,7 +255,7 @@ ST_IMPL.bagger = api => {
       s.faehrt = true; Snd.hupe(.3);
       await api.warte(2.2);
       s.anzeige = true; Snd.stempel();
-      await api.sag('Die Ladeanzeige am SKW zeigt jetzt Fuhre 8. Die 8 ist Dein Code-Teil. Gleich fährst Du die Fuhre selbst hoch zum Brecher.');
+      await api.sag('Fuhre 8! Die 8 ist Dein Code-Teil.', { mehr: 'Die Ladeanzeige am SKW zeigt jetzt Fuhre 8. Die 8 ist Dein Code-Teil. Gleich fährst Du die Fuhre selbst hoch zum Brecher.' });
       // Qualität
       let q = 1 - api.rt.fehler * .1;
       if (t < 60 || t > 68) q -= .15 * Math.min(2, Math.abs(t - 64) / 6);

@@ -189,7 +189,7 @@ ST_IMPL.sprengen = api => {
     for (const b of planKnoepfe) {
       const ok = b.id === 'ok';
       R(b.x - 1, b.y - 1, b.w + 2, b.h + 2, '#000'); R(b.x, b.y, b.w, b.h, ok ? P.gelb : P.blau);
-      T(ok ? 'BOHRPLAN FERTIG' + (IST_TOUCH ? '' : ' [E]') : b.id[1] === '+' ? '+' : '-', b.x + b.w / 2, b.y + (b.h - 5) / 2, ok ? '#1d1d1b' : '#fff', 1, 'c');
+      T(ok ? 'BOHRPLAN FERTIG' + (IST_TOUCH ? '' : ' - E') : b.id[1] === '+' ? '+' : '-', b.x + b.w / 2, b.y + (b.h - 5) / 2, ok ? '#1d1d1b' : '#fff', 1, 'c');
       if (!ok && !IST_TOUCH) T({ 'v-': 'S', 'v+': 'W', 'a-': 'A', 'a+': 'D' }[b.id], b.x + b.w / 2, b.y + b.h + 2, '#5d7a96', 1, 'c');
     }
     pfeilRunter(200, P0.y - 8, s.t);
@@ -241,11 +241,11 @@ ST_IMPL.sprengen = api => {
     async uebernahme() { if (!s.gezuendet) { s.phase = 'zuend'; boom(); await new Promise(r => setTimeout(r, 2200)); } },
     async ablauf() {
       api.fortschritt(0);
-      await api.sag('Hi, ich bin Anke, die Sprengberechtigte. Heute lösen wir ein Stück aus dieser Wand. Sie ist 14 Meter hoch.');
-      await api.sag('Sprengen darf nur, wer mindestens 21 ist und einen Befähigungsschein hat. Du arbeitest heute unter meiner Aufsicht mit, die Verantwortung trage ich.');
+      await api.sag('Hi, ich bin Anke! Heute sprengen wir diese 14-Meter-Wand.', { mehr: 'Hi, ich bin Anke, die Sprengberechtigte. Heute lösen wir ein Stück aus dieser Wand. Sie ist 14 Meter hoch.' });
+      await api.sag('Ich hab den Sprengschein, Du hilfst mir.', { mehr: 'Sprengen darf nur, wer mindestens 21 ist und einen Befähigungsschein hat. Du arbeitest heute unter meiner Aufsicht mit, die Verantwortung trage ich.' });
       // Schritt 1: Bohrplan
-      await api.sag('Erst planen wir die Bohrlöcher. Der Abstand von der Wandkante bis zur Lochreihe heißt Vorgabe. Zu nah an der Kante fliegen Steine weit, zu weit weg bleibt unten ein Fuß stehen.');
-      await api.sag('Dazu kommt der Abstand der Löcher untereinander. Beides zusammen bestimmt, wie viel Gestein ein Loch löst. Gut sind rund 650 Tonnen pro Loch.');
+      await api.sag('Erst der Bohrplan: Wie weit weg von der Kante bohren wir?', { mehr: 'Erst planen wir die Bohrlöcher. Der Abstand von der Wandkante bis zur Lochreihe heißt Vorgabe. Zu nah an der Kante fliegen Steine weit, zu weit weg bleibt unten ein Fuß stehen.' });
+      await api.sag('Ziel: rund 650 Tonnen Stein pro Loch.', { mehr: 'Dazu kommt der Abstand der Löcher untereinander. Beides zusammen bestimmt, wie viel Gestein ein Loch löst. Gut sind rund 650 Tonnen pro Loch.' });
       api.knoepfe(IST_TOUCH ? [{ key: 's', label: 'Vorgabe −' }, { key: 'w', label: 'Vorgabe +' }, { key: 'a', label: 'Abstand −' }, { key: 'd', label: 'Abstand +' }, { key: 'e', label: 'Fertig', cls: 'gelb' }] : []);
       api.aufgabe('Stell Vorgabe (S/W) und Lochabstand (A/D) auf der Tafel ein. Sind alle drei Werte grün, drück E für „Bohrplan fertig“.',
         'Stell Vorgabe und Lochabstand mit Minus und Plus ein. Sind alle drei Werte grün, tippst Du auf „Fertig“.', 'Probier eine Vorgabe um 4 Meter und einen Lochabstand, der etwas größer ist als die Vorgabe.');
@@ -256,10 +256,10 @@ ST_IMPL.sprengen = api => {
         api.fehler({ nah: 'So nah an der Kante fliegen die Steine viel zu weit. Nimm mehr Vorgabe.', weit: 'Bei so viel Vorgabe bleibt unten ein Fuß stehen. Geh näher an die Kante.', breit: 'Zwischen den Löchern bleibt zu viel Stein stehen, das gibt dicke Brocken. Rück die Löcher zusammen.', eng: 'Die Löcher stehen zu dicht. Der Stein wird zu fein, und das bringt im Ofen nichts.', viel: 'So müsste jedes Loch zu viel Stein lösen. Mach Vorgabe oder Abstand etwas kleiner.', wenig: 'Das ist zu wenig Gestein pro Loch, da bohren wir uns arm. Ein bisschen mehr Abstand.' }[b]);
       }
       api.knoepfe([]); api.aufgabe(null); api.fortschritt(.12); Snd.ok();
-      await api.sag('Sieht gut aus, so lasse ich bohren.');
+      await api.sag('Top, so wird gebohrt!', { mehr: 'Sieht gut aus, so lasse ich bohren.' });
       // Schritt 2: Bohren
       s.phase = 'bohren';
-      await api.sag('Das Bohrgerät steht am ersten Loch. Wir bohren 15 Meter tief, also etwas tiefer, als die Wand hoch ist. So bricht sie unten sauber ab.');
+      await api.sag('Bohr 15 Meter tief, etwas tiefer als die Wand.', { mehr: 'Das Bohrgerät steht am ersten Loch. Wir bohren 15 Meter tief, also etwas tiefer, als die Wand hoch ist. So bricht sie unten sauber ab.' });
       api.knoepfe([{ key: 'space', label: 'Bohren', taste: 'Leertaste', cls: 'gelb', halten: true }]);
       api.aufgabe('Halt die Leertaste gedrückt. Kurz vor dem Ziel bohrt das Gerät langsamer. Lass los, sobald die Tiefe im grünen Feld steht.', 'Halt „Bohren“ gedrückt. Lass los, sobald die Tiefe im grünen Feld steht.', 'Die Anzeige rechts neben dem Loch zeigt die Tiefe. Grün ist zwischen 14,6 und 15,4 Metern.');
       for (;;) {
@@ -272,16 +272,16 @@ ST_IMPL.sprengen = api => {
       api.knoepfe([]); api.aufgabe(null); api.fortschritt(.25); Snd.ok();
       await api.sag(s.zuTief ? 'Passt schon. Die anderen neun Löcher bohrt das Gerät jetzt nach Deinem Plan, genau auf Tiefe.' : 'Genau richtig. Die anderen neun Löcher bohrt das Gerät jetzt nach Deinem Plan.');
       s.phase = 'laden';
-      await api.sag('Jetzt laden wir. Jedes Loch wird von unten nach oben gefüllt: zuerst die Patrone mit dem Zünder, dann die Hauptladung, oben drauf der Besatz.');
-      await api.sag('Der Besatz ist Steinsplitt. Er verschließt das Loch, damit die Kraft in den Fels geht und nicht oben raus.');
+      await api.sag('Jetzt laden: Zünder, Patrone, Besatz.', { mehr: 'Jetzt laden wir. Jedes Loch wird von unten nach oben gefüllt: zuerst die Patrone mit dem Zünder, dann die Hauptladung, oben drauf der Besatz.' });
+      await api.sag('Der Besatz hält die Kraft im Fels.', { mehr: 'Der Besatz ist Steinsplitt. Er verschließt das Loch, damit die Kraft in den Fels geht und nicht oben raus.' });
       api.knoepfe([{ key: '1', label: 'Zünder', taste: '1', cls: 'rot' }, { key: '2', label: 'Patrone', taste: '2', cls: 'rot' }, { key: '3', label: 'Besatz', taste: '3' }]);
       api.aufgabe('Lade alle vier Löcher. Das gelbe Loch ist dran: 1 für die Patrone mit Zünder, 2 für die Patrone, 3 für den Besatz. Mit A und D wechselst Du das Loch.',
         'Lade alle vier Löcher. Das gelbe Loch ist dran. Tipp unten auf Zünder, Patrone und Besatz, in genau dieser Reihenfolge.', 'Die Reihenfolge ist immer gleich: Zünder, Patrone, Besatz. Du kannst ein Loch auch antippen.');
       await api.bis(() => s.loecher.every(l => l.inhalt.length === 3));
       api.knoepfe([]); api.fortschritt(.35); Snd.ok();
-      await api.sag('Alle Löcher geladen, sauber. Jetzt muss der Sperrbereich leer sein. Im roten Kreis darf bei der Sprengung niemand sein.');
+      await api.sag('Geladen! Jetzt den Sperrbereich räumen.', { mehr: 'Alle Löcher geladen, sauber. Jetzt muss der Sperrbereich leer sein. Im roten Kreis darf bei der Sprengung niemand sein.' });
       s.phase = 'sperr';
-      await api.sag('Schick alle aus dem Kreis und stell an beiden Zufahrten eine Absperrbake auf. Die gelben Rahmen zeigen Dir, wo noch etwas zu tun ist.');
+      await api.sag('Alle raus aus dem roten Kreis, Baken an die Zufahrten.', { mehr: 'Schick alle aus dem Kreis und stell an beiden Zufahrten eine Absperrbake auf. Die gelben Rahmen zeigen Dir, wo noch etwas zu tun ist.' });
       api.aufgabe('Klick auf alles, was im roten Kreis steht, und auf die zwei gelben Plätze für die Baken. Danach meldest Du mit E: Sperrbereich frei.',
         'Tipp auf alles, was im roten Kreis steht, und auf die zwei gelben Plätze für die Baken. Dann tippst Du auf „Frei melden“.', 'Gelb blinkende Rahmen zeigen, was noch im Kreis ist oder wo eine Bake fehlt.');
       api.knoepfe([{ key: 'e', label: 'Frei melden', taste: 'E', cls: 'gelb' }]);
@@ -291,7 +291,7 @@ ST_IMPL.sprengen = api => {
         return false || s.sperrOk;
       });
       api.knoepfe([]); api.fortschritt(.65); Snd.ok();
-      await api.sag('Sperrbereich frei, beide Zufahrten zu. Jetzt geben wir das Warnsignal, damit jeder im Steinbruch weiß, dass es gleich knallt.');
+      await api.sag('Alles frei. Zeit fürs Warnsignal!', { mehr: 'Sperrbereich frei, beide Zufahrten zu. Jetzt geben wir das Warnsignal, damit jeder im Steinbruch weiß, dass es gleich knallt.' });
       s.phase = 'zuend';
       api.knoepfe([{ key: 'space', label: 'Signal', taste: 'Leertaste', cls: 'gelb' }]);
       api.aufgabe('Halt die Leertaste gedrückt, bis das lange Warnsignal einmal ganz durchgelaufen ist.', 'Halt den Knopf „Signal“ gedrückt, bis das lange Warnsignal einmal ganz durchgelaufen ist.');
@@ -308,9 +308,9 @@ ST_IMPL.sprengen = api => {
       api.knoepfe([]); UI.aufgabe(null); api.fortschritt(.95);
       await api.warte(3.2);
       Snd.hupe(.6); setTimeout(() => Snd.hupe(.6), 800);
-      await api.sag('Bumm! Und gleich das Entwarnungssignal hinterher. Schau mal, wie schön die Wand gekommen ist. Das Haufwerk holt gleich der Bagger.');
+      await api.sag('BUMM! Schau, wie schön die Wand gekommen ist.', { mehr: 'Bumm! Und gleich das Entwarnungssignal hinterher. Schau mal, wie schön die Wand gekommen ist. Das Haufwerk holt gleich der Bagger.' });
       s.protokoll = true;
-      await api.sag('Auf dem Sprengprotokoll steht jetzt „Sprengung 1, Wand frei“. Die 1 ist Dein Code-Teil.');
+      await api.sag('Die 1 ist Dein Code-Teil!', { mehr: 'Auf dem Sprengprotokoll steht jetzt „Sprengung 1, Wand frei“. Die 1 ist Dein Code-Teil.' });
       api.fertig({ geschafft: true, qualitaet: clamp(1 - api.rt.fehler * .12, .2, 1) });
     },
     taste(k) {

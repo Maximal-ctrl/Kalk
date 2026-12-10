@@ -32,9 +32,9 @@ ST_IMPL.leitstand = api => {
     async uebernahme() { s.brenn = 75; s.temp = 1050; s.fertig = true; s.phase = 'ende'; },
     aufraeumen() { brumm.stop(); },
     async ablauf() {
-      await api.sag('Hier Olaf, Meister im Leitstand. Von hier aus fahren wir alle Öfen im Werk. Das Labor hat gerade Deinen Bericht geschickt.');
-      await api.sag('6,8 Prozent CO₂ im Kalk, also nicht durchgebrannt. Der Ofen ist zu kalt. Du drehst jetzt die Brennstoffzufuhr hoch, bis die Brennzone im grünen Bereich ist: 1.000 bis 1.100 Grad.');
-      await api.sag('Aber Vorsicht: Der Ofen ist träge. Bis eine Änderung in der Brennzone ankommt, dauert es. Und zu heiß ist auch nicht gut, dann wird der Kalk überbrannt.');
+      await api.sag('Olaf hier, Leitstand. Das Labor sagt: Ofen zu kalt.', { mehr: 'Hier Olaf, Meister im Leitstand. Von hier aus fahren wir alle Öfen im Werk. Das Labor hat gerade Deinen Bericht geschickt.' });
+      await api.sag('Dreh den Brennstoff hoch: Ziel 1.000 bis 1.100 Grad.', { mehr: '6,8 Prozent CO₂ im Kalk, also nicht durchgebrannt. Der Ofen ist zu kalt. Du drehst jetzt die Brennstoffzufuhr hoch, bis die Brennzone im grünen Bereich ist: 1.000 bis 1.100 Grad.' });
+      await api.sag('Achtung, der Ofen reagiert träge. Nicht überdrehen!', { mehr: 'Aber Vorsicht: Der Ofen ist träge. Bis eine Änderung in der Brennzone ankommt, dauert es. Und zu heiß ist auch nicht gut, dann wird der Kalk überbrannt.' });
       s.phase = 'regeln';
       api.knoepfe([{ key: 'w', label: 'Mehr Brennstoff', taste: 'W' }, { key: 's', label: 'Weniger', taste: 'S' }]);
       api.aufgabe('Stell mit W und S die Brennstoffzufuhr ein. Bring die Temperatur der Brennzone in den grünen Bereich und halt sie dort.', 'Stell mit „Mehr Brennstoff“ und „Weniger“ die Zufuhr ein. Bring die Temperatur der Brennzone in den grünen Bereich und halt sie dort.', 'Die gestrichelte Linie zeigt, wohin die Temperatur gerade läuft.');
@@ -59,7 +59,7 @@ ST_IMPL.leitstand = api => {
       api.aufgabe('Halt die Brennzone im grünen Bereich, bis der Balken „Im Grünen“ voll ist.', 'Halt die Brennzone im grünen Bereich, bis der Balken „Im Grünen“ voll ist.');
       await api.bis(() => s.gruen >= 22);
       api.knoepfe([]); UI.aufgabe(null); s.fertig = true; s.phase = 'ende'; Snd.ok();
-      await api.sag('Sauber gefahren. Der Kalk kommt jetzt gut durchgebrannt aus dem Ofen. Auf dem Monitor steht „Ofen 9: CO₂-Rest im Soll“. Die 9 ist Dein Code-Teil.');
+      await api.sag('Sauber! Die 9 ist Dein Code-Teil.', { mehr: 'Sauber gefahren. Der Kalk kommt jetzt gut durchgebrannt aus dem Ofen. Auf dem Monitor steht „Ofen 9: CO₂-Rest im Soll“. Die 9 ist Dein Code-Teil.' });
       api.fertig({ geschafft: true, qualitaet: clamp(s.gruen / Math.max(1, s.regel) * 1.2 - api.rt.fehler * .1, .15, 1) });
     },
     taste(k) { if (k === 'e' && s.alarm && !s.alarmQuitt && !In.virt.has('e')) { s.alarmQuitt = true; s.alarm = false; Snd.ok(); } },

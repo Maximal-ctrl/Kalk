@@ -267,3 +267,23 @@ h2.ue{font-size:13px;line-height:1.6}
 
 #blase.oben{top:var(--blaseTop)!important;bottom:auto!important}
 body.dialog #an{visibility:hidden}
+
+/* Kurzdialoge: laufen von selbst weiter, „Mehr erfahren“ für Neugierige */
+#blase.auto .fuss .weiter{display:none}
+#blase.auto.lang .fuss .weiter{display:inline-block}
+#blase .zeitbar{height:4px;background:#0000001a;margin-top:8px;display:none}
+#blase.auto .zeitbar{display:block}
+#blase.auto.lang .zeitbar{visibility:hidden}
+#blase .zeitbar i{display:block;height:100%;width:100%;background:var(--blau)}
+@keyframes zeitbar{to{width:0}}
+#blase .fuss .mehr{background:transparent;color:var(--blau);box-shadow:inset 0 0 0 2px var(--blau);font-size:9px}
+#blase.lang .fuss .mehr{display:none!important}
+#blase.auto{padding:8px 10px}
+#blase.auto .txt{font-size:22px;min-height:0}
+#blase.lang .txt{font-size:18px}
+#blase.auto img{width:52px;height:52px}
+#blase.auto .fuss{margin-top:6px}
+
+.bl-box{display:grid;gap:8px}
+.name-z{display:flex;gap:8px}
+.name-z input{flex:1;min-width:0;font:inherit;font-size:20px;padding:6px 10px;border:0;background:var(--kalk);color:var(--nacht);box-shadow:0 0 0 3px #000}

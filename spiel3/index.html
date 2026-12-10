@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#06223f">
+<title>Strom drauf! · Spiel 3 · VR · Elektroniker/-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--blau:#0460ad;--cyan:#70ceec;--nacht:#06223f;--kalk:#f4f2ec;--gelb:#ffd21f}
+html,body{margin:0;height:100%;background:var(--nacht);color:var(--kalk);font-family:"Jersey 15",system-ui,sans-serif;font-size-adjust:.56;overflow:hidden}
+canvas{display:block}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#0a2f54,#06223f 70%);z-index:5;padding:20px}
+.karte{max-width:520px;background:var(--nacht);box-shadow:0 0 0 4px #000,0 8px 0 4px #00000059;padding:22px;display:grid;gap:12px;border-top:5px solid var(--gelb)}
+h1{font-family:"Press Start 2P",monospace;font-weight:400;font-size:26px;margin:0;color:#c9e04a;text-shadow:3px 3px 0 #000;line-height:1.3}
+.unter{font-family:"Press Start 2P",monospace;font-size:9px;color:var(--cyan);margin:0}
+p{margin:0;font-size:20px;line-height:1.35}
+.fein{font-size:16px;color:#b9cde0}
+button.k{font-family:"Press Start 2P",monospace;font-size:12px;padding:15px;border:0;cursor:pointer;background:var(--cyan);color:#033f73;box-shadow:inset -4px -4px 0 #3fa9cf,inset 4px 4px 0 #b4e8f7,0 0 0 3px #000}
+button.k.zweit{background:var(--blau);color:#fff;box-shadow:inset -4px -4px 0 #033f73,inset 4px 4px 0 #1a78c4,0 0 0 3px #000}
+button.k:disabled{opacity:.5;cursor:default}
+a{color:#b4e8f7}
+#hinweis{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:16px;background:#06223fd9;padding:6px 12px;box-shadow:0 0 0 3px #000;z-index:3;white-space:nowrap}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="start"><div class="karte">
+  <p class="unter">SPIEL 3 · VR · ELEKTRONIKER/-IN FÜR BETRIEBSTECHNIK</p>
+  <h1>STROM DRAUF!</h1>
+  <p>Mia zeigt Dir, was Elektroniker*innen im Kalkwerk machen. Du verdrahtest eine Lampe, lernst den Schaltschrank kennen und findest allein einen Fehler an der Bandanlage.</p>
+  <p class="fein" id="vrInfo">VR wird geprüft …</p>
+  <button class="k" id="vrBtn" disabled>In VR starten</button>
+  <button class="k zweit" id="pcBtn">Am Bildschirm spielen</button>
+  <p class="fein">Quest: im Quest-Browser öffnen. Ohne Controller geht es mit Handtracking: Zeigen und mit Daumen und Zeigefinger kneifen. Am PC: Maus ziehen zum Umsehen, klicken zum Auswählen.</p>
+  <p class="fein"><a href="../">← Alle Spiele</a></p>
+</div></div>
+<div id="hinweis" hidden>Maus ziehen zum Umsehen · klicken zum Auswählen</div>
+<script type="module" src="spiel.js"></script>
+</body>
+</html>

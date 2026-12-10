@@ -79,21 +79,21 @@ ST_IMPL.werkstatt = api => {
     async uebernahme() { s.phase = 'naht'; for (const h of [0, 1]) for (let f = s.naht[h].length ? s.fort : 0; f <= 1; f += .02) { const [x, y] = herz(haelfteParam(h, f)); s.naht[h].push({ x, y, d: 2, ok: true }); } s.fertig = true; },
     aufraeumen() { surr.stop(); },
     async ablauf() {
-      await api.sag('Ich bin Dirk, Ausbilder hier in der Lehrwerkstatt. Der Halter vom Band ist schon bei uns. Bevor Du da ranmusst, zeigst Du mir am Übungsblech, dass Deine Naht hält.');
-      await api.sag('Heute ist ein Herz dran. Ich bleib die ganze Zeit neben Dir. Auf dem Tisch liegen sechs Sachen. Drei davon brauchst Du, damit Dir beim Schweißen nichts passiert.');
+      await api.sag('Hi, ich bin Dirk, Ausbilder! Heute schweißt Du ein Herz.', { mehr: 'Ich bin Dirk, Ausbilder hier in der Lehrwerkstatt. Der Halter vom Band ist schon bei uns. Bevor Du da ranmusst, zeigst Du mir am Übungsblech, dass Deine Naht hält.' });
+      await api.sag('Erst die Schutzausrüstung: drei von sechs Sachen.', { mehr: 'Heute ist ein Herz dran. Ich bleib die ganze Zeit neben Dir. Auf dem Tisch liegen sechs Sachen. Drei davon brauchst Du, damit Dir beim Schweißen nichts passiert.' });
       api.aufgabe('Klick die drei Teile an, die Dich beim Schweißen schützen. Die Zahlen 1 bis 6 auf der Tastatur gehen auch.', 'Tipp die drei Teile an, die Dich beim Schweißen schützen.', 'Denk an Augen, Hände und Arme. Der Lichtbogen ist grell, und es fliegen Funken.');
       await api.bis(() => s.gewaehlt.size === 3);
       api.fortschritt(.2); s.phase = 'strom';
-      await api.sag('Das ist unser Schweißgerät. Mit dem großen Drehrad stellst Du ein, wie viel Strom fließt. Mit zu wenig verbindet sich die Naht nicht, mit zu viel brennst Du ein Loch hinein.');
+      await api.sag('Am Drehrad stellst Du den Strom ein. Nicht zu wenig, nicht zu viel.', { mehr: 'Das ist unser Schweißgerät. Mit dem großen Drehrad stellst Du ein, wie viel Strom fließt. Mit zu wenig verbindet sich die Naht nicht, mit zu viel brennst Du ein Loch hinein.' });
       api.knoepfe([{ key: 'a', label: '−', taste: 'A' }, { key: 'd', label: '+', taste: 'D' }, { key: 'e', label: 'Übernehmen', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Für dieses Blech passt alles zwischen 110 und 150 Ampere. Halt die Maustaste auf dem Drehrad und dreh im Kreis, oder nimm A und D. Passt der Wert, drück E.', 'Für dieses Blech passt alles zwischen 110 und 150 Ampere. Leg den Finger aufs Drehrad und dreh es im Kreis, bis die Anzeige grün ist. Dann tipp auf Übernehmen.', 'Im Uhrzeigersinn wird es mehr, andersherum weniger.');
       await api.bis(() => s.ampOk);
       api.knoepfe([{ key: 'e', label: 'Heften', taste: 'E' }]); s.phase = 'heften'; api.fortschritt(.4);
-      await api.sag('Bevor Du die Naht ziehst, heftest Du das Herz mit zwei kurzen Punkten fest. Dann verrutscht nichts, wenn das Blech heiß wird.');
+      await api.sag('Erst zwei Heftpunkte, dann verrutscht nichts.', { mehr: 'Bevor Du die Naht ziehst, heftest Du das Herz mit zwei kurzen Punkten fest. Dann verrutscht nichts, wenn das Blech heiß wird.' });
       api.aufgabe('Klick auf die zwei blauen Ringe, unten an der Spitze und oben in der Mitte. Mit E geht es auch.', 'Tipp auf die zwei blauen Ringe, unten an der Spitze und oben in der Mitte.', 'Die Ringe liegen auf dem Herzen: einer unten an der Spitze, einer oben in der Kerbe.');
       await api.bis(() => s.hefte[0] && s.hefte[1]);
       s.phase = 'naht'; api.fortschritt(.55);
-      await api.sag('Jetzt kommt die Naht. Du fährst die Kontur entlang, erst die linke Hälfte von der Spitze bis zur Mitte, dann die rechte. Die Anzeige zeigt Dein Tempo und wie weit Du von der Naht weg bist.');
+      await api.sag('Jetzt die Naht: links von der Spitze zur Mitte, dann rechts.', { mehr: 'Jetzt kommt die Naht. Du fährst die Kontur entlang, erst die linke Hälfte von der Spitze bis zur Mitte, dann die rechte. Die Anzeige zeigt Dein Tempo und wie weit Du von der Naht weg bist.' });
       api.knoepfe([{ key: 'space', label: 'Schweißen', taste: 'Leertaste', cls: 'gelb' }, { key: 's', label: 'Langsamer', taste: 'S' }, { key: 'w', label: 'Schneller', taste: 'W' }]);
       api.aufgabe('Halt die Leertaste, dann folgt der Brenner der Kontur. Mit W wirst Du schneller, mit S langsamer. Mit der Maus geht es auch: Maustaste auf dem gelben Ring halten und die Kontur entlangziehen.', 'Setz den Finger auf den gelben Ring und zieh ihn gleichmäßig die Kontur entlang. Oder halt „Schweißen“ gedrückt.', 'Zieh langsam und gleichmäßig. Wird die Anzeige gelb oder rot, pass Dein Tempo an.');
       await api.bis(() => s.fort >= 1);
@@ -103,7 +103,7 @@ ST_IMPL.werkstatt = api => {
       api.knoepfe([]); UI.aufgabe(null); s.fertig = true; surr.setze(0);
       const q = s.proben ? s.gut / s.proben : .5;
       await api.sag(q > .8 ? 'Saubere Naht. Die würde ich so abnehmen.' : q > .55 ? 'Hält. Ein paar Stellen sind noch dünn, das kommt mit Übung.' : 'Zusammen ist es. Wir üben das noch ein paar Mal, dann wird es schön.');
-      await api.sag('Das Herz kommt als Code-Teil auf Deinen Laufzettel.');
+      await api.sag('Das Herz ist Dein Code-Teil!', { mehr: 'Das Herz kommt als Code-Teil auf Deinen Laufzettel.' });
       api.fertig({ geschafft: true, qualitaet: clamp(q * .75 + (s.ampQ || .7) * .25 - api.rt.fehler * .05, .15, 1) });
     },
     taste(k) {

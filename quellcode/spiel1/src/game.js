@@ -192,7 +192,7 @@ const Titel = {
       <button class="knopf zweit gross" id="erk">Werk erkunden</button>
       <p class="notiz">Mit „Werk erkunden“ sind alle Stationen sofort offen, und die Uhr läuft nicht.</p>
       <div class="fuss2"><p>${IST_TOUCH ? 'Am Handy am besten quer halten.' : 'Am Rechner mit Maus und Tastatur.'}${best ? ` Deine Bestleistung: <b>${best.punkte} Punkte</b>.` : ''}</p><div class="hashtag">#ICH<b>STEH AUF KALK</b></div></div>`, { unten: true, klasse: 'titelkarte' });
-    const los = erk => { Snd.entsperren(); Snd.ok(); Game.neu(erk); UI.fensterZu(); if (erk) Plan.starten(0); else Intro.starten(); };
+    const los = erk => { Snd.entsperren(); Snd.ok(); Game.neu(erk); UI.fensterZu(); if (erk) Plan.starten(0); else { Game.uhrLaeuft = true; Station.starten(STATIONEN[0]); setTimeout(() => UI.sprich('olaf', 'Moin! Um 14 Uhr muss ein Lkw raus. Sammel an 8 Stationen den Code. Los geht’s!', { warten: false, funk: true, dauer: 4 }), 400); } };
     f.querySelector('#los').onclick = () => los(false);
     f.querySelector('#erk').onclick = () => los(true);
     this.fensterEsc = null;
@@ -353,7 +353,7 @@ const Station = {
     const api = this.api = {
       def, rt, touch: IST_TOUCH,
       get t() { return rt.zeit; },
-      sag: (text, o = {}) => { if (rt.tot) return Promise.reject(ABBRUCH); rt.dialog++; const nr = rt.sagNr = (rt.sagNr || 0) + 1; const ges = Math.max(nr, rt.sagGes || nr); return UI.sprich(o.npc || def.npc, text, { dots: ges <= 16 ? [nr - 1, ges] : null, ...o }).then(() => { rt.dialog--; if (rt.tot) throw ABBRUCH; }); },
+      sag: (text, o = {}) => { if (rt.tot) return Promise.reject(ABBRUCH); rt.dialog++; const nr = rt.sagNr = (rt.sagNr || 0) + 1; const ges = Math.max(nr, rt.sagGes || nr); return UI.sprich(o.npc || def.npc, text, { dots: ges <= 16 ? [nr - 1, ges] : null, auto: true, ...o }).then(() => { rt.dialog--; if (rt.tot) throw ABBRUCH; }); },
       funk: (text, npc) => UI.sprich(npc || 'olaf', text, { warten: false, funk: true }),
       kurz: (text, npc) => { if (!rt.tot) UI.sprich(npc || def.npc, text, { warten: false }); },
       fehler: (text, npc) => { rt.fehler++; (rt.fehlerTexte = rt.fehlerTexte || []).push(text); Snd.fehler(); if (!rt.tot) UI.sprich(npc || def.npc, text, { warten: false, fehler: true }); },
@@ -362,7 +362,7 @@ const Station = {
       warte: s => { const ende = rt.immer + s; return api.bis(() => rt.immer >= ende); },
       knoepfe: l => UI.knoepfe(l), knopf: (k, o) => UI.knopfStatus(k, o),
       joystick: an => { In.joyErlaubt = an && IST_TOUCH; joyHint.style.display = an && IST_TOUCH ? 'grid' : 'none'; if (an) { joyHint.style.left = (innerWidth * .2 - 50) + 'px'; joyHint.style.top = Math.min(innerHeight - 130, L.y + L.h + 30) + 'px'; } },
-      fortschritt: v => rt.fortschritt = v,
+      fortschritt: v => { if (v > (rt.fortschritt || 0) + .08 && v < 1 && !rt.tot) { const lob = ['Stark!', 'Nice, weiter so!', 'Sauber gemacht!', 'Läuft bei Dir!', 'Genau so!', 'Top!']; UI.sprich(def.npc, lob[Math.floor(Math.random() * lob.length)], { warten: false, dauer: 1.6 }); } rt.fortschritt = v; },
       wahl: (frage, optionen) => new Promise((res, rej) => {
         if (rt.tot) return rej(ABBRUCH);
         const f = UI.fenster(`<h2 class="ue">${esc(frage)}</h2>${optionen.map((o, i) => `<button class="knopf zweit" data-i="${i}" style="text-transform:none;font-family:var(--schrift);font-weight:600;font-size:16px;text-align:left">${i + 1}. ${esc(o)}</button>`).join('')}<p class="fein nur-rechner">Die Zahlen 1 bis ${optionen.length} gehen auch.</p>`);
@@ -423,9 +423,11 @@ const Station = {
         <div class="zahlen"><div><b>${punkte}</b><small>Punkte</small></div><div><b>${Math.floor(rt.zeit / 60)}:${String(Math.floor(rt.zeit % 60)).padStart(2, '0')}</b><small>Zeit</small></div><div><b>${rt.fehler}</b><small>Hinweise</small></div></div>
         ${!besser ? '<p class="fein" style="text-align:center">Dein früherer Versuch war besser und bleibt stehen.</p>' : ''}
         <div class="fakt"><b>ECHT JETZT?</b><p>${esc(d.fakt)}</p></div>
-        <div class="reihe"><button class="knopf zweit" id="nochmal">Noch mal</button><button class="knopf" id="weiter">Weiter zum Werksplan<kbd class="nur-rechner">Enter</kbd></button></div>`);
-      const weiter = () => { Snd.klick(); UI.fensterZu(); Plan.starten(Math.min(7, STATIONEN.indexOf(d) + 1)); };
+        <button class="knopf gross" id="weiter">${Game.fertigAnzahl() === 8 ? 'Ab zur Waage ▶' : 'Nächste Station ▶'}<kbd class="nur-rechner">Enter</kbd></button>
+        <div class="reihe"><button class="knopf zweit klein" id="nochmal">Noch mal</button><button class="knopf zweit klein" id="plan">Werksplan</button></div>`);
+      const weiter = () => { Snd.klick(); UI.fensterZu(); if (Game.fertigAnzahl() === 8) { Waage.starten(); return; } const n = Game.naechste(); if (n != null && Game.offen(n) && !Game.ergebnisse[STATIONEN[n].id]) Station.starten(STATIONEN[n]); else Plan.starten(); };
       f.querySelector('#weiter').onclick = weiter; Game.fensterEsc = weiter;
+      f.querySelector('#plan').onclick = () => { Snd.klick(); UI.fensterZu(); Plan.starten(Math.min(7, STATIONEN.indexOf(d) + 1)); };
       f.querySelector('#nochmal').onclick = () => { Snd.klick(); UI.fensterZu(); this.starten(d); };
     }, 700);
   },

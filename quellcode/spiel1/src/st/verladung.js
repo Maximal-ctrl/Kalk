@@ -51,9 +51,9 @@ ST_IMPL.verladung = api => {
     async uebernahme() { s.lx = ROHR_X - 6 - DOM_OFF; s.netto = 24; s.rohr = 0; s.schein = true; s.phase = 'ende'; },
     aufraeumen() { motor.stop(); rausch.stop(); },
     async ablauf() {
-      await api.sag('Moin, ich bin Kemal, Schichtführer in der Verladung. Uwe ist mit seinem Silo-Lkw da und soll um 14 Uhr mit 24 Tonnen PCC vom Hof.');
-      await api.sag('Moin! Ich bin Uwe. Sag mir einfach, wann ich stehen bleiben soll.', { npc: 'uwe' });
-      await api.sag('Zuerst muss der Domdeckel oben auf dem Silo genau unter dem Verladerohr stehen. Die Ampel an der Verladung zeigt Dir, ob er noch vor oder zurück muss.');
+      await api.sag('Moin, Kemal hier! Uwe braucht 24 Tonnen PCC.', { mehr: 'Moin, ich bin Kemal, Schichtführer in der Verladung. Uwe ist mit seinem Silo-Lkw da und soll um 14 Uhr mit 24 Tonnen PCC vom Hof.' });
+      await api.sag('Moin! Sag mir, wann ich halten soll.', { mehr: 'Moin! Ich bin Uwe. Sag mir einfach, wann ich stehen bleiben soll.',  npc: 'uwe' });
+      await api.sag('Erst den Deckel genau unters Rohr. Die Ampel hilft.', { mehr: 'Zuerst muss der Domdeckel oben auf dem Silo genau unter dem Verladerohr stehen. Die Ampel an der Verladung zeigt Dir, ob er noch vor oder zurück muss.' });
       s.phase = 'rangieren';
       api.knoepfe([{ key: 'w', label: 'Vor', taste: 'W' }, { key: 's', label: 'Zurück', taste: 'S' }]);
       api.aufgabe('Lass Uwe mit W vorfahren und mit S zurücksetzen. Halt an, sobald die Ampel grün zeigt und der Pfeil über dem Domdeckel steht.', 'Halt „Vor“ gedrückt, damit Uwe vorfährt, und „Zurück“ zum Zurücksetzen. Halt an, sobald die Ampel grün zeigt.', 'Grün heißt: Der Domdeckel steht höchstens einen halben Meter neben dem Rohr.');
@@ -65,8 +65,8 @@ ST_IMPL.verladung = api => {
       api.aufgabe('Senk das Verladerohr mit S, bis es dicht auf dem Domdeckel sitzt.', 'Halt „Rohr runter“, bis das Verladerohr dicht auf dem Domdeckel sitzt.');
       await api.bis(() => rohrUnten());
       s.phase = 'fuellen'; Snd.ok(); api.fortschritt(.45);
-      await api.sag('Sitzt dicht. Jetzt öffnest Du den Schieber, dann läuft das PCC ins Silo. Die Waage unter dem Lkw zeigt Dir, wie viel schon drin ist.');
-      await api.sag('Ein Tipp: Wenn Du den Schieber schließt, läuft noch etwas nach. Mach also kurz vor 24 Tonnen zu.');
+      await api.sag('Dicht! Schieber auf, die Waage zählt mit.', { mehr: 'Sitzt dicht. Jetzt öffnest Du den Schieber, dann läuft das PCC ins Silo. Die Waage unter dem Lkw zeigt Dir, wie viel schon drin ist.' });
+      await api.sag('Tipp: Kurz vor 24 Tonnen zumachen, es läuft noch nach.', { mehr: 'Ein Tipp: Wenn Du den Schieber schließt, läuft noch etwas nach. Mach also kurz vor 24 Tonnen zu.' });
       api.knoepfe([{ key: 'e', label: 'Schieber', taste: 'E', cls: 'gelb' }, { key: 'f', label: 'Fertig', taste: 'F' }]);
       api.aufgabe('Öffne und schließe den Schieber mit E. Ziel sind 24 Tonnen, höchstens 0,3 daneben. Passt es, meldest Du mit F: Fertig.', 'Öffne und schließe den Schieber mit dem Knopf „Schieber“. Ziel sind 24 Tonnen. Passt es, tippst Du auf „Fertig“.', 'Nach dem Schließen läuft noch etwa eine halbe Tonne nach.');
       await api.bis(() => s.fertigGemeldet);
@@ -77,7 +77,7 @@ ST_IMPL.verladung = api => {
       s.schein = true; Snd.stempel();
       const d = Math.abs(s.netto - 24);
       await api.sag(`Auf dem Lieferschein steht ${s.netto.toFixed(1).replace('.', ',')} Tonnen PCC. ${d <= .3 ? 'Ladung zu 100 Prozent wie bestellt.' : 'Nicht ganz genau, aber der Kunde nimmt es.'} Das Prozentzeichen ist Dein Code-Teil.`);
-      await api.sag('Danke Dir! Dann fahr ich mal rüber zur Waage, da brauch ich noch Deine Freigabe.', { npc: 'uwe' });
+      await api.sag('Danke! Ich fahr zur Waage.', { mehr: 'Danke Dir! Dann fahr ich mal rüber zur Waage, da brauch ich noch Deine Freigabe.',  npc: 'uwe' });
       const q = (d <= .15 ? 1 : d <= .3 ? .9 : d <= .6 ? .65 : .4) - api.rt.fehler * .08;
       api.fertig({ geschafft: true, qualitaet: clamp(q, .15, 1) });
     },

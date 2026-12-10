@@ -1189,11 +1189,18 @@ function zeichne() {
 const RL_KEY = 'kalkstapel_rangliste_v2';
 try { localStorage.removeItem('kalkstapel_rangliste'); localStorage.removeItem('kalkstapel_beste'); } catch (e) {}
 function spielerListe() { try { return JSON.parse(localStorage.getItem(RL_KEY) || '[]').filter(e => e && typeof e.punkte === 'number'); } catch (e) { return []; } }
-function alleEintraege() { return spielerListe().sort((a, b) => b.punkte - a.punkte); }
+/* Online-Liste (für alle Spieler*innen gleich), lokal als Rückfall */
+let onlineListe = null, onlineFehler = false;
+const istOnline = () => typeof KALK_ONLINE !== 'undefined' && KALK_ONLINE.an;
+async function onlineLaden() { if (!istOnline()) return; try { onlineListe = await KALK_ONLINE.laden('spiel2', 50); onlineFehler = false; } catch (e) { onlineFehler = true; } }
+onlineLaden(); setInterval(onlineLaden, 20000);
+function alleEintraege() { return (onlineListe ? onlineListe.slice() : spielerListe()).sort((a, b) => b.punkte - a.punkte); }
 function eintragSpeichern() {
-  const e = { id: 'p' + Date.now(), name: S.name, punkte: S.punkte, lkw: S.lkwVoll, reihen: S.reihen, sohle: S.sohle };
+  const e = { id: 'p' + Date.now(), name: typeof KALK_ONLINE !== 'undefined' ? KALK_ONLINE.sauber(S.name) : S.name, punkte: S.punkte, lkw: S.lkwVoll, reihen: S.reihen, sohle: S.sohle };
   const l = spielerListe(); l.push(e); l.sort((a, b) => b.punkte - a.punkte);
   try { localStorage.setItem(RL_KEY, JSON.stringify(l.slice(0, 20))); } catch (_) {}
+  if (onlineListe) onlineListe.push(e);
+  if (istOnline()) KALK_ONLINE.eintragen('spiel2', e).then(() => onlineLaden()).catch(() => { onlineFehler = true; });
   return { e, platz: alleEintraege().findIndex(x => x.id === e.id) + 1 };
 }
 const esc = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1252,6 +1259,7 @@ function zeichneRang() {
   R(pn.x + 2, pn.y + pn.h, pn.w, 2, 'rgba(0,0,0,.35)');
   if (hoch) T('BESTENLISTE', pn.x + 4, pn.y + 4, P.gelb);
   else { T('BESTEN-', pn.x + pn.w / 2, pn.y + 5, P.gelb, 1, 'c'); T('LISTE', pn.x + pn.w / 2, pn.y + 12, P.gelb, 1, 'c'); }
+  if (istOnline()) { const an = !onlineFehler; R(pn.x + pn.w - 7, pn.y + 4, 4, 4, an ? (Math.floor(S.zeit * 2) % 2 ? P.gruenH : P.gruen) : P.rot); }
   const zeilen = [...Rang.zeilen.values()].sort((a, b) => (a.e.live ? 1 : 0) - (b.e.live ? 1 : 0));
   if (!zeilen.length) {
     const cx = pn.x + pn.w / 2;

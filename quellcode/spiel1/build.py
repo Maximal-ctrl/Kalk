@@ -1,7 +1,7 @@
 import pathlib
 src = pathlib.Path(__file__).parent / 'src'
 css = (src / 'style.css').read_text()
-order = ['core.js', 'gl.js', 'game.js', 'welt3d.js', 'karte3d.js'] + [f'st/{n}.js' for n in ['sprengen', 'bagger', 'skw', 'band', 'werkstatt', 'labor', 'leitstand', 'verladung']] + ['main.js']
+order = ['online.js', 'core.js', 'gl.js', 'game.js', 'welt3d.js', 'karte3d.js'] + [f'st/{n}.js' for n in ['sprengen', 'bagger', 'skw', 'band', 'werkstatt', 'labor', 'leitstand', 'verladung']] + ['main.js']
 js = '\n'.join((src / f).read_text() for f in order if (src / f).exists())
 html = f'''<!DOCTYPE html>
 <html lang="de">
@@ -17,6 +17,7 @@ html = f'''<!DOCTYPE html>
 <body>
 <div class="lade"><i></i></div>
 <canvas id="cv"></canvas>
+<script src="../config.js"></script>
 <script>
 {js}
 </script>

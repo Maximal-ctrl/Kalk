@@ -207,8 +207,8 @@ ST_IMPL.skw = api => {
         await api.bis(() => In.press('q'));
         Plan.starten(); return;
       }
-      await api.sag('Das ist unser SKW, ein Muldenkipper. Voll beladen wiegt er rund 110 Tonnen. Im echten Werk fährt ihn nur, wer 18 ist und eingewiesen wurde. Hier im Spiel darfst Du ans Steuer, und ich sitze neben Dir.', { npc: 'bernd' });
-      await api.sag('Du fährst ihn die Rampe hoch bis zur Kippstelle. Dort setzt Du rückwärts an und kippst die Ladung in den Brecher.');
+      await api.sag('Das ist der SKW: 110 Tonnen, voll beladen. Ab ans Steuer!', { mehr: 'Das ist unser SKW, ein Muldenkipper. Voll beladen wiegt er rund 110 Tonnen. Im echten Werk fährt ihn nur, wer 18 ist und eingewiesen wurde. Hier im Spiel darfst Du ans Steuer, und ich sitze neben Dir.',  npc: 'bernd' });
+      await api.sag('Rampe hoch, rückwärts an die Kippstelle, abkippen.', { mehr: 'Du fährst ihn die Rampe hoch bis zur Kippstelle. Dort setzt Du rückwärts an und kippst die Ladung in den Brecher.' });
       api.knoepfe([{ key: 'e', label: 'Gurt', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Leg zuerst den Gurt an. Drück dafür die Taste E.', 'Leg zuerst den Gurt an. Tipp dafür unten rechts auf Gurt.', 'Ohne Gurt geht es nicht los.');
       await api.bis(() => s.gurt);
@@ -230,30 +230,30 @@ ST_IMPL.skw = api => {
       api.aufgabe('Fahr in die gelb markierte Ausweiche rechts und warte dort, bis der leere SKW vorbei ist.', null, 'Die Ausweiche ist die Bucht rechts neben der Strecke mit der gelben Markierung.');
       await api.bis(() => s.gegen && s.gegen.y > BUCHT.y1 + 40);
       api.fortschritt(.45);
-      await api.sag('Gut gewartet, jetzt ist die Strecke frei. Aus der engen Bucht lenke ich Dich raus, Du gibst nur Gas.');
+      await api.sag('Strecke frei! Gib Gas, ich lenke Dich raus.', { mehr: 'Gut gewartet, jetzt ist die Strecke frei. Aus der engen Bucht lenke ich Dich raus, Du gibst nur Gas.' });
       s.auto = 'raus'; api.aufgabe('Gib Gas mit W, ich lenke Dich zurück auf die Strecke.', 'Schieb den Daumen nach oben, ich lenke Dich zurück auf die Strecke.');
       await api.bis(() => s.auto !== 'raus');
       api.aufgabe('Folge den blauen Pfeilen bis zur Kippstelle. Bleib unter 15 km/h.', null);
       await api.bis(() => s.y < KURVE[0][1] + 8);
       s.phase = 'kurve'; s.auto = 'kurve'; s.kurveT = 0;
-      await api.sag('Da vorn ist die Kippstelle. Bis vor den Anschlag lenke ich, Du gibst nur Gas und bremst.');
+      await api.sag('Kippstelle voraus! Du gibst Gas und bremst.', { mehr: 'Da vorn ist die Kippstelle. Bis vor den Anschlag lenke ich, Du gibst nur Gas und bremst.' });
       api.aufgabe('Halte W gedrückt. Ich lenke Dich in die Kurve vor dem Anschlag.', 'Schieb den Daumen nach oben. Ich lenke Dich in die Kurve vor dem Anschlag.', 'Halte W gedrückt, bis der SKW in der Kurve anhält.');
       await api.bis(() => s.kurveT >= 1);
       api.fortschritt(.7);
       s.phase = 'rueck'; s.v = 0;
-      await api.sag('Jetzt geht es rückwärts an den Anschlag. Dabei hilft Dir die Rückfahrkamera unten rechts. Ihr Bild zeigt, wie weit es noch ist.');
+      await api.sag('Rückwärts an den Anschlag. Die Kamera unten rechts hilft.', { mehr: 'Jetzt geht es rückwärts an den Anschlag. Dabei hilft Dir die Rückfahrkamera unten rechts. Ihr Bild zeigt, wie weit es noch ist.' });
       api.aufgabe('Halte S gedrückt, dann rollst Du rückwärts. Unter einem Meter lässt Du los.', 'Zieh den Daumen nach unten, dann rollst Du rückwärts. Unter einem Meter lässt Du los.', 'Fahr ruhig ein Stück weiter zurück. Erst unter einem Meter bist Du nah genug am Anschlag.');
       await api.bis(() => s.abstand < 1 && Math.abs(s.v) < .3);
       api.joystick(false); s.phase = 'kippen'; s.ampelT = s.t;
       api.knoepfe([{ key: 'e', label: 'Kippen', taste: 'E (halten)', cls: 'gelb' }]);
-      await api.sag('Die Ampel am Brecher zeigt Dir, wann Du kippen darfst. Bei Rot wartest Du, erst bei Grün geht es los.');
+      await api.sag('Bei Rot warten, bei Grün kippen.', { mehr: 'Die Ampel am Brecher zeigt Dir, wann Du kippen darfst. Bei Rot wartest Du, erst bei Grün geht es los.' });
       s.ampelT = s.t;
       api.aufgabe('Sobald die Ampel grün zeigt, hältst Du die Taste E gedrückt. Dann hebt sich die Mulde, und die Ladung rutscht hinaus.', 'Sobald die Ampel grün zeigt, hältst Du den Knopf Kippen gedrückt. Dann hebt sich die Mulde, und die Ladung rutscht hinaus.');
       await api.bis(() => s.leer);
       api.aufgabe('Die Mulde ist leer. Lass E los, dann geht sie wieder runter.', 'Die Mulde ist leer. Lass Kippen los, dann geht sie wieder runter.');
       await api.bis(() => s.kipp <= 0.01);
       api.knoepfe([]); UI.aufgabe(null); s.anzeige = true; Snd.stempel(); api.fortschritt(1);
-      await api.sag('Auf der Anzeige an der Kippstelle leuchtet Dein Code-Teil: die 6. Sauber gefahren!');
+      await api.sag('Die 6 leuchtet! Dein Code-Teil.', { mehr: 'Auf der Anzeige an der Kippstelle leuchtet Dein Code-Teil: die 6. Sauber gefahren!' });
       api.fertig({ geschafft: true, qualitaet: clamp(1 - api.rt.fehler * .1, .15, 1) });
     },
     update(dt, tot) {

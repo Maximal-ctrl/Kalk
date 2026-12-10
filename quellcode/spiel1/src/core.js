@@ -319,7 +319,7 @@ const UI = {
     document.body.appendChild(kopf);
     const an = el('div', 'ui versteckt'); an.id = 'an'; an.innerHTML = '<div class="an-kopf"><span>SO GEHT’S</span><span class="an-nr"></span></div><p></p><div class="hilfe versteckt"></div>';
     document.body.appendChild(an);
-    const bl = el('div', 'ui versteckt'); bl.id = 'blase'; bl.innerHTML = '<img alt=""><div class="inh"><div class="kopfzeile"><div class="wer"></div><div class="dots"></div></div><div class="txt"></div><div class="fuss"><button class="knopf klein">Weiter<kbd class="nur-rechner">Enter</kbd></button></div></div>';
+    const bl = el('div', 'ui versteckt'); bl.id = 'blase'; bl.innerHTML = '<img alt=""><div class="inh"><div class="kopfzeile"><div class="wer"></div><div class="dots"></div></div><div class="txt"></div><div class="zeitbar"><i></i></div><div class="fuss"><button class="knopf klein mehr" type="button">Mehr erfahren</button><button class="knopf klein weiter">Weiter<kbd class="nur-rechner">Enter</kbd></button></div></div>';
     document.body.appendChild(bl);
     const ak = el('div', 'ui'); ak.id = 'aktionen'; document.body.appendChild(ak);
     const pl = el('div', 'ui rahmen versteckt'); pl.id = 'plan'; document.body.appendChild(pl);
@@ -363,7 +363,9 @@ const UI = {
     const titelZ = opt.titel || (Game.szene && Game.szene.name === 'station' && Station.def ? Station.def.titel : '');
     bl.querySelector('.wer').innerHTML = (titelZ ? `<span class="st">${esc(titelZ)}</span>` : '') + `<span class="rolle">${esc(n.kopf)}${funk ? ' · Funk' : ''}</span>`;
     const dz = bl.querySelector('.dots'); dz.innerHTML = opt.dots ? Array.from({ length: opt.dots[1] }, (_, k) => `<i class="${k < opt.dots[0] ? 'war' : k === opt.dots[0] ? 'jetzt' : ''}"></i>`).join('') : '';
-    bl.querySelector('.fuss button').firstChild.textContent = knopf;
+    bl.querySelector('.fuss .weiter').firstChild.textContent = knopf;
+    const auto = warten && !!opt.auto; bl.classList.toggle('auto', auto); bl.classList.remove('lang');
+    const mehrB = bl.querySelector('.mehr'); mehrB.style.display = warten && opt.mehr ? '' : 'none';
     bl.classList.toggle('kurz', !warten); bl.classList.toggle('fehler', fehler); bl.classList.toggle('oben', warten && !L.flach); document.body.classList.toggle('dialog', warten);
     bl.classList.remove('versteckt');
     const txt = bl.querySelector('.txt'); let i = 0; txt.textContent = '';
@@ -377,8 +379,15 @@ const UI = {
         res();
       };
       if (warten) {
-        this.blockiert = true; this.blaseAbbrechen = zu;
-        this.blaseWeiter = () => { if (i < text.length) { voll(); return; } Snd.klick(); zu(); };
+        let autoT = 0; const zu2 = () => { clearTimeout(autoT); zu(); };
+        this.blockiert = true; this.blaseAbbrechen = zu2;
+        this.blaseWeiter = () => { if (i < text.length) { voll(); return; } Snd.klick(); zu2(); };
+        if (auto) {
+          const d = clamp(1 + text.length * .055, 2, 5) + text.length / 2 * .022;
+          const bar = bl.querySelector('.zeitbar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = `zeitbar ${d}s linear forwards`;
+          autoT = setTimeout(() => { if (!bl.classList.contains('lang')) zu2(); }, d * 1000);
+        }
+        mehrB.onclick = e => { e.stopPropagation(); clearTimeout(autoT); voll(); bl.classList.add('lang', 'auto-aus'); txt.textContent = opt.mehr; Snd.klick(); };
       } else {
         this.blaseWeiter = null;
         const d = dauer || clamp(text.length / 14, 2.6, 7);

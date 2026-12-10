@@ -73,26 +73,26 @@ ST_IMPL.labor = api => {
     uebernahmeText: 'Ich mach die Messung schnell zu Ende, schau Dir die Kurve an.',
     async uebernahme() { s.co2Fertig = true; s.co2 = 6.8; s.gramm = 150; s.wasser = true; s.gestoppt = true; s.simT = 90; s.temp = 60; s.bericht = true; s.phase = 'bericht'; },
     async ablauf() {
-      await api.sag('Hallo, ich bin Aylin. Die Probe vom Ofen ist gerade gekommen, jetzt schauen wir, wie gut der Kalk gebrannt ist.');
-      await api.sag('Dafür machen wir zwei Tests. Am Analysator messen wir, wie viel CO₂ noch im Kalk steckt. Danach kommt der Wassertest: Er zeigt, wie schnell der Kalk mit Wasser reagiert und dabei heiß wird.');
-      await api.sag('Vorher ziehst Du Deine Schutzausrüstung an, denn Branntkalk wird heiß, sobald er Wasser abbekommt.');
+      await api.sag('Hi, ich bin Aylin! Wir checken, wie gut der Kalk gebrannt ist.', { mehr: 'Hallo, ich bin Aylin. Die Probe vom Ofen ist gerade gekommen, jetzt schauen wir, wie gut der Kalk gebrannt ist.' });
+      await api.sag('Zwei Tests: CO₂ messen, dann der Wassertest.', { mehr: 'Dafür machen wir zwei Tests. Am Analysator messen wir, wie viel CO₂ noch im Kalk steckt. Danach kommt der Wassertest: Er zeigt, wie schnell der Kalk mit Wasser reagiert und dabei heiß wird.' });
+      await api.sag('Erst Schutzausrüstung, Branntkalk wird mit Wasser heiß!', { mehr: 'Vorher ziehst Du Deine Schutzausrüstung an, denn Branntkalk wird heiß, sobald er Wasser abbekommt.' });
       api.aufgabe('Auf dem Tisch liegen fünf Teile. Klick die drei an, die Dich im Labor schützen, oder drück ihre Zahl.', 'Auf dem Tisch liegen fünf Teile. Tipp die drei an, die Dich im Labor schützen.', 'Denk an Deine Haut, Deine Augen und Deine Hände.');
       await api.bis(() => s.gewaehlt.size === 3);
       s.phase = 'co2'; api.fortschritt(.15);
-      await api.sag('Das ist der Analysator. In seinem Ofen wird die Probe bis zu 1.000 Grad heiß, und er misst das CO₂, das dabei noch herauskommt. Je mehr CO₂ noch drin steckt, desto weniger ist der Kalk durchgebrannt. Erlaubt sind höchstens 4 Prozent.');
+      await api.sag('Der Analysator misst das CO₂. Erlaubt: höchstens 4 Prozent.', { mehr: 'Das ist der Analysator. In seinem Ofen wird die Probe bis zu 1.000 Grad heiß, und er misst das CO₂, das dabei noch herauskommt. Je mehr CO₂ noch drin steckt, desto weniger ist der Kalk durchgebrannt. Erlaubt sind höchstens 4 Prozent.' });
       api.knoepfe([{ key: 'e', label: 'Einschieben', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Die Probe liegt schon im Schiffchen. Schieb sie in den Ofen: Drück E, klick auf „Einschieben“ oder zieh das Schiffchen nach links.', 'Die Probe liegt schon im Schiffchen. Tipp auf „Einschieben“ oder zieh das Schiffchen nach links.');
       await api.bis(() => s.co2Fertig);
       api.knoepfe([]); UI.aufgabe(null);
-      await api.sag('6,8 Prozent, erlaubt sind höchstens 4. Merk Dir den Wert, den brauchen wir gleich noch.');
+      await api.sag('6,8 Prozent, zu viel! Merk Dir den Wert.', { mehr: '6,8 Prozent, erlaubt sind höchstens 4. Merk Dir den Wert, den brauchen wir gleich noch.' });
       s.phase = 'wiegen'; api.fortschritt(.35);
-      await api.sag('Jetzt der Wassertest. Dafür wiegst Du genau 150 Gramm Kalk ab, die Waage zeigt Dir das Gewicht. Ein halbes Gramm daneben ist erlaubt.');
+      await api.sag('Wieg genau 150 Gramm Kalk ab.', { mehr: 'Jetzt der Wassertest. Dafür wiegst Du genau 150 Gramm Kalk ab, die Waage zeigt Dir das Gewicht. Ein halbes Gramm daneben ist erlaubt.' });
       api.knoepfe([{ key: '1', label: 'Spatel voll', taste: '1' }, { key: '2', label: 'Prise', taste: '2' }, { key: '3', label: 'Zurück', taste: '3' }, { key: 'e', label: 'Fertig', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Ein voller Spatel bringt ungefähr 10 Gramm. Kurz vor dem Ziel nimmst Du die Prise, die gibt nur ein halbes Gramm dazu. Zu viel erwischt? Dann legst Du 2 Gramm zurück. Steht die Waage bei 150, drückst Du „Fertig“.', null, 'Ein halbes Gramm daneben ist erlaubt. Zwischen 149,5 und 150,5 passt es.');
       await api.bis(() => s.wiegenOk);
       api.knoepfe([]); s.phase = 'wasser'; api.fortschritt(.55);
-      await api.sag('In diesem Gefäß sind 600 Gramm Wasser mit genau 20 Grad. Es hält die Wärme wie eine Thermoskanne. Wenn der Kalk ins Wasser kommt, wird es heiß. Das nennt man Löschen.');
-      await api.sag('Wir messen, wie lange es bis 60 Grad dauert. Die Stoppuhr läuft dafür im Zeitraffer, kurz vor 60 Grad wird sie langsamer.');
+      await api.sag('Kalk ins Wasser, und es wird heiß. Das heißt Löschen.', { mehr: 'In diesem Gefäß sind 600 Gramm Wasser mit genau 20 Grad. Es hält die Wärme wie eine Thermoskanne. Wenn der Kalk ins Wasser kommt, wird es heiß. Das nennt man Löschen.' });
+      await api.sag('Stopp die Uhr genau bei 60 Grad!', { mehr: 'Wir messen, wie lange es bis 60 Grad dauert. Die Stoppuhr läuft dafür im Zeitraffer, kurz vor 60 Grad wird sie langsamer.' });
       api.knoepfe([{ key: 'e', label: 'Kalk ins Wasser', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Gib jetzt den Kalk ins Wasser, dann läuft die Uhr los: E oder „Kalk ins Wasser“.', 'Tipp auf „Kalk ins Wasser“, dann läuft die Uhr los.');
       await api.bis(() => s.wasser);
@@ -101,13 +101,13 @@ ST_IMPL.labor = api => {
       await api.bis(() => s.gestoppt);
       api.knoepfe([]); UI.aufgabe(null);
       const daneben = s.stoppT - 60;
-      if (daneben < -1.5) await api.sag('Das war zu früh, das Thermometer zeigte noch keine 60 Grad. Das Messgerät schreibt die Kurve aber weiter mit, daraus lesen wir die Zeit ab.');
-      else if (daneben > 1.5) await api.sag('Da war es schon über 60 Grad. Das Messgerät hat die Kurve aber mitgeschrieben, daraus lesen wir die Zeit ab.');
+      if (daneben < -1.5) await api.sag('Zu früh, aber die Kurve hat mitgeschrieben.', { mehr: 'Das war zu früh, das Thermometer zeigte noch keine 60 Grad. Das Messgerät schreibt die Kurve aber weiter mit, daraus lesen wir die Zeit ab.' });
+      else if (daneben > 1.5) await api.sag('Zu spät, aber die Kurve hat mitgeschrieben.', { mehr: 'Da war es schon über 60 Grad. Das Messgerät hat die Kurve aber mitgeschrieben, daraus lesen wir die Zeit ab.' });
       else await api.sag('Punktgenau gestoppt!');
       await api.bis(() => s.simT >= 100);
-      await api.sag('Bis 60 Grad hat es anderthalb Minuten gedauert. Der Kalk reagiert schnell, überbrannt ist er also nicht.');
+      await api.sag('Anderthalb Minuten bis 60 Grad: nicht überbrannt.', { mehr: 'Bis 60 Grad hat es anderthalb Minuten gedauert. Der Kalk reagiert schnell, überbrannt ist er also nicht.' });
       s.phase = 'befund'; api.fortschritt(.8);
-      await api.sag('Beide Messwerte stehen noch an den Geräten. Jetzt sagst Du dem Leitstand, was mit dem Ofen los ist.');
+      await api.sag('Jetzt sag dem Leitstand, was mit dem Ofen los ist.', { mehr: 'Beide Messwerte stehen noch an den Geräten. Jetzt sagst Du dem Leitstand, was mit dem Ofen los ist.' });
       let richtig = false;
       while (!richtig) {
         const w = await api.wahl('Was sagst Du dem Leitstand?', ['Im Kern steckt noch Kalkstein. Der Ofen braucht mehr Energie.', 'Der Kalk ist überbrannt. Der Ofen braucht weniger Energie.', 'Alles im grünen Bereich, nichts ändern.']);
@@ -115,7 +115,7 @@ ST_IMPL.labor = api => {
         else api.fehler(w === 1 ? 'Überbrannter Kalk reagiert langsam. Deiner war schnell bei 60 Grad, und das viele CO₂ zeigt: Er ist nicht ganz durchgebrannt.' : '6,8 Prozent liegen deutlich über der Grenze von 4. So darf der Kalk nicht raus.');
       }
       Snd.ok(); s.bericht = true; s.phase = 'bericht';
-      await api.sag('Genau so. Der Bericht geht an den Leitstand. Unten auf dem Prüfbericht steht Dein Code-Teil, die 9.');
+      await api.sag('Genau! Die 9 ist Dein Code-Teil.', { mehr: 'Genau so. Der Bericht geht an den Leitstand. Unten auf dem Prüfbericht steht Dein Code-Teil, die 9.' });
       api.knoepfe([{ key: 'e', label: 'Abschicken', taste: 'E', cls: 'gelb' }]);
       api.aufgabe('Schick den Prüfbericht ab: E oder „Abschicken“.', 'Tipp auf „Abschicken“.');
       await api.bis(() => In.press('e'));

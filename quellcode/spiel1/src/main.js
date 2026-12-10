@@ -144,7 +144,9 @@ const Ergebnis = {
           <h2 class="ue">${Waage.puenktlich ? 'Der Lkw ist vom Hof. Schicht im Schacht, gut gemacht.' : 'Der Lkw ist vom Hof, mit etwas Verspätung. Uwe hat seinen Kaffee genossen. Schicht im Schacht.'}</h2>
           <div class="zahlen"><div><b>${pkt}</b><small>Punkte</small></div><div><b>${Game.modus === 'erkunden' ? '—' : Math.floor(sz / 60) + ':' + String(Math.floor(sz % 60)).padStart(2, '0')}</b><small>Schichtzeit</small></div><div><b>${pue}</b><small>Pünktlich</small></div></div>
           <ul class="liste">${zettel}</ul>
-          <details class="berufe"><summary>Deine Bestenliste</summary><ul>${liste}</ul></details>
+          <div class="berufe bl-box"><b class="px" style="font-size:11px;color:var(--gelb)">BESTENLISTE${KALK_ONLINE.an ? ' · FÜR ALLE' : ''}</b>
+            <div class="name-z"><input id="nm" maxlength="12" autocomplete="off" placeholder="Dein Name" value="${esc((() => { try { return localStorage.getItem('kalkwerk-name') || ''; } catch (e) { return ''; } })())}"><button class="knopf klein gelb" id="eintr">Eintragen</button></div>
+            <ol class="liste" id="blListe"><li class="fein">Lädt …</li></ol></div>
         </div>
         <div style="display:grid;gap:14px;align-content:start">
           <div class="beruf"><small>Das könnte Dir liegen</small><b>${esc(emp.erster.titel)}</b><p>${esc(emp.erster.kurz)} Die Ausbildung dauert ${emp.erster.dauer}.</p><p style="margin-top:6px;font-size:14px">Auch interessant für Dich: <b style="font-size:14px">${esc(emp.zweiter.titel)}</b></p><p style="margin-top:6px;font-size:13px;color:#4a5f74">Das ist nur ein Hinweis aus Deiner Schicht. Schau Dir ruhig alle Berufe an.</p></div>
@@ -153,6 +155,23 @@ const Ergebnis = {
         </div>
       </div>
       <div class="reihe"><button class="knopf zweit" id="plan2">Zum Werksplan</button><button class="knopf gelb" id="again">Noch mal spielen</button></div>`, { breit: true });
+    const sterneGes = STATIONEN.reduce((n, st) => n + ((Game.ergebnisse[st.id] || {}).sterne || 0), 0);
+    let eigeneId = null, online = null;
+    const lokal = () => { try { return JSON.parse(localStorage.getItem('kalkwerk-namen') || '[]'); } catch (e) { return []; } };
+    const zeigen = () => {
+      const l = (online || lokal()).slice().sort((a, b) => b.punkte - a.punkte).slice(0, 10);
+      $('#blListe').innerHTML = l.length ? l.map((e, i) => `<li style="${e.id === eigeneId ? 'background:#0460ad;padding:2px 6px' : ''}"><span>${i + 1}. ${esc(e.name)} <small class="fein">${e.sterne || 0}★</small></span><b>${e.punkte}</b></li>`).join('') : '<li class="fein">Noch leer. Trag Dich als Erste*r ein!</li>';
+    };
+    if (KALK_ONLINE.an) KALK_ONLINE.laden('spiel1', 30).then(l => { online = l; zeigen(); }).catch(() => zeigen()); else zeigen();
+    f.querySelector('#eintr').onclick = async () => {
+      const name = KALK_ONLINE.sauber($('#nm').value); try { localStorage.setItem('kalkwerk-name', name); } catch (e) {}
+      const e = { id: 'p' + Date.now(), name, punkte: pkt, sterne: sterneGes };
+      const l = lokal(); l.push(e); try { localStorage.setItem('kalkwerk-namen', JSON.stringify(l.sort((a, b) => b.punkte - a.punkte).slice(0, 20))); } catch (x) {}
+      eigeneId = e.id; f.querySelector('.name-z').innerHTML = `<p class="hinweis" style="margin:0">Eingetragen als <b>${esc(name)}</b>!</p>`; Snd.ok();
+      if (KALK_ONLINE.an) { try { const r = await KALK_ONLINE.eintragen('spiel1', e); if (r) eigeneId = r.id; online = await KALK_ONLINE.laden('spiel1', 30); } catch (x) {} }
+      zeigen();
+    };
+    f.querySelector('#nm').addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') f.querySelector('#eintr').click(); });
     f.querySelector('#again').onclick = () => { Snd.klick(); Titel.starten(); };
     f.querySelector('#plan2').onclick = () => { Snd.klick(); UI.fensterZu(); Plan.starten(); };
     Game.fensterEsc = null;
