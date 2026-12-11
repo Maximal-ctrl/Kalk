@@ -14,7 +14,7 @@ export const AUGE = 1.2; // Augenhöhe im Sitzen
 export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
 document.body.appendChild(renderer.domElement);
 export const scene = new THREE.Scene();
 export const kamera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .03, 120);
@@ -62,8 +62,8 @@ export function gruppe(x = 0, y = 0, z = 0, eltern = scene) { const g = new THRE
 export function panel(bm, hm, px = 512, eltern = null) {
   const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * hm / bm);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.minFilter = THREE.LinearMipmapLinearFilter;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(bm, hm), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
-  const p = { mesh, c, g: c.getContext('2d'), knoepfe: [], auf() { tex.needsUpdate = true; }, w: c.width, h: c.height };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(bm, hm), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
+  const p = { mesh, c, g: c.getContext('2d'), knoepfe: [], v: 0, auf() { tex.needsUpdate = true; this.v++; }, w: c.width, h: c.height };
   mesh.userData.panel = p;
   if (eltern) eltern.add(mesh);
   return p;
@@ -189,7 +189,7 @@ export function aufgabe(text, kopf = 'AUFGABE') {
   hud.auf();
 }
 /* Fortschrittsanzeige: Quest-Liste oben links im Sichtfeld */
-const qp = panel(.19, .17, 360); qp.mesh.position.set(-.4, .25, -.72); qp.mesh.material.depthTest = false; qp.mesh.renderOrder = 990; kamera.add(qp.mesh);
+const qp = panel(.19, .17, 360); qp.mesh.position.set(-.5, .29, -.72); qp.mesh.material.depthTest = false; qp.mesh.renderOrder = 990; kamera.add(qp.mesh);
 export const Quests = {
   liste: [], titel: '',
   zeigen(an) { qp.mesh.visible = an; },
@@ -207,7 +207,7 @@ const tp = panel(.42, .1, 640); tp.mesh.position.set(0, .12, -.65); tp.mesh.mate
 let toastT = 0;
 export function toast(kopf, text = '', farbe = CSS.gelb) {
   const { g, w, h } = tp; g.clearRect(0, 0, w, h); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = farbe; g.fillRect(5, 5, w - 10, h - 10);
-  g.fillStyle = '#1d1d1b'; g.font = `24px ${PIXEL}`; g.textAlign = 'center'; g.fillText(kopf, w / 2, 58); g.font = `34px ${TEXT}`; g.fillText(text, w / 2, 112); g.textAlign = 'left';
+  g.fillStyle = '#1d1d1b'; g.font = `24px ${PIXEL}`; g.textAlign = 'center'; g.fillText(kopf, w / 2, 58); let gr = 34; do { g.font = `${gr}px ${TEXT}`; gr -= 2; } while (gr > 16 && g.measureText(text).width > w - 30); g.fillText(text, w / 2, 112); g.textAlign = 'left';
   tp.auf(); tp.mesh.visible = true; toastT = 2.4;
 }
 
@@ -251,10 +251,15 @@ const GELENKE = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-p
 function strahl(c, r) { tmpM.identity().extractRotation(c.matrixWorld); r.ray.origin.setFromMatrixPosition(c.matrixWorld); r.ray.direction.set(0, 0, -1).applyMatrix4(tmpM); }
 function treffer(r) { const t = r.intersectObjects(klickbar, false).filter(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; }); return t[0] || null; }
 function auswaehlen(r) { const t = treffer(r); if (t) aktiviere(t); }
+function knopfBlitz(p, kn) {
+  const g = p.g, x = Math.max(0, kn.x | 0), y = Math.max(0, kn.y | 0), w = Math.min(p.w - x, kn.w | 0), h = Math.min(p.h - y, kn.h | 0); if (w <= 0 || h <= 0) return;
+  const alt = g.getImageData(x, y, w, h); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x, y, w, h); p.auf(); const v = p.v;
+  setTimeout(() => { if (p.v === v) { g.putImageData(alt, x, y); p.auf(); } }, 140);
+}
 function aktiviere(t) {
   const w = t.object.userData.wurzel; if (!w || !w.userData.klick) return;
   const k = w.userData.klick;
-  if (w.userData.panel && w.userData.panel.knoepfe.length && t.uv) { const p = w.userData.panel, x = t.uv.x * p.w, y = (1 - t.uv.y) * p.h; const kn = p.knoepfe.find(b => x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6); if (kn) { Ton.klick(); kn.aktion(kn); return; } if (!k.aktion) return; }
+  if (w.userData.panel && w.userData.panel.knoepfe.length && t.uv) { const p = w.userData.panel, x = t.uv.x * p.w, y = (1 - t.uv.y) * p.h; const kn = p.knoepfe.find(b => x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6); if (kn) { Ton.klick(); knopfBlitz(p, kn); kn.aktion(kn); return; } if (!k.aktion) return; }
   if (k.aktion) { Ton.klick(); k.aktion(t); }
 }
 /* Stupsen mit dem Zeigefinger (Poke) */

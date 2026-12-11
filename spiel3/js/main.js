@@ -15,7 +15,7 @@ scene.background = new THREE.Color(0x9fd3ea); blick.pitch = -.08; scene.fog = ne
 async function zeugnis(beruf, ergebnis) {
   const welt = gruppe(); welt.add(licht(0xffffff, 0x445566, 1.2));
   scene.background = new THREE.Color(0x06223f);
-  const p = panel(1.1, .78, 1100); p.mesh.position.set(0, 1.2, -1.1); scene.add(p.mesh);
+  const p = panel(1.1, .78, 1100); p.mesh.position.set(0, 1.22, -.9); scene.add(p.mesh);
   const sterne = ergebnis.reduce((n, e) => n + e.sterne, 0), max = ergebnis.length * 3;
   const { g, w, h } = p;
   g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = CSS.nacht; g.fillRect(8, 8, w - 16, h - 16); g.fillStyle = CSS.gelb; g.fillRect(8, 8, w - 16, 10);

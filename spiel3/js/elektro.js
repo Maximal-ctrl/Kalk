@@ -120,7 +120,7 @@ function schaltschrank(eltern) {
 export async function elektro(ergebnis) {
   const welt = halle();
   const sven = person({ name: 'Sven', rolle: 'Ausbilder Elektro', haut: 0xe8b894, haar: 0x6b6b6b, brille: true, shirt: 0x0460ad, hose: 0x2a3a4a, bart: true });
-  sven.g.position.set(.95, 0, -1.3); sven.blaseHoehe = 1.6; sven.blaseSeite = .55;
+  sven.g.position.set(.95, 0, -1.3); sven.blaseHoehe = 1.42; sven.blaseSeite = .55;
   // Werkbank vor dem Spieler
   const bank = gruppe(0, 0, 0, welt);
   box(1.5, .05, .7, matTex(TEX.holz([3, 1], 0xc89a62)), 0, .78, -.72, bank); box(1.5, .72, .62, 0x34506b, 0, .38, -.74, bank);
@@ -325,11 +325,12 @@ async function spsEditor(S, sven, motorSetzen, fehlerPlus) {
     if (meldung) { g.fillStyle = CSS.gelb; g.fillRect(24, 400, 820, 50); g.fillStyle = '#000'; g.font = `28px ${TEXT}`; g.fillText(meldung, 36, 434); }
     p.auf();
   }
+  let malT = 0;
   const stop = animiere(dt => {
     if (startPuls > 0) { startPuls -= dt; I.start = 1; if (startPuls <= 0) I.start = 0; } else I.start = 0;
     if (stopPuls > 0) { stopPuls -= dt; I.stop = 1; if (stopPuls <= 0) I.stop = 0; } else I.stop = 0;
     if (startPuls > 900) I.start = 1; if (stopPuls > 900) I.stop = 1;
-    q = LEVEL[lv].eval(v, I, q); motorSetzen(!!q); malen();
+    q = LEVEL[lv].eval(v, I, q); motorSetzen(!!q); if ((malT -= dt) < 0) { malT = 1 / 15; malen(); }
   });
   aufgabe('Wähl unten einen Baustein und setz ihn in die gelben Felder. Teste mit START/STOP.', 'QUEST 4 · SPS LEVEL 1');
   await sag(sven, 'Das ist Funktionsplan, kurz FUP. Grüne Leitung heißt Signal 1. Bau: Motor läuft bei START und NICHT STOP.', { geste: 'erklaeren', dauer: 6 });

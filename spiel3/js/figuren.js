@@ -36,10 +36,10 @@ export function person(o = {}) {
   // Sprechblase
   const blase = panel(.9, .34, 720); blase.mesh.material.depthTest = false; blase.mesh.renderOrder = 980; scene.add(blase.mesh); blase.mesh.visible = false;
   klick(blase.mesh, null, () => { if (f.redet) f.weiter = true; });
-  const f = { g, torso, kopf, arme, mund, augen, brauen, blase, name, rolle, redet: false, weiter: false, geste: null, gesteT: 0, blinzelT: 2 + Math.random() * 3, schaut: true, sprechT: 0, blaseHoehe: 1.55, blaseSeite: -.72 };
+  const f = { g, torso, kopf, arme, mund, augen, brauen, blase, name, rolle, redet: false, weiter: false, geste: null, gesteT: 0, blinzelT: 2 + Math.random() * 3, schaut: true, sprechT: 0, seed: Math.random() * 9, blaseHoehe: 1.55, blaseSeite: -.72 };
   animiere((dt, t) => {
     // atmen, blinzeln, zum Spieler schauen
-    torso.position.y = .95 + Math.sin(t * 1.6) * .004;
+    torso.position.y = .95 + Math.sin(t * 1.6) * .004; torso.rotation.z = Math.sin(t * .6 + f.seed) * .025; torso.rotation.y = Math.sin(t * .37 + f.seed) * .04;
     f.blinzelT -= dt; const zu = f.blinzelT < .12; augen.forEach(a => a.scale.y = zu ? .15 : 1); if (f.blinzelT < 0) f.blinzelT = 2.5 + Math.random() * 3;
     const kp = kamera.getWorldPosition(new THREE.Vector3()), gp = g.getWorldPosition(new THREE.Vector3());
     if (f.schaut) { const ziel = Math.atan2(kp.x - gp.x, kp.z - gp.z) - g.rotation.y; kopf.rotation.y = lerp(kopf.rotation.y, THREE.MathUtils.clamp(ziel, -.9, .9), Math.min(1, dt * 4)); kopf.rotation.x = lerp(kopf.rotation.x, -Math.atan2(kp.y - (gp.y + 1.6), Math.hypot(kp.x - gp.x, kp.z - gp.z)) * .5, dt * 3); }

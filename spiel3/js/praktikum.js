@@ -32,8 +32,8 @@ export async function praktikum() {
   // Blatt gleitet über den Tisch zum Spieler
   const blatt = panel(.42, .3, 840); const { g, w, h } = blatt;
   const BERUFE = [
-    { id: 'elektro', titel: 'Elektroniker/-in', unter: 'für Betriebstechnik', farbe: 'cyan', frei: true },
-    { id: 'mechanik', titel: 'Industriemechaniker/-in', unter: 'Metall, Maschinen, Schweißen', farbe: 'gelb', frei: true },
+    { id: 'elektro', titel: 'Elektroniker/-in', unter: 'Strom und SPS', farbe: 'cyan', frei: true },
+    { id: 'mechanik', titel: 'Industriemechaniker/-in', unter: 'Metall und Schweißen', farbe: 'gelb', frei: true },
     { id: 'p1', titel: 'Platzhalter 1', unter: 'kommt bald', farbe: 'grau', frei: false },
     { id: 'p2', titel: 'Platzhalter 2', unter: 'kommt bald', farbe: 'grau', frei: false }
   ];

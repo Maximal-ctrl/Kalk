@@ -236,7 +236,8 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
   // Brenner
   const brenner = gruppe(0, 0, 0, scene); const duese = zyl(.008, .05, 0xc8a050, 0, .025, 0, brenner, 10); const hals = zyl(.011, .14, 0x2a2c30, 0, .11, 0, brenner, 10); const griff = box(.03, .09, .035, 0x1d5fb0, 0, .2, 0, brenner); brenner.visible = false;
   const bogen = new THREE.PointLight(0xbfe4ff, 0, 3); scene.add(bogen);
-  const bogenKern = kugel(.006, new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0, 0, scene, 8); bogenKern.visible = false;
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(200,230,255,.8)'); r.addColorStop(1, 'rgba(120,180,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const bogenKern = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); bogenKern.scale.setScalar(.07); bogenKern.renderOrder = 1003; scene.add(bogenKern); bogenKern.visible = false;
   // Schweißhelm-Abdunklung
   const helm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x041a08, transparent: true, opacity: 0, depthTest: false })); helm.position.z = -.12; helm.renderOrder = 1000; kamera.add(helm);
   // Live-HUD (wie im VR-Schweißsimulator)
@@ -267,7 +268,7 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
   async function durchgang() {
     raupen.forEach(r => r.removeFromParent()); raupen.length = 0; Object.values(proz).forEach(p => { p[0] = 0; p[1] = 0; });
     const BINS = 44, bins = new Array(BINS).fill(null);
-    let letzt = null, letztT = 0, legeX = -1, glueh = 0;
+    let letzt = null, letztT = 0, legeX = -1, glueh = 0, hudT = 0;
     const tipW = V(), tipL = V(), dir = V(), nUp = new THREE.Vector3(0, 1, 0);
     const ton = Ton.dauer(stueck.getWorldPosition(V()), 'rauschen', 0);
     let drift = 0;
@@ -294,7 +295,7 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
       if (letzt !== null && dt > 0) { const v = (tipL.x - letzt) * 1000 / dt; werte.vorschub = lerp(werte.vorschub, Math.max(0, v), Math.min(1, dt * 6)); }
       letzt = hatSpitze ? tipL.x : null;
       werte.lage = tipL.z * 1000;
-      helm.material.opacity = an ? .72 : Math.max(0, helm.material.opacity - dt * 2);
+      helm.material.opacity = an ? .62 : Math.max(0, helm.material.opacity - dt * 2); if (an) bogenKern.scale.setScalar(.05 + hash(t * 500 | 0) * .05);
       bogen.intensity = an ? 6 + Math.sin(t * 60) * 2 + hash(t * 1000 | 0) * 3 : 0; bogen.position.copy(tipW).y += .01; bogenKern.visible = an; bogenKern.position.copy(tipW).y -= .01;
       if (ton) ton.laut(an ? .28 : 0);
       if (an) {
@@ -306,7 +307,7 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
           legeX = tipL.x;
           const schnell = werte.vorschub > bereiche.vorschub[1], langsam = werte.vorschub < bereiche.vorschub[0];
           const breite = langsam ? .011 : schnell ? .005 : .008, hoehe = langsam ? .0045 : schnell ? .0018 : .003;
-          const r = new THREE.Mesh(new THREE.SphereGeometry(.5, 10, 6), new THREE.MeshLambertMaterial({ color: 0x8a8a8a, emissive: 0xffffff }));
+          const r = new THREE.Mesh(new THREE.SphereGeometry(.5, 10, 6), new THREE.MeshLambertMaterial({ color: 0x8a8a8a, emissive: 0xffffff, transparent: true })); r.renderOrder = 1002;
           r.scale.set(.006, hoehe * 2, breite); r.position.set(tipL.x, .004, tipL.z + (hash(raupen.length) - .5) * .0008); r.rotation.y = (hash(raupen.length, 3) - .5) * .2; r.userData.t0 = zeit(); stueck.add(r); raupen.push(r);
           const bi = Math.floor((tipL.x + NL / 2) / NL * BINS);
           if (bi >= 0 && bi < BINS) { const gut = Object.keys(bereiche).filter(k => renderer.xr.isPresenting || k !== 'abstand').every(k => werte[k] >= bereiche[k][0] && werte[k] <= bereiche[k][1]); const auf = Math.abs(werte.lage) <= 6; if (auf) bins[bi] = bins[bi] === true ? true : gut; }
@@ -315,10 +316,10 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
       // Abkühlen der Raupe: weiß → orange → rot → grau
       for (const r of raupen) { const a = zeit() - r.userData.t0; if (a < 4.5) { const c = r.material.emissive; if (a < .4) c.setRGB(1, .95, .7); else if (a < 1.5) c.setRGB(1, .55 - (a - .4) * .3, .1); else c.setRGB(Math.max(0, .8 - (a - 1.5) * .3), Math.max(0, .2 - (a - 1.5) * .1), 0); } else if (!r.userData.kalt) { r.userData.kalt = true; r.material.emissive.setHex(0); r.material.color.setHex(0x6e6a64); } }
       const voll = bins.filter(b => b !== null).length / BINS;
-      hudMalen(voll, an);
+      if ((hudT -= dt) < 0) { hudT = 1 / 12; hudMalen(voll, an); }
       if (voll >= .9 && !an && !bewertung) bewertung = { voll, gut: bins.filter(b => b === true).length / BINS };
     });
-    aufgabe(renderer.xr.isPresenting ? 'Kneifen und halten: Lichtbogen an. Fahr gleichmäßig vom grünen Kreis die Naht entlang. Achte aufs HUD!' : 'Maus halten = Lichtbogen. Fahr gleichmäßig von links nach rechts die Naht entlang. Mausrad oder W/S = Brennerwinkel. Am Ende loslassen.', 'QUEST 3 · SCHWEISSNAHT');
+    aufgabe(renderer.xr.isPresenting ? 'Kneifen und halten, dann gleichmäßig vom grünen Kreis die Naht entlang. Achte aufs HUD!' : 'Maus halten und langsam nach rechts fahren. W/S oder Mausrad: Winkel. Am Ende loslassen.', 'QUEST 3 · SCHWEISSNAHT');
     await bis(() => bewertung);
     stop(); ton && ton.stop(); werkzeug.modus = false; brenner.visible = false; bogen.intensity = 0; bogenKern.visible = false; helm.material.opacity = 0;
     return bewertung;
@@ -332,7 +333,7 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
     bewertung = null; const b = await durchgang(); versuch++;
     const pc = Object.fromEntries(Object.entries(proz).map(([k, p]) => [k, p[1] ? p[0] / p[1] : 0]));
     const gesamt = Math.round(b.gut * 100);
-    toast(gesamt >= 70 ? 'NAHT BESTANDEN' : 'NAHT ZU UNGLEICHMÄSSIG', `Qualität ${gesamt}% · Winkel ${Math.round(pc.winkel * 100)}% · Vorschub ${Math.round(pc.vorschub * 100)}% · Lage ${Math.round(pc.lage * 100)}%`, gesamt >= 70 ? CSS.gruen : CSS.rot);
+    toast(gesamt >= 70 ? 'NAHT BESTANDEN' : 'NAHT ZU UNGLEICHMÄSSIG', `Qualität ${gesamt} % · W ${Math.round(pc.winkel * 100)} · V ${Math.round(pc.vorschub * 100)} · L ${Math.round(pc.lage * 100)}`, gesamt >= 70 ? CSS.gruen : CSS.rot);
     if (gesamt >= 70 || versuch >= 3) { ergebnis.push({ quest: 'Schweißnaht', sterne: gesamt >= 85 ? 3 : gesamt >= 70 ? 2 : 1 }); await sag(dirk, gesamt >= 85 ? `${gesamt} Prozent! Die Naht könnte ich so in die Prüfung geben.` : gesamt >= 70 ? `${gesamt} Prozent, bestanden! Mit etwas Übung wird die Raupe noch gleichmäßiger.` : 'Schweißen braucht Übung, das schafft keiner beim ersten Mal. Gut gemacht, dass Du drangeblieben bist!', { geste: 'daumen', dauer: 4.5 }); break; }
     fehlerPlus();
     const schwach = Object.entries(pc).filter(([k]) => renderer.xr.isPresenting || k !== 'abstand').sort((a, b) => a[1] - b[1])[0][0];
