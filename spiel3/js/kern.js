@@ -185,7 +185,7 @@ export function aufgabe(text, kopf = 'AUFGABE') {
   if (!text) { hud.auf(); return; }
   g.fillStyle = 'rgba(6,34,63,.88)'; g.fillRect(0, 0, w, h); g.fillStyle = CSS.gelb; g.fillRect(0, 0, 10, h);
   g.fillStyle = CSS.gelb; g.font = `14px ${PIXEL}`; g.fillText(kopf, 26, 34);
-  g.fillStyle = '#fff'; g.font = `38px ${TEXT}`; umbruch(g, text, w - 50).slice(0, 2).forEach((z, i) => g.fillText(z, 26, 80 + i * 38));
+  g.fillStyle = '#fff'; let gr = 38, z = umbruch(g, text, w - 50); g.font = `${gr}px ${TEXT}`; z = umbruch(g, text, w - 50); if (z.length > 2) { gr = 30; g.font = `${gr}px ${TEXT}`; z = umbruch(g, text, w - 50); } z.slice(0, 3).forEach((l, i) => g.fillText(l, 26, (z.length > 2 ? 70 : 80) + i * (gr + 2)));
   hud.auf();
 }
 /* Fortschrittsanzeige: Quest-Liste oben links im Sichtfeld */
@@ -215,10 +215,15 @@ export function toast(kopf, text = '', farbe = CSS.gelb) {
 const ray = new THREE.Raycaster(), maus = new THREE.Vector2(9, 9);
 export const blick = { yaw: 0, pitch: -.15, min: -1.25, max: .9 };
 let ziehen = null;
-renderer.domElement.addEventListener('pointerdown', e => { Ton.an(); ziehen = { x: e.clientX, y: e.clientY, bewegt: false }; });
+/** Werkzeugführung: kontinuierlicher Strahl + Halten (Schweißen, Feilen). PC: Maus halten, Mausrad = Brennerwinkel. VR: Controller/Hand, Kneifen halten. */
+export const werkzeug = { modus: false, halt: false, ray: new THREE.Raycaster(), vr: false, quelle: null, winkelPC: 70, rad: 0 };
+renderer.domElement.addEventListener('pointerdown', e => { Ton.an(); if (werkzeug.modus && !renderer.xr.isPresenting) werkzeug.halt = true; ziehen = { x: e.clientX, y: e.clientY, bewegt: false, wz: werkzeug.modus }; });
+addEventListener('pointerup', () => { werkzeug.halt = false; });
+addEventListener('wheel', e => { if (werkzeug.modus) { werkzeug.winkelPC = clamp(werkzeug.winkelPC - Math.sign(e.deltaY) * 3, 20, 110); werkzeug.rad++; } }, { passive: true });
+addEventListener('keydown', e => { if (!werkzeug.modus) return; if (e.key === 'w' || e.key === 'ArrowUp') werkzeug.winkelPC = clamp(werkzeug.winkelPC + 3, 20, 110); if (e.key === 's' || e.key === 'ArrowDown') werkzeug.winkelPC = clamp(werkzeug.winkelPC - 3, 20, 110); });
 addEventListener('pointermove', e => {
   maus.x = e.clientX / innerWidth * 2 - 1; maus.y = -(e.clientY / innerHeight) * 2 + 1;
-  if (ziehen && !renderer.xr.isPresenting) { const dx = e.clientX - ziehen.x, dy = e.clientY - ziehen.y; if (Math.abs(dx) + Math.abs(dy) > 5) ziehen.bewegt = true; if (ziehen.bewegt) { blick.yaw -= dx * .0045; blick.pitch = clamp(blick.pitch - dy * .0045, blick.min, blick.max); ziehen.x = e.clientX; ziehen.y = e.clientY; } }
+  if (ziehen && !renderer.xr.isPresenting) { const dx = e.clientX - ziehen.x, dy = e.clientY - ziehen.y; if (Math.abs(dx) + Math.abs(dy) > 5) ziehen.bewegt = true; if (ziehen.bewegt && !ziehen.wz) { blick.yaw -= dx * .0045; blick.pitch = clamp(blick.pitch - dy * .0045, blick.min, blick.max); ziehen.x = e.clientX; ziehen.y = e.clientY; } }
 });
 addEventListener('pointerup', () => { if (ziehen && !ziehen.bewegt && !renderer.xr.isPresenting) { ray.setFromCamera(maus, kamera); auswaehlen(ray); } ziehen = null; });
 addEventListener('keydown', e => { if (e.key === 'ArrowLeft') blick.yaw += .2; if (e.key === 'ArrowRight') blick.yaw -= .2; });
@@ -232,6 +237,8 @@ export const zeiger = [0, 1].map(i => {
   const linie = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: F.cyan, transparent: true, opacity: .7 }));
   linie.scale.z = 3; c.add(linie);
   const punkt = new THREE.Mesh(new THREE.RingGeometry(.006, .012, 16), new THREE.MeshBasicMaterial({ color: F.gelb, side: THREE.DoubleSide, depthTest: false })); punkt.renderOrder = 997; scene.add(punkt); punkt.visible = false;
+  c.addEventListener('selectstart', () => { c.userData.drueckt = true; });
+  c.addEventListener('selectend', () => { c.userData.drueckt = false; });
   c.addEventListener('select', () => { Ton.an(); const r = new THREE.Raycaster(); strahl(c, r); auswaehlen(r); });
   c.addEventListener('connected', e => { c.userData.hand = !!(e.data && e.data.hand); c.userData.verbunden = true; });
   c.addEventListener('disconnected', () => { c.userData.verbunden = false; });
@@ -278,7 +285,13 @@ function schildZeigen(text, pos) {
 }
 function leuchten(obj, an) { obj.traverse(c => { if (c.isMesh && c.material && c.material.emissive && !c.userData.festLeuchten) { if (an) { if (!c.userData.e0) c.userData.e0 = c.material.emissive.getHex(); c.material.emissive.setHex(0x3a3a10); } else if (c.userData.e0 !== undefined) { c.material.emissive.setHex(c.userData.e0); } } }); }
 const tmpV = new THREE.Vector3();
+function werkzeugPruefen() {
+  if (!werkzeug.modus) return;
+  if (renderer.xr.isPresenting) { const z = zeiger.find(z => z.c.userData.verbunden && z.c.userData.drueckt) || zeiger.slice().reverse().find(z => z.c.userData.verbunden) || zeiger[1]; strahl(z.c, werkzeug.ray); werkzeug.halt = !!z.c.userData.drueckt; werkzeug.vr = true; werkzeug.quelle = z.c; }
+  else { werkzeug.ray.setFromCamera(maus, kamera); werkzeug.vr = false; werkzeug.quelle = null; }
+}
 function hoverPruefen(dt) {
+  werkzeugPruefen();
   let t = null;
   if (renderer.xr.isPresenting) {
     for (const z of zeiger) {
@@ -332,4 +345,4 @@ export async function vrStarten() {
 }
 export function sitzKalibrieren() { const p = new THREE.Vector3(); renderer.xr.getCamera().getWorldPosition(p); if (renderer.xr.isPresenting && p.y > .3) spieler.position.y += AUGE - p.y; }
 
-window.__kern = { klickbar, Quests, zeiger, blick, sicht };
+window.__kern = { klickbar, Quests, zeiger, blick, sicht, werkzeug, maus };

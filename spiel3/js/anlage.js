@@ -12,11 +12,11 @@ function gurtTextur() {
 }
 const brockenGeo = new THREE.DodecahedronGeometry(.09, 0), brockenMat = mat(0xeae6da);
 /** Förderband von a nach b (Bandoberkante), mit Gurt, Tragrollen, Stützen, Kopfantrieb und Material */
-function foerderband(eltern, a, b, breite = .8, name = 'BAND') {
+export function foerderband(eltern, a, b, breite = .8, name = 'BAND') {
   const d = b.clone().sub(a), L = d.length(), g = gruppe(a.x, a.y, a.z, eltern);
   g.rotation.order = 'YZX'; g.rotation.y = Math.atan2(-d.z, d.x); g.rotation.z = Math.asin(d.y / L);
   const tex = gurtTextur(); tex.repeat.set(L / 1.2, 1);
-  const gurt = box(L, .03, breite, matTex(tex), L / 2, 0, 0, g);
+  const gurt = box(L, .03, breite, matTex(tex), L / 2, 0, 0, g); gurt.userData.festLeuchten = true;
   box(L, .04, breite * .9, 0x2a2c2e, L / 2, -.16, 0, g);
   for (const s of [-1, 1]) { box(L, .14, .05, F.blau, L / 2, -.08, s * (breite / 2 + .05), g); box(L, .03, .06, 0xffd21f, L / 2, .02, s * (breite / 2 + .06), g); }
   const rollen = [];
@@ -33,19 +33,19 @@ function foerderband(eltern, a, b, breite = .8, name = 'BAND') {
   const n = Math.floor(L * 3.2), brocken = new THREE.InstancedMesh(brockenGeo, brockenMat, n); g.add(brocken);
   const lage = Array.from({ length: n }, (_, i) => ({ x: (i / n) * L, z: (hash(i, 7) - .5) * breite * .55, r: hash(i, 9) * 6, s: .6 + hash(i, 3) * .8 }));
   const dm = new THREE.Object3D();
-  const B = { g, L, gurt, tex, rollen, luefter, brocken, lage, laeuft: true, v: 0, ton: null, name, antrieb, materialAn: true };
+  const B = { g, L, gurt, tex, rollen, luefter, brocken, lage, laeuft: true, v: 0, versatz: 0, ton: null, name, antrieb, materialAn: true };
   B.ton = Ton.dauer(new THREE.Vector3(L, 0, 0).applyEuler(g.rotation).add(a), 'motor', .3);
   animiere(dt => {
     B.v += ((B.laeuft ? 1.1 : 0) - B.v) * Math.min(1, dt * (B.laeuft ? 1.2 : 3));
     tex.offset.x -= B.v * dt / 1.2 * (L / 1.2) / (L / 1.2); rollen.forEach(r => r.rotation.y -= B.v * dt * 12); luefter.rotation.z += B.v * dt * 30;
-    if (B.ton) B.ton.laut(B.v / 1.1 * .3);
-    for (let i = 0; i < n; i++) { const l = lage[i]; l.x = (l.x + B.v * dt) % L; dm.position.set(l.x, .07, l.z); dm.rotation.set(l.r, l.r * 2, 0); dm.scale.setScalar(B.materialAn ? l.s : 0); dm.updateMatrix(); brocken.setMatrixAt(i, dm.matrix); }
+    if (B.ton) B.ton.laut(B.v / 1.1 * .3); gurt.position.z = B.versatz;
+    for (let i = 0; i < n; i++) { const l = lage[i]; l.x = (l.x + B.v * dt) % L; dm.position.set(l.x, .07, l.z + B.versatz); dm.rotation.set(l.r, l.r * 2, 0); dm.scale.setScalar(B.materialAn ? l.s : 0); dm.updateMatrix(); brocken.setMatrixAt(i, dm.matrix); }
     brocken.instanceMatrix.needsUpdate = true;
   });
   return B;
 }
 
-function trommeltrockner(eltern, x, y, z, L = 9, r = 1.4) {
+export function trommeltrockner(eltern, x, y, z, L = 9, r = 1.4) {
   const g = gruppe(x, y, z, eltern);
   const trommel = gruppe(0, 0, 0, g);
   const mantel = zyl(r, L, matTex(TEX.metall([6, 2], 0xa8a39a)), 0, 0, 0, trommel, 28); mantel.rotation.z = Math.PI / 2;
@@ -76,7 +76,7 @@ function trapezTextur(r, basis = '#b8c0c6') {
   return pixelTextur(32, 32, (g, w, h) => { g.fillStyle = basis; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 3, 0, 1, h); } }, r);
 }
 
-function halle() {
+export function halle() {
   const welt = gruppe();
   welt.add(licht(0xffffff, 0x8a8579, 1.25));
   const sonne = new THREE.DirectionalLight(0xfff2dd, 1.1); sonne.position.set(-8, 14, 6); welt.add(sonne);

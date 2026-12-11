@@ -6,6 +6,8 @@ import { THREE, scene, kamera, renderer, gruppe, panel, knopfMalen, klick, entkl
 import { praktikum } from './praktikum.js';
 import { elektro } from './elektro.js';
 import { anlage } from './anlage.js';
+import { mechanik, werkEinsatz, schweissen } from './mechanik.js';
+import { person } from './figuren.js';
 import { licht } from './umgebung.js';
 
 scene.background = new THREE.Color(0x9fd3ea); blick.pitch = -.08; scene.fog = new THREE.Fog(0xc8dce6, 14, 40);
@@ -45,8 +47,13 @@ async function mechanikBald(ergebnis) {
 
 async function spiel() {
   const ergebnis = [];
+  const testSzene = new URLSearchParams(location.search).get('szene');
+  if (testSzene) sicht.augen(1);
+  if (testSzene === 'werk') { await werkEinsatz(ergebnis); return zeugnis('mechanik', ergebnis); }
+  if (testSzene === 'anlage') { await anlage(ergebnis); return zeugnis('elektro', ergebnis); }
+  if (testSzene === 'schweissen') { const w = gruppe(); w.add(licht(0xffffff, 0x445566, 1.4)); scene.add(w); const d = person({ name: 'Dirk' }); await schweissen(w, d, ergebnis, () => {}); return zeugnis('mechanik', ergebnis); }
   let beruf = await praktikum();
-  if (beruf === 'mechanik') beruf = await mechanikBald(ergebnis);
+  if (beruf === 'mechanik') await mechanik(ergebnis);
   if (beruf === 'elektro') { await elektro(ergebnis); await anlage(ergebnis); }
   await zeugnis(beruf, ergebnis);
 }
