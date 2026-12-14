@@ -54,9 +54,10 @@ function uebungsbrett(eltern) {
   box(.05, .12, .05, 0xf4f2ec, -.17, .09, .035, brett);
   const hebel = box(.018, .035, .02, 0x1d5fb0, -.17, .085, .065, brett);
   klemme('F1a', 'F1↑', -.17, .19); klemme('F1b', 'F1↓', -.17, -.01);
-  // S1: Taster
-  box(.09, .09, .05, 0xf4f2ec, .02, .1, .03, brett); const tKnopf = zyl(.024, .025, 0x5fb35a, .02, .1, .065, brett, 14); tKnopf.rotation.x = Math.PI / 2;
-  klemme('S13', '13', -.01, .02); klemme('S14', '14', .05, .02);
+  // S1: Lichtschalter (Ausschaltung)
+  box(.09, .09, .05, 0xf4f2ec, .02, .1, .03, brett); box(.07, .07, .01, 0xdad6cc, .02, .1, .058, brett); const tKnopf = box(.05, .055, .018, 0xf8f6f0, .02, .1, .066, brett); tKnopf.rotation.x = .22;
+  klemme('S13', '1', -.01, .02); klemme('S14', '2', .05, .02);
+  const lsTxt = panel(.045, .018, 96); lsTxt.g.fillStyle = '#fff'; lsTxt.g.fillRect(0, 0, 96, 38); lsTxt.g.fillStyle = '#000'; lsTxt.g.font = `22px ${PIXEL}`; lsTxt.g.fillText('B16', 10, 30); lsTxt.auf(); lsTxt.mesh.position.set(-.17, .135, .061); brett.add(lsTxt.mesh);
   // H1: Lampe
   zyl(.05, .03, 0x2a2c30, .24, .1, .04, brett, 16).rotation.x = Math.PI / 2;
   const glas = kugel(.042, new THREE.MeshLambertMaterial({ color: 0xdddddd, emissive: 0 }), .24, .1, .08, brett, 16);
@@ -83,7 +84,7 @@ function schaltschrank(eltern) {
   ['F1', 'F2', 'F3'].forEach((id, i) => { const m = teil(id, 'SICHERUNG ' + id, .06, .12, 0xf4f2ec, -.34 + i * .075, 1.45); box(.03, .028, .02, 0x1d5fb0, 0, .02, .045, m); });
   const q0 = teil('Q0', 'HAUPTSCHALTER Q0', .17, .17, 0xf4f2ec, .3, 1.45); const q0Griff = box(.05, .14, .04, F.rot, 0, 0, .055, q0); box(.15, .035, .02, F.gelb, 0, 0, .04, q0);
   teil('K1', 'SCHÜTZ K1', .09, .12, 0x3a3f44, -.3, 1.1); teil('Q1', 'MOTORSCHUTZ Q1', .09, .12, 0x2a5f8f, -.16, 1.1);
-  const sps = teil('A1', 'SPS A1 · ANTIPPEN', .32, .15, 0x5a6066, .17, 1.1); const leds = []; for (let i = 0; i < 8; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(.014, .014, .01), new THREE.MeshBasicMaterial({ color: F.gruen })); l.position.set(-.12 + i * .03, .045, .04); sps.add(l); leds.push(l); }
+  const sps = teil('A1', 'SPS A1', .32, .15, 0x5a6066, .17, 1.1); const leds = []; for (let i = 0; i < 8; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(.014, .014, .01), new THREE.MeshBasicMaterial({ color: F.gruen })); l.position.set(-.12 + i * .03, .045, .04); sps.add(l); leds.push(l); }
   const spsSchild = panel(.1, .03, 160); spsSchild.g.fillStyle = '#0d8a5a'; spsSchild.g.fillRect(0, 0, 160, 48); spsSchild.g.fillStyle = '#fff'; spsSchild.g.font = `16px ${PIXEL}`; spsSchild.g.fillText('SPS', 50, 32); spsSchild.auf(); spsSchild.mesh.position.set(.1, -.035, .04); sps.add(spsSchild.mesh);
   ['L1', 'L2', 'L3'].forEach((id, i) => { const m = teil(id, 'KLEMME ' + id, .05, .07, [0x6b3f1e, 0x1d1d1b, 0x8a9096][i], -.15 + i * .07, .75); box(.02, .02, .01, 0xc0c6ca, 0, .02, .04, m); });
   teil('X', 'KLEMMLEISTE X1', .3, .07, 0xa0a4a8, .22, .75);
@@ -108,6 +109,7 @@ function schaltschrank(eltern) {
   W.pruefer = gruppe(0, .05, -.15, tablett); box(.03, .12, .03, F.gelb, 0, .04, 0, W.pruefer); box(.025, .03, .02, 0x1d1d1b, 0, .09, 0, W.pruefer); W.pruefer.rotation.z = 1.4;
   W.multi = gruppe(0, .04, .0, tablett); box(.08, .02, .12, F.gelb, 0, 0, 0, W.multi); box(.06, .005, .04, 0x1d2a1d, 0, .012, -.02, W.multi);
   W.ersatz = gruppe(-.08, .06, .16, tablett); box(.05, .1, .05, 0xf4f2ec, 0, 0, 0, W.ersatz); box(.025, .025, .015, 0x1d5fb0, 0, .02, .03, W.ersatz);
+  W.pruefdose = gruppe(.1, .05, .05, tablett); box(.085, .05, .085, 0xe2453b, 0, 0, 0, W.pruefdose); zyl(.03, .01, 0xf4f2ec, 0, .028, 0, W.pruefdose, 16); zyl(.004, .012, 0x1d1d1b, -.012, .03, 0, W.pruefdose, 6); zyl(.004, .012, 0x1d1d1b, .012, .03, 0, W.pruefdose, 6);
   W.erdung = gruppe(.09, .04, .16, tablett); for (let i = 0; i < 3; i++) box(.025, .025, .025, 0x6fbf3a, -.03 + i * .03, 0, 0, W.erdung);
   W.abdeck = gruppe(.0, .03, .22, tablett); box(.12, .01, .08, new THREE.MeshLambertMaterial({ color: 0xf59a1e, transparent: true, opacity: .7 }), 0, 0, 0, W.abdeck);
   // Messgerät-Anzeige
@@ -150,7 +152,7 @@ export async function elektro(ergebnis) {
     Ton.einrasten(); funken(B.K[b].getWorldPosition(new THREE.Vector3()), 8, { farbe: [1, .9, .6], kraft: .3, leben: .25 });
     aufleuchten(B.K[a]); aufleuchten(B.K[b]);
   }
-  for (const [id, k] of Object.entries(B.K)) klick(k, { L: 'L · PHASE', N: 'N · NEUTRALLEITER', PE: 'PE · SCHUTZLEITER', F1a: 'F1 EINGANG', F1b: 'F1 AUSGANG', S13: 'TASTER S1 · 13', S14: 'TASTER S1 · 14', X1: 'LAMPE H1 · X1', X2: 'LAMPE H1 · X2', HPE: 'LAMPE H1 · PE' }[id], () => {
+  for (const [id, k] of Object.entries(B.K)) klick(k, { L: 'L · PHASE', N: 'N · NEUTRALLEITER', PE: 'PE · SCHUTZLEITER', F1a: 'F1 EINGANG', F1b: 'F1 AUSGANG', S13: 'SCHALTER S1 · 1', S14: 'SCHALTER S1 · 2', X1: 'LAMPE H1 · X1', X2: 'LAMPE H1 · X2', HPE: 'LAMPE H1 · PE' }[id], () => {
     if (f1An) { sag(sven, 'Erst den Automaten F1 ausschalten! Nie unter Spannung arbeiten.', { dauer: 3 }); return; }
     if (!gewaehlt) { gewaehlt = id; k.userData.festLeuchten = false; k.material.emissive.setHex(0x886600); k.children[0].material.emissive && k.children[0].material.emissive.setHex(0x886600); return; }
     B.K[gewaehlt].material.emissive.setHex(0);
@@ -162,7 +164,8 @@ export async function elektro(ergebnis) {
     if (soll && soll[2] !== ader) sag(sven, `Passt, aber Profi-Tipp: Hier gehört eine ${soll[2] === 'gruengelb' ? 'grün-gelbe' : soll[2] === 'blau' ? 'blaue' : soll[2] === 'braun' ? 'braune' : 'schwarze'} Ader hin.`, { dauer: 3.5 });
   }, { poke: true, schildHoehe: .07 });
   klick(B.hebel, 'AUTOMAT F1', () => schalteF1(), { poke: true, schildHoehe: .08 });
-  klick(B.tKnopf, 'TASTER S1', () => tasterDruck(), { poke: true, schildHoehe: .08 });
+  klick(B.tKnopf, 'LICHTSCHALTER S1', () => tasterDruck(), { poke: true, schildHoehe: .08 });
+  let schalterAn = false;
   let q1fertig = false;
   function kurzschluss() { return kabel.some(k => { const s = [k.a, k.b]; return s.includes('N') && s.some(x => ['L', 'F1a', 'F1b', 'S13'].includes(x)); }) || verbunden('L', 'PE') || verbunden('F1b', 'PE'); }
   function korrekt() { return SOLL.every(([a, b]) => verbunden(a, b)) && kabel.length === SOLL.length; }
@@ -171,18 +174,22 @@ export async function elektro(ergebnis) {
     f1An = true; B.hebel.position.y = .115; Ton.einrasten();
     if (kurzschluss()) { fehler++; await warte(.15); Ton.zack(); funken(B.K.F1b.getWorldPosition(new THREE.Vector3()), 50, { kraft: 1.4, leben: .7 }); aufleuchten(B.brett, 0xff3300, .4); f1An = false; B.hebel.position.y = .085; sag(sven, 'ZACK! Kurzschluss, der Automat ist rausgeflogen. Genau dafür ist er da. Prüf, wo Phase und Neutralleiter direkt verbunden sind.', { dauer: 5.5 }); }
     else if (kabel.length < 5) sag(sven, `Strom ist drauf. Es fehlen aber noch ${5 - kabel.length} Kabel. Schalt F1 wieder aus, bevor Du weitermachst.`, { dauer: 4 });
-    else sag(sven, 'Strom ist drauf. Drück mal den grünen Taster!', { dauer: 3 });
+    else if (schalterAn) pruefeLicht(); else sag(sven, 'Strom ist drauf. Schalt mal den Lichtschalter S1 ein!', { dauer: 3 });
   }
   function tasterDruck() {
-    B.tKnopf.position.z = .055; setTimeout(() => B.tKnopf.position.z = .065, 180);
-    if (!f1An) { Ton.klick(); sag(sven, 'Ohne Strom passiert nix. Erst den Automaten F1 einschalten.', { dauer: 3 }); return; }
-    if (verbunden('S14', 'N')) { fehler++; Ton.zack(); funken(B.K.S14.getWorldPosition(new THREE.Vector3()), 40); f1An = false; B.hebel.position.y = .085; sag(sven, 'Kurzschluss beim Drücken! 14 gehört zur Lampe, nicht an N.', { dauer: 4 }); return; }
-    if (korrekt()) { gedrueckt = true; }
-    else { fehler++; Ton.fehler(); const fehlt = SOLL.filter(([a, b]) => !verbunden(a, b)).length; sag(sven, `Bleibt dunkel. ${fehlt ? fehlt + ' Verbindung(en) fehlen oder sitzen falsch.' : 'Da ist ein Kabel zu viel.'} Tipp: L → F1 → Taster → Lampe → N, und PE an die Lampe.`, { dauer: 6 }); }
+    schalterAn = !schalterAn; B.tKnopf.rotation.x = schalterAn ? -.22 : .22; Ton.einrasten();
+    if (!schalterAn) return;
+    if (!f1An) { sag(sven, 'Klick, aber nix passiert: Ohne Strom geht’s nicht. Schalt den Automaten F1 ein.', { dauer: 3.2 }); return; }
+    pruefeLicht();
   }
-  aufgabe('Wähl eine Ader, dann zwei Klemmen nacheinander. Danach F1 einschalten und Taster drücken.', 'QUEST 1 · LAMPE VERDRAHTEN');
+  function pruefeLicht() {
+    if (verbunden('S14', 'N')) { fehler++; Ton.zack(); funken(B.K.S14.getWorldPosition(new THREE.Vector3()), 40); f1An = false; B.hebel.position.y = .085; sag(sven, 'Kurzschluss beim Einschalten! Klemme 2 vom Schalter gehört zur Lampe, nicht an N.', { dauer: 4 }); return; }
+    if (korrekt()) { gedrueckt = true; }
+    else { fehler++; Ton.fehler(); const fehlt = SOLL.filter(([a, b]) => !verbunden(a, b)).length; sag(sven, `Bleibt dunkel. ${fehlt ? fehlt + ' Verbindung(en) fehlen oder sitzen falsch.' : 'Da ist ein Kabel zu viel.'} Tipp: L → F1 → Schalter → Lampe → N, und PE an die Lampe.`, { dauer: 6 }); }
+  }
+  aufgabe('Wähl eine Ader, dann zwei Klemmen nacheinander. Danach F1 einschalten und den Lichtschalter S1 betätigen.', 'QUEST 1 · LAMPE VERDRAHTEN');
   await sag(sven, 'So geht’s: Aderfarbe unten wählen, dann zwei Klemmen antippen. Zack, Kabel liegt.', { geste: 'erklaeren' });
-  sag(sven, 'Weg des Stroms: L über F1 zum Taster, weiter zur Lampe und über N zurück. Und PE schützt Dich.', { dauer: 6 });
+  sag(sven, 'Weg des Stroms: L über den Leitungsschutzschalter F1 zum Lichtschalter, weiter zur Lampe und über N zurück. Und PE schützt Dich.', { dauer: 6 });
   await bis(() => gedrueckt);
   // Lampe an, Stromfluss sichtbar
   B.glas.material.color.setHex(0xfff2b0); B.glas.material.emissive.setHex(0xffc040); B.lampenLicht.intensity = 3;
@@ -209,14 +216,16 @@ export async function elektro(ergebnis) {
   await sag(sven, 'Der Lüftermotor M1 läuft nicht. Bevor wir reingreifen, gilt immer: die 5 Sicherheitsregeln.', { geste: 'erklaeren' });
   const REGELN = ['1 Freischalten', '2 Gegen Wiedereinschalten sichern', '3 Spannungsfreiheit feststellen', '4 Erden und kurzschließen', '5 Abdecken'];
   let schritt = 0, werkzeug = null, gemessenL = new Set(), gemessenF = new Set(), f2Neu = false;
-  const hinweise = ['Regel 1: Dreh den roten Hauptschalter Q0 auf AUS.', 'Regel 2: Häng Dein Schloss und das Schild an Q0. Tipp nochmal auf Q0.', 'Regel 3: Nimm den gelben Spannungsprüfer vom Tablett und prüf L1, L2 und L3.', 'Regel 4: Nimm die grün-gelbe Erdungsgarnitur vom Tablett.', 'Regel 5: Leg die orange Abdeckung vom Tablett über die Klemmen.'];
+  const hinweise = ['Regel 1: Dreh den roten Hauptschalter Q0 auf AUS.', 'Regel 2: Häng Dein Schloss und das Schild an Q0. Tipp nochmal auf Q0.', 'Regel 3: Nimm den Spannungsprüfer, teste ihn an der Prüfdose (weißer Kasten) und prüf dann L1, L2 und L3.', 'Regel 4: Nimm die grün-gelbe Erdungsgarnitur vom Tablett.', 'Regel 5: Leg die orange Abdeckung vom Tablett über die Klemmen.'];
   const zeigeRegel = () => aufgabe(hinweise[schritt], 'QUEST 2 · ' + REGELN[schritt].toUpperCase());
   zeigeRegel();
   const falsch = txt => { fehler++; Ton.fehler(); sag(sven, txt, { dauer: 3.2 }); };
   function messerZeigen(wert, gut, titel = 'MULTIMETER') { const { g, w, h } = S.messer; S.messer.mesh.visible = true; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = CSS.gelb; g.fillRect(8, 8, w - 16, h - 16); g.fillStyle = '#1d2a1d'; g.fillRect(22, 46, w - 44, 92); g.fillStyle = gut ? '#7fdc7f' : '#ff7a6a'; g.font = `30px ${PIXEL}`; g.textAlign = 'center'; g.fillText(wert, w / 2, 106); g.fillStyle = '#000'; g.font = `12px ${PIXEL}`; g.fillText(titel, w / 2, 32); g.beginPath(); g.arc(w / 2, 220, 52, 0, 7); g.fillStyle = '#333'; g.fill(); g.textAlign = 'left'; S.messer.auf(); }
   const nehmen = (n, gr) => { werkzeug = n; Ton.einrasten(); tween(.35, k => { gr.position.y = .05 + k * .12; }); };
   klick(S.W.pruefer, 'SPANNUNGSPRÜFER', () => { if (schritt === 2) { nehmen('pruefer', S.W.pruefer); messerZeigen('--- V', true, 'SPANNUNGSPRÜFER'); } else if (schritt < 2) falsch('Noch nicht, erst die Regeln davor!'); }, { poke: true });
-  klick(S.W.erdung, 'ERDUNGSGARNITUR', () => { if (schritt === 3) { Ton.einrasten(); S.W.erdung.visible = false; S.erdung.visible = true; funken(S.erdung.getWorldPosition(new THREE.Vector3()), 10, { kraft: .3 }); schritt++; zeigeRegel(); sag(sven, 'Geerdet und kurzgeschlossen. Falls doch jemand einschaltet, fliegt sofort die Sicherung.', { dauer: 4 }); } else falsch(schritt < 3 ? 'Halt, erst Spannungsfreiheit feststellen!' : 'Ist schon dran.'); }, { poke: true });
+  let prueferOk = false;
+  klick(S.W.pruefdose, 'PRÜFDOSE 230 V', () => { if (schritt !== 2) return Ton.klick(); if (werkzeug !== 'pruefer') return falsch('Nimm erst den Spannungsprüfer vom Tablett.'); prueferOk = true; messerZeigen('230 V', true, 'PRÜFDOSE'); Ton.t(1300, .1); sag(sven, 'Der Prüfer zeigt 230 Volt, er funktioniert. Erst jetzt darfst Du Dich auf eine 0-Volt-Anzeige verlassen!', { dauer: 4.5 }); }, { poke: true });
+  klick(S.W.erdung, 'ERDUNGSGARNITUR', () => { if (schritt === 3) { Ton.einrasten(); S.W.erdung.visible = false; S.erdung.visible = true; funken(S.erdung.getWorldPosition(new THREE.Vector3()), 10, { kraft: .3 }); schritt++; zeigeRegel(); sag(sven, 'Geerdet und kurzgeschlossen: immer zuerst die Erde anschließen, dann die Leiter. Falls doch jemand einschaltet, fliegt sofort die Sicherung.', { dauer: 4 }); } else falsch(schritt < 3 ? 'Halt, erst Spannungsfreiheit feststellen!' : 'Ist schon dran.'); }, { poke: true });
   klick(S.W.abdeck, 'ABDECKUNG', () => { if (schritt === 4) { Ton.einrasten(); S.W.abdeck.visible = false; S.abdeck.visible = true; schritt++; } else falsch('Die Abdeckung kommt als Letztes.'); }, { poke: true });
   klick(S.W.multi, 'MULTIMETER', () => { if (schritt === 5) { nehmen('multi', S.W.multi); messerZeigen('--- Ω', true); sag(sven, 'Miss die Sicherungen F1 bis F3. Eine hat keinen Durchgang.', { dauer: 3.5 }); aufgabe('Tipp F1, F2 und F3 an und lies das Multimeter ab.', 'QUEST 3 · FEHLER FINDEN'); } else falsch('Erst die 5 Regeln, dann messen!'); }, { poke: true });
   klick(S.W.ersatz, 'ERSATZSICHERUNG 10 A', () => { if (werkzeug === 'multi' && gemessenF.has('F2')) { nehmen('ersatz', S.W.ersatz); aufgabe('Tipp auf F2, um die Sicherung zu tauschen.', 'QUEST 3 · TAUSCHEN'); } else falsch('Erst messen, welche kaputt ist!'); }, { poke: true });
@@ -230,6 +239,7 @@ export async function elektro(ergebnis) {
     if (schritt === 2) {
       if (werkzeug !== 'pruefer') return falsch('Nimm erst den gelben Spannungsprüfer vom Tablett.');
       if (!['L1', 'L2', 'L3'].includes(id)) return falsch('Prüf die drei Außenleiter L1, L2 und L3.');
+      if (!prueferOk) return falsch('Halt! Erst den Prüfer an der Prüfdose testen. Ein kaputter Prüfer zeigt sonst 0 V an, obwohl Strom drauf ist.');
       gemessenL.add(id); messerZeigen('0 V', true, 'PRÜFER ' + id); Ton.t(1000, .08); aufleuchten(S.T[id], 0x66ff66);
       if (gemessenL.size === 3) { schritt++; zeigeRegel(); sag(sven, 'Überall 0 Volt, spannungsfrei. Weiter mit Regel 4.', { dauer: 3 }); }
       return;
@@ -266,7 +276,11 @@ export async function elektro(ergebnis) {
   await sag(sven, 'Jetzt der Profi-Teil. Der Motor soll per SPS gesteuert werden. Tipp mal auf die SPS im Schrank.', { geste: 'zeigen', dauer: 4.5 });
   var spsBereit = true; aufgabe('Tipp auf die SPS A1 im Schrank (der graue Kasten mit den LEDs).', 'QUEST 4 · SPS');
   await bis(() => spsOffen);
-  const ok = await spsEditor(sven, v => { motorLaeuft = v; }, () => fehler++);
+  S.messer.mesh.visible = false; S.tablett.visible = false; sven.g.position.set(1.5, 0, -.7);
+  await sag(sven, 'Programmiert wird am Programmiergerät. Ich roll Dir den Wagen ran, das Kabel steckt schon in der SPS.', { geste: 'erklaeren', dauer: 4.5 });
+  const AN = 0x3cff7a, AUS = 0x1a2a1a;
+  const ioSetzen = (I, Q, run) => { const st = [I.start, I.stop, I.b1, 0, Q.q0, Q.h1, 0, run]; S.leds.forEach((l, i) => l.material.color.setHex(i === 7 ? (run ? AN : 0xffd21f) : st[i] ? (i >= 4 ? 0xff9a3c : AN) : AUS)); };
+  const ok = await spsEditor(sven, v => { motorLaeuft = v; }, () => fehler++, ioSetzen, { x: 0, z: -.3 });
   Quests.fertig(3); const s4 = fehler === 0 ? 3 : fehler <= 2 ? 2 : 1; ergebnis.push({ quest: 'SPS programmieren', sterne: s4 });
   motorLaeuft = true;
   await sag(sven, 'Drei SPS-Programme, und das Band hält genau an der Lichtschranke. Du hast echt Talent!', { geste: 'daumen', dauer: 3.5 });

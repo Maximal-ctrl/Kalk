@@ -178,7 +178,7 @@ export async function anlage(ergebnis) {
   };
   // Position + Blick zum Start
   spieler.position.set(0, spieler.position.y, 3); spieler.rotation.y = 0; blick.yaw = 0; blick.pitch = -.05;
-  ralf.g.position.set(-1.1, 0, 1.4);
+  ralf.g.position.set(-1.5, 0, .9);
   await sicht.blende(0, 1);
   Quests.setzen('IM WERK', ['Band 2 wieder starten', 'Drehzahlwächter justieren']);
   Ton.t(880, .2, 'square', .04);

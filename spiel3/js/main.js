@@ -50,7 +50,7 @@ async function spiel() {
   const ergebnis = [];
   const testSzene = new URLSearchParams(location.search).get('szene');
   if (testSzene) sicht.augen(1);
-  if (testSzene === 'sps') { const w = gruppe(); w.add(licht(0xffffff, 0x445566, 1.4)); const d = person({ name: 'Dominik' }); d.g.position.set(.9, 0, -1.4); blick.pitch = -.05; spieler.position.z = .32; await sicht.blende(0, .2); await spsEditor(d, () => {}, () => {}); return zeugnis('elektro', ergebnis); }
+  if (testSzene === 'sps') { const w = gruppe(); w.add(licht(0xffffff, 0x445566, 1.4)); const d = person({ name: 'Dominik' }); d.g.position.set(.9, 0, -1.4); blick.pitch = -.05; spieler.position.z = .32; await sicht.blende(0, .2); await spsEditor(d, () => {}, () => {}, () => {}, { x: 0, z: -.3 }); return zeugnis('elektro', ergebnis); }
   if (testSzene === 'werk') { await werkEinsatz(ergebnis); return zeugnis('mechanik', ergebnis); }
   if (testSzene === 'anlage') { await anlage(ergebnis); return zeugnis('elektro', ergebnis); }
   if (testSzene === 'schweissen') { const w = gruppe(); w.add(licht(0xffffff, 0x445566, 1.4)); scene.add(w); const d = person({ name: 'Dirk' }); await schweissen(w, d, ergebnis, () => {}); return zeugnis('mechanik', ergebnis); }

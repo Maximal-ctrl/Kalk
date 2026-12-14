@@ -227,6 +227,9 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
   const geraet = gruppe(-.85, 0, -.9, kabine); box(.4, .7, .6, F.blau, 0, .35, 0, geraet); box(.3, .15, .02, 0x1d2a1d, 0, .55, .31, geraet); zyl(.12, .08, 0xe2453b, .1, .85, 0, geraet, 14).rotation.z = Math.PI / 2;
   const anz = panel(.26, .1, 300); anz.g.fillStyle = '#1d2a1d'; anz.g.fillRect(0, 0, 300, 115); anz.g.fillStyle = '#7fdc7f'; anz.g.font = `22px ${PIXEL}`; anz.g.fillText('22,5 V', 20, 46); anz.g.fillText('180 A', 20, 92); anz.auf(); anz.mesh.position.set(0, .55, .32); geraet.add(anz.mesh);
   const gas = zyl(.1, 1.3, 0x5a8a6a, -.85, .65, -1.4, kabine, 12);
+  const ventil = gruppe(-.85, 1.36, -1.4, kabine); zyl(.03, .08, 0xc0c6ca, 0, 0, 0, ventil, 10); const rad = zyl(.05, .015, 0x1d1d1b, 0, .05, 0, ventil, 12); const mano = zyl(.035, .02, 0xf4f2ec, .07, .0, 0, ventil, 12); mano.rotation.z = Math.PI / 2;
+  // Masseklemme am Kabel neben dem Tisch
+  const masse = gruppe(.5, .84, -.5, kabine); box(.06, .025, .03, 0x1d1d1b, 0, 0, 0, masse); box(.03, .02, .035, 0xc8a050, .04, 0, 0, masse);
   // Werkstücke: zwei Bleche, Stoß entlang x
   const NL = .22, stueck = gruppe(0, .83, -.62, kabine);
   for (const s of [-1, 1]) box(NL + .04, .008, .07, matTex(TEX.metall([2, 1], 0x9aa0a6)), 0, 0, s * .0365, stueck);
@@ -241,7 +244,7 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
   // Schweißhelm-Abdunklung
   const helm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x041a08, transparent: true, opacity: 0, depthTest: false })); helm.position.z = -.12; helm.renderOrder = 1000; kamera.add(helm);
   // Live-HUD (wie im VR-Schweißsimulator)
-  const hud = panel(.26, .15, 520); hud.mesh.position.set(.25, .1, -.6); hud.mesh.material.depthTest = false; hud.mesh.renderOrder = 1001; kamera.add(hud.mesh);
+  const hud = panel(.26, .15, 520); hud.mesh.position.set(.3, .17, -.6); hud.mesh.material.depthTest = false; hud.mesh.renderOrder = 1001; kamera.add(hud.mesh);
   const bereiche = { winkel: [60, 80, 30, 110, '°'], vorschub: [6, 14, 0, 26, ' mm/s'], lage: [-3, 3, -10, 10, ' mm'], abstand: [8, 16, 0, 30, ' mm'] };
   const werte = { winkel: 70, vorschub: 0, lage: 0, abstand: 12 };
   const proz = { winkel: [0, 0], vorschub: [0, 0], lage: [0, 0], abstand: [0, 0] };
@@ -327,7 +330,15 @@ export async function schweissen(welt, dirk, ergebnis, fehlerPlus) {
   blick.yaw = 0; blick.pitch = -.62;
   dirk.g.position.set(.75, 0, -1.25);
   await sicht.blende(0, .5);
-  await sag(dirk, 'MAG-Schweißen: Metall-Aktivgas. Helm runter, das Licht ist heller als die Sonne.', { geste: 'erklaeren', dauer: 4.5 });
+  await sag(dirk, 'MAG-Schweißen: Metall-Aktivgas. Vorher zwei Handgriffe, sonst klappt gar nichts.', { geste: 'erklaeren', dauer: 4 });
+  let gasAuf = false, masseDran = false;
+  klick(rad, 'GASFLASCHE · VENTIL', () => { if (gasAuf) return; gasAuf = true; Ton.r(.6, .05, 3000, 1500); tween(.6, k => { rad.rotation.y = k * 4; }); sag(dirk, 'Gas auf! Das Schutzgas schützt die Schmelze vor der Luft, sonst wird die Naht porös.', { dauer: 4 }); }, { poke: true, schildHoehe: .15 });
+  klick(masse.children[0], 'MASSEKLEMME', () => { if (masseDran) return; masseDran = true; Ton.einrasten(); tween(.5, k => { masse.position.set(.5 - k * .36, .84, -.5 - k * .12); }); sag(dirk, 'Masse dran. Ohne Masseklemme schließt sich der Stromkreis nicht und es gibt keinen Lichtbogen.', { dauer: 4 }); }, { poke: true, schildHoehe: .1 });
+  aufgabe('Dreh das Ventil der Gasflasche auf (links hinten) und klemm die Masseklemme ans Werkstück (rechts).', 'QUEST 3 · VORBEREITEN');
+  await bis(() => gasAuf && masseDran);
+  entklick(rad); entklick(masse.children[0]);
+  await warte(1);
+  await sag(dirk, 'Jetzt Helm runter, das Licht ist heller als die Sonne!', { dauer: 3 });
   await sag(dirk, 'Das HUD zeigt Dir live Winkel, Vorschub und Lage. Alles im grünen Bereich, dann wird die Naht schön gleichmäßig.', { dauer: 5.5 });
   for (;;) {
     bewertung = null; const b = await durchgang(); versuch++;
