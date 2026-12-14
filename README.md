@@ -7,7 +7,7 @@ Fünf Browser-Spiele rund um die Ausbildung im Kalkwerk Hahnstätten.
 | **Kalkwerk-Tycoon** (`spiel4/`) | Idle-Spiel: Werk vom Steinbruch bis zur Verladung ausbauen, Azubis (echte Ausbildungsberufe) automatisieren die Stationen, Offline-Ertrag mit Kalk-Quiz, Tagesbonus mit Serie, Tagesaufgaben, goldene LKW, Störungen, „Neues Werk“ mit Meisterbriefen. Spielstand im Browser. |
 | **Schicht-Survivor** (`spiel5/`) | Action im Stil von Vampire Survivors: 5 Minuten gegen Störungen überleben, alle paar Sekunden ein Level-up mit 3 Karten, Werkzeuge entwickeln sich, Berufe freischalten, Werkstatt-Upgrades, tägliche Tagesschicht, Bestenliste. |
 | **Kalkstapel** (`spiel2/`) | Stapel Kalksteine zu vollen Reihen, die zu Kalkstaub zerbröseln. Mit Kalkfieber, Aufträgen, Tag-und-Nacht-Schicht und Bestenliste. |
-| **Kalkberg-Abfahrt** (`spiel6/`) | VR-Ski in der Ich-Perspektive: Lenken durch Lehnen (ohne Controller), ducken für Tempo, Slalomtore, Schanzen, Kristalle, Ziel im Kalkwerk. Komfort-Modus gegen Übelkeit, Menüs per Blick. Am PC mit Tastatur. |
+| **SKW-Schicht** (`spiel6/`) | VR-Muldenkipper in der Ich-Perspektive: Lenkrad und Fahrhebel per Handtracking (ohne Controller), Taster V/N/R, KIPP, HUPE. Rampe mit Bodenwellen und Schlaglöchern, Federung und einstellbares Schütteln, Beladen am Bagger, rückwärts an den Anschlag am Brecher und kippen. Am PC mit Tastatur, am Handy mit Touch-Tasten. |
 | **VR-Praktikum** (`spiel3/`) | Praktikumstag in VR: Elektroniker/-in (Brett, 5 Sicherheitsregeln, SPS) oder Industriemechaniker/-in (Körnen, Feilen, Schweißen), danach Einsatz im Werk. Quest-Browser mit Handtracking, am PC mit Maus. |
 
 ## Spielen
@@ -22,7 +22,7 @@ spiel2/index.html     Kalkstapel als eine Datei
 spiel3/               VR-Praktikum (WebXR, three.js lokal in spiel3/lib)
 spiel4/index.html     Kalkwerk-Tycoon als eine Datei
 spiel5/index.html     Schicht-Survivor als eine Datei
-spiel6/               Kalkberg-Abfahrt (nutzt three.js aus spiel3/lib)
+spiel6/               SKW-Schicht (nutzt three.js aus spiel3/lib)
 config.js             Zugangsdaten für die gemeinsame Bestenliste
 supabase.sql          Tabelle für die gemeinsame Bestenliste
 quellcode/spiel2/     Quelltext von Kalkstapel
