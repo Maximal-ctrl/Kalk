@@ -2,7 +2,7 @@
 -- In Supabase: SQL Editor öffnen, alles einfügen, „Run“.
 create table if not exists public.bestenliste (
   id bigint generated always as identity primary key,
-  spiel text not null check (spiel in ('spiel1', 'spiel2', 'spiel3', 'spiel4', 'spiel5')),
+  spiel text not null check (spiel in ('spiel1', 'spiel2', 'spiel3', 'spiel4', 'spiel5', 'spiel6')),
   name text not null check (char_length(name) between 1 and 12),
   punkte integer not null check (punkte between 0 and 50000000),
   lkw integer not null default 0 check (lkw between 0 and 10000),
@@ -21,4 +21,4 @@ create policy "eintragen" on public.bestenliste for insert to anon with check (t
 
 -- NUR FÜR EINE SCHON BESTEHENDE TABELLE: neue Spiele (spiel4, spiel5) erlauben
 alter table public.bestenliste drop constraint if exists bestenliste_spiel_check;
-alter table public.bestenliste add constraint bestenliste_spiel_check check (spiel in ('spiel1', 'spiel2', 'spiel3', 'spiel4', 'spiel5'));
+alter table public.bestenliste add constraint bestenliste_spiel_check check (spiel in ('spiel1', 'spiel2', 'spiel3', 'spiel4', 'spiel5', 'spiel6'));
