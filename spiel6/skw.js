@@ -180,16 +180,16 @@ const SITZ = gruppe(0, .12, .35, KABINE); box(.6, .14, .55, 0x2a2c30, 0, .45, 0,
 // Augpunkt des Fahrers (Kabine lokal)
 const AUGE = new THREE.Vector3(0, 1.32, .25);
 // Armaturenbrett
-const ARMATUR = gruppe(0, .9, -.65, KABINE); box(2.0, .5, .45, 0x2a2c30, 0, 0, 0, ARMATUR); ARMATUR.rotation.x = -.35;
+const ARMATUR = gruppe(0, .9, -.65, KABINE); box(2.0, .5, .45, 0x464a50, 0, 0, 0, ARMATUR); ARMATUR.rotation.x = -.35;
 const anzeige = panel(.56, .21, 840); anzeige.m.position.set(0, .2, .02); anzeige.m.rotation.x = -.35; ARMATUR.add(anzeige.m); anzeige.m.position.set(0, .26, .1);
 const funk = panel(.62, .12, 900); funk.m.position.set(0, 1.98, -1.05); funk.m.rotation.x = .25; KABINE.add(funk.m);
 // Rückfahrkamera-Monitor
 const rueckZiel = new THREE.WebGLRenderTarget(320, 200); rueckZiel.texture.colorSpace = THREE.SRGBColorSpace;
 const monitor = new THREE.Mesh(new THREE.PlaneGeometry(.26, .16), new THREE.MeshBasicMaterial({ map: rueckZiel.texture, toneMapped: false })); monitor.position.set(.62, 1.35, -.78); monitor.rotation.set(-.15, -.35, 0); KABINE.add(monitor);
-box(.29, .19, .03, 0x111111, .62, 1.35, -.8, KABINE).rotation.set(-.15, -.35, 0);
+const monitorRahmen = box(.29, .19, .03, 0x111111, .62, 1.35, -.8, KABINE); monitorRahmen.rotation.set(-.15, -.35, 0);
 const rueckKamera = new THREE.PerspectiveCamera(80, 1.6, .5, 200); rueckKamera.position.set(0, 4.2, 5.6); rueckKamera.rotation.set(-.55, Math.PI, 0); AUFBAU.add(rueckKamera);
 // Lenkrad an der Lenksäule
-const LENKSAEULE = gruppe(0, 1.0, -.25, KABINE); LENKSAEULE.rotation.x = -.95; // Säule zeigt zum Fahrer
+const LENKSAEULE = gruppe(0, 1.0, -.25, KABINE); LENKSAEULE.rotation.x = .95; // Lenkradfläche zeigt zum Fahrer, Säule geht schräg nach vorn ins Armaturenbrett
 zyl(.03, .45, 0x1d1d1b, 0, -.2, 0, LENKSAEULE, 8);
 const LENKRAD = gruppe(0, 0, 0, LENKSAEULE);
 const kranz = new THREE.Mesh(new THREE.TorusGeometry(.21, .022, 10, 32), mat(0x1d1d1b)); kranz.rotation.x = Math.PI / 2; LENKRAD.add(kranz);
@@ -547,7 +547,8 @@ renderer.setAnimationLoop(() => {
   anzeigeT -= dt; if (anzeigeT <= 0) { anzeigeT = .1; anzeigeMalen(); }
   if (SP.meldT > 0) { SP.meldT -= dt; funk.m.visible = true; } else funk.m.visible = SP.aktiv && false;
   // Rückfahrkamera mit 12 Bildern pro Sekunde
-  rueckT -= dt; if (rueckT <= 0 && (F.gang === 'R' || SP.phase === 'zumBrecher' || SP.phase === 'kippen')) { rueckT = 1 / 12; const xr = renderer.xr.enabled, ziel = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(rueckZiel); renderer.render(scene, rueckKamera); renderer.setRenderTarget(ziel); renderer.xr.enabled = xr; }
+  const menuOffen = !!menuGruppe; monitor.visible = monitorRahmen.visible = !menuOffen;
+  rueckT -= dt; if (rueckT <= 0 && !menuOffen) { rueckT = (F.gang === 'R' || SP.phase === 'zumBrecher' || SP.phase === 'kippen') ? 1 / 12 : 1 / 3; const xr = renderer.xr.enabled, ziel = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(rueckZiel); renderer.render(scene, rueckKamera); renderer.setRenderTarget(ziel); renderer.xr.enabled = xr; }
   renderer.render(scene, kamera);
 });
 
