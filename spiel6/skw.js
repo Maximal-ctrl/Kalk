@@ -327,7 +327,10 @@ function schichtStart() {
   Object.assign(SP, { phase: 'zumBagger', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, aktiv: true, schaufeln: 0 });
   Object.assign(F, { x: 6, z: 214, psi: 0, v: 0, ladung: 0, gang: 'N', richtung: 1, kippen: 0, kippZiel: 0 }); lenkradWinkel = 0; ladungZeigen(0); gangSetzen('N');
   zielSetzen({ x: LADESTELLE.x, z: LADESTELLE.z, r: LADESTELLE.r });
-  funkSpruch('Moin SKW 3! Fahr runter zum Bagger auf der Sohle. Gang V einlegen, Tempo 30 auf der Rampe!');
+  funkSpruch('Moin SKW 3! Motor läuft. Fahr runter zum Bagger auf der Sohle: Gang V, Tempo 30, auf der Rampe rechts fahren, SKW 7 kommt Dir entgegen!');
+  // Anlasser + Motor hochlaufen
+  if (AC) { rauschStoss(1.1, .35, 180); ton(55, 1.1, 'sawtooth', .16, 90); setTimeout(() => ton(90, .5, 'sawtooth', .12, 45), 1050); }
+  F.wackel = .9;
 }
 function gangSetzen(g) {
   if (Math.abs(F.v) > .6 && ((g === 'R' && F.v > 0) || (g === 'V' && F.v < 0))) { funkSpruch('Erst anhalten, dann die Fahrtrichtung wechseln!', '#ff8a7a'); return; }
@@ -511,26 +514,138 @@ function vrMenu(titel, zeilenText, knoepfe) {
   menuKnoepfe = knoepfe.map((k, i) => { const b = panel(.5, .13, 400); b.g.fillStyle = k.farbe || '#ffd21f'; b.g.fillRect(0, 0, b.w, b.h); b.g.fillStyle = '#1d1d1b'; b.g.font = `30px ${PIXEL}`; b.g.textAlign = 'center'; b.g.textBaseline = 'middle'; b.g.fillText(k.text, b.w / 2, b.h / 2); b.auf(); b.m.position.set((i - (knoepfe.length - 1) / 2) * .58, -.28, .01); b.m.userData.aktion = k.aktion; g.add(b.m); return b.m; });
   g.position.set(AUGE.x, AUGE.y + .02, AUGE.z - .55); g.scale.setScalar(.45); g.traverse(o => { if (o.material) { o.material.depthTest = false; o.renderOrder = menuKnoepfe.includes(o) ? 22 : 20; } }); menuGruppe = g; ring.visible = true;
 }
-function vrMenuWeg() { if (menuGruppe) KABINE.remove(menuGruppe); menuGruppe = null; menuKnoepfe = []; ring.visible = false; blickZiel = null; }
+function vrMenuWeg() { if (menuGruppe) KABINE.remove(menuGruppe); menuGruppe = null; menuKnoepfe = []; ring.visible = false; blickZiel = null; if (typeof zeiger !== 'undefined') for (const Z of zeiger) { Z.lin.visible = Z.pkt.visible = false; Z.ziel = null; } }
 const ray = new THREE.Raycaster();
 function blickTick(dt) {
   if (!menuKnoepfe.length) return;
   // Knopf mit der Hand antippen oder draufhauen
-  for (const H of haende) for (const n of SCHLAG_GELENKE) { const q = gelenk(H, n); if (!q) continue; for (const k of menuKnoepfe) { const l = k.worldToLocal(q.clone()); if (Math.abs(l.x) < .28 && Math.abs(l.y) < .1 && l.z < .14 && l.z > -.1) { const a = k.userData.aktion; vrMenuWeg(); ton(1200, .08); a(); return; } } }
+  for (const H of haende) for (const n of SCHLAG_GELENKE) { const q = gelenk(H, n); if (!q) continue; for (const k of menuKnoepfe) { const l = k.worldToLocal(q.clone()); if (Math.abs(l.x) < .28 && Math.abs(l.y) < .1 && l.z < .14 && l.z > -.1) { menuDruck(k); return; } } }
   const xc = renderer.xr.getCamera(), p = new THREE.Vector3(), q = new THREE.Quaternion(); xc.getWorldPosition(p); xc.getWorldQuaternion(q);
+  const hover = zeigerTick();
   ray.set(p, new THREE.Vector3(0, 0, -1).applyQuaternion(q)); const h = ray.intersectObjects(menuKnoepfe)[0], z = h ? h.object : null;
-  if (z !== blickZiel) { blickZiel = z; blickT = 0; menuKnoepfe.forEach(k => k.scale.setScalar(k === z ? 1.08 : 1)); }
-  if (z) { blickT += dt; ring.scale.setScalar(1 + blickT * 2); if (blickT > .8) { const a = z.userData.aktion; vrMenuWeg(); ton(1200, .08); a(); } } else ring.scale.setScalar(1);
+  menuKnoepfe.forEach(k => k.scale.setScalar(k === z || k === hover ? 1.08 : 1));
+  if (z !== blickZiel) { blickZiel = z; blickT = 0; }
+  if (z) { blickT += dt; ring.scale.setScalar(1 + blickT * 2); if (blickT > .8) menuDruck(z); } else ring.scale.setScalar(1);
 }
+
+/* =========================================================================
+   GEGENVERKEHR: SKW 7 pendelt zwischen Sohle und Brecher (Rechtsverkehr)
+   ========================================================================= */
+const KI_PFAD = (() => {
+  const P = [], SP_ = 4.3, n = RAMPE.length;
+  const richt = i => { const a = RAMPE[Math.max(0, i - 1)], b = RAMPE[Math.min(n - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); return { fx: dx / l, fz: dz / l, rx: -dz / l, rz: dx / l }; };
+  for (let i = 0; i < n; i++) { const r = richt(i); P.push({ x: RAMPE[i].x + r.rx * SP_, z: RAMPE[i].z + r.rz * SP_ }); }
+  { const r = richt(n - 1), c = RAMPE[n - 1]; for (let k = 1; k < 12; k++) { const a = k / 12 * Math.PI; P.push({ x: c.x + r.rx * SP_ * Math.cos(a) + r.fx * SP_ * 1.6 * Math.sin(a), z: c.z + r.rz * SP_ * Math.cos(a) + r.fz * SP_ * 1.6 * Math.sin(a), halt: k === 6 ? 9 : 0, kurve: true, voll: true }); } }
+  for (let i = n - 1; i >= 0; i--) { const r = richt(i); P.push({ x: RAMPE[i].x - r.rx * SP_, z: RAMPE[i].z - r.rz * SP_, voll: true }); }
+  { const r = richt(0), c = RAMPE[0]; for (let k = 1; k < 12; k++) { const a = k / 12 * Math.PI; P.push({ x: c.x - r.rx * SP_ * Math.cos(a) - r.fx * SP_ * 1.6 * Math.sin(a), z: c.z - r.rz * SP_ * Math.cos(a) - r.fz * SP_ * 1.6 * Math.sin(a), halt: k === 6 ? 7 : 0, kurve: true }); } }
+  let s = 0; for (let i = 0; i < P.length; i++) { P[i].s = s; const b = P[(i + 1) % P.length]; P[i].l = Math.hypot(b.x - P[i].x, b.z - P[i].z); s += P[i].l; } P.laenge = s; return P;
+})();
+const KI = { s: KI_PFAD.laenge * .52, v: 0, i: 0, warte: 0, hupT: 0, gehalten: -1, g: null, raeder: [], ladung: null, staubT: 0, x: 0, z: 0 };
+(function kiBauen() {
+  const g = gruppe(0, 0, 0, scene), a = gruppe(0, 0, 0, g); KI.g = g; KI.a = a;
+  for (const [x, z, d] of [[-2.25, -2.6, 0], [2.25, -2.6, 0], [-2.35, 2, 1], [2.35, 2, 1], [-3.35, 2, 1], [3.35, 2, 1]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, .95, 16), SCHWARZ); r.rotation.z = Math.PI / 2; r.position.set(x, 1.35, z); g.add(r); KI.raeder.push(r); const f = zyl(.75, 1.0, 0xc8a020, x, 1.35, z, g, 10); f.rotation.z = Math.PI / 2; }
+  box(2.4, 1.2, 9, STAHL, 0, 1.9, -.2, a); box(6.4, .25, 2.8, GELB, 0, 3.55, -3.4, a); box(2.6, 1.8, 2.6, GELB, 0, 2.6, -4.3, a); box(2.6, 1.6, .2, 0x2a2c30, 0, 2.5, -5.62, a);
+  const k = gruppe(-1.75, 3.68, -3.15, a); box(2.2, 2.35, 2.3, GELB, 0, 1.18, 0, k); box(2.25, 1.1, 2.0, 0x1e2a33, 0, 1.6, -.2, k); box(2.0, 1.1, 2.35, 0x1e2a33, 0, 1.6, .02, k);
+  const m = gruppe(0, 3.25, 0, a); box(6.0, .25, 7.1, GELB, 0, .1, 1.85, m); for (const sx of [-1, 1]) box(.25, 2.6, 7.1, GELB, sx * 3, 1.4, 1.85, m); box(6.0, 3.1, .25, GELB, 0, 1.65, -1.7, m); box(6.2, .25, 3.7, GELB, -.1, 3.2, -3.5, m);
+  const nr = panel(1.6, .8, 256); nr.g.fillStyle = '#ffd21f'; nr.g.fillRect(0, 0, nr.w, nr.h); nr.g.fillStyle = '#1d1d1b'; nr.g.font = `90px ${PIXEL}`; nr.g.textAlign = 'center'; nr.g.fillText('7', nr.w / 2, 110); nr.auf(); nr.m.position.set(1.6, 1.6, -1.86); m.add(nr.m); const nr2 = nr.m.clone(); nr2.rotation.y = Math.PI; nr2.position.set(0, 1.7, 5.43); m.add(nr2);
+  KI.ladung = gruppe(0, 0, 0, m); for (let i = 0; i < 22; i++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.8 + hash(i, 3) * .5, 0), mat(0xdcd4c2)); st.position.set((hash(i, 1) - .5) * 4.6, 1 + hash(i, 2) * 1.2, -1 + hash(i, 4) * 5.6); KI.ladung.add(st); }
+  for (const sx of [-.9, .9]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, .1), new THREE.MeshBasicMaterial({ color: 0xfff6d0 })); l.position.set(sx, 3.3, -4.75); a.add(l); }
+  const rund = new THREE.Mesh(new THREE.SphereGeometry(.18, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a1f })); rund.position.set(0, 2.5, 0); k.add(rund); KI.rund = rund;
+})();
+function kiPunkt(s) { const P = KI_PFAD; s = ((s % P.laenge) + P.laenge) % P.laenge; let i = KI.i; while (!(P[i].s <= s && s < P[i].s + P[i].l)) i = (i + 1) % P.length; KI.i = i; const a = P[i], b = P[(i + 1) % P.length], t = (s - a.s) / a.l; return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, i }; }
+function kiTick(dt, t) {
+  const P = KI_PFAD, hier = kiPunkt(KI.s), p = P[hier.i], vorne = kiPunkt(KI.s + 4), hinten = kiPunkt(KI.s - 4); kiPunkt(KI.s);
+  const fx = vorne.x - hinten.x, fz = vorne.z - hinten.z, fl = Math.hypot(fx, fz) || 1;
+  // Ziel-Tempo: 23 km/h, Kurven langsam, Halt zum Laden/Kippen, bremsen vor dem Spieler
+  let soll = p.kurve ? 2.5 : 6.4;
+  if (p.halt && KI.gehalten !== hier.i) { KI.warte = p.halt; KI.gehalten = hier.i; }
+  if (KI.warte > 0) { KI.warte -= dt; soll = 0; if (KI.warte <= 0 && p.halt) KI.gehalten = hier.i; }
+  if (!p.halt && KI.gehalten !== -1 && hier.i !== KI.gehalten) KI.gehalten = KI.gehalten; // bleibt gemerkt bis zum nächsten Halt
+  const dx = F.x - hier.x, dz = F.z - hier.z, d = Math.hypot(dx, dz), vorAus = (dx * fx + dz * fz) / fl;
+  KI.dSpieler = d;
+  let blockiert = false;
+  if (vorAus > 0 && vorAus < 30 && Math.abs((dx * -fz + dz * fx) / fl) < 7.5) { blockiert = true; soll = Math.min(soll, Math.max(0, (vorAus - 13) * .4)); }
+  if (blockiert && KI.v < .3) { KI.hupT += dt; if (KI.hupT > 5) { KI.hupT = -4; kiHupen(); if (SP.aktiv) funkSpruch('SKW 7: Kollege, Du stehst auf meiner Spur! Rechts halten.', '#ffb36b'); } } else if (!blockiert) KI.hupT = 0;
+  KI.v += Math.max(-2.2 * dt, Math.min(.7 * dt, soll - KI.v)); KI.s += KI.v * dt;
+  const y = hoehe(hier.x, hier.z), yv = hoehe(vorne.x, vorne.z), yh = hoehe(hinten.x, hinten.z);
+  KI.g.position.set(hier.x, y + Math.sin(t * 9 + hier.x) * .03 * Math.min(1, KI.v / 3), hier.z); KI.g.rotation.set(Math.atan2(yv - yh, 8), Math.atan2(-fx, -fz), 0, 'YXZ');
+  KI.a.rotation.set(Math.sin(t * 2.1) * .012 * Math.min(1, KI.v / 3), 0, Math.sin(t * 1.7 + 1) * .015 * Math.min(1, KI.v / 3));
+  for (const r of KI.raeder) r.rotation.x -= KI.v / 1.35 * dt;
+  KI.ladung.visible = !!p.voll; KI.rund.material.color.setHex(Math.sin(t * 8) > 0 ? 0xff9a1f : 0x552200); KI.x = hier.x; KI.z = hier.z;
+  HINDERNISSE[4] = { x: hier.x + fx / fl * 3.2, z: hier.z + fz / fl * 3.2, r: 3.6 }; HINDERNISSE[5] = { x: hier.x - fx / fl * 3.4, z: hier.z - fz / fl * 3.4, r: 3.6 };
+  KI.staubT -= dt; if (KI.v > 3 && KI.staubT <= 0 && d < 160) { KI.staubT = .12; staubWolke(new THREE.Vector3(hier.x - fx / fl * 5 + (Math.random() - .5) * 5, y + .6, hier.z - fz / fl * 5), 1); }
+  // Rechtsverkehr auf der Rampe prüfen, wenn SKW 7 entgegenkommt
+  if (SP.aktiv && Math.abs(F.v) > 2 && d < 70) {
+    const r = naechsterRampenpunkt(F.x, F.z);
+    if (r.d < BAHN + .5 && !imPlateau(F.x, F.z)) {
+      const A = RAMPE[r.i], B = RAMPE[r.i + 1], ax = B.x - A.x, az = B.z - A.z, al = Math.hypot(ax, az), seite = ((F.x - A.x) * -az + (F.z - A.z) * ax) / al;
+      const v3 = vorn(), runter = (v3.x * ax + v3.z * az) * F.v > 0, falsch = runter ? seite < -1.2 : seite > 1.2;
+      const kommtEntgegen = (fx * (F.x - hier.x) + fz * (F.z - hier.z)) > 0;
+      if (falsch && kommtEntgegen) strafe('Rechts fahren! Gegenverkehr auf der Rampe.', 25);
+    }
+  }
+}
+function kiHupen() { if (!AC) return; const dd = Math.max(.08, 1 - (KI.dSpieler || 99) / 150); for (const f of [300, 380]) ton(f, .6, 'sawtooth', .07 * dd); }
+
+/* =========================================================================
+   KLICK-STRAHL: mit der Hand (oder Controller) auf Menüknöpfe zeigen und kneifen
+   ========================================================================= */
+const zeiger = [0, 1].map(i => {
+  const c = renderer.xr.getController(i); rig.add(c);
+  const lin = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x70ceec, transparent: true, opacity: .85, depthTest: false }));
+  lin.renderOrder = 30; lin.visible = false; c.add(lin);
+  const pkt = new THREE.Mesh(new THREE.SphereGeometry(.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); pkt.renderOrder = 31; pkt.visible = false; scene.add(pkt);
+  const Z = { c, lin, pkt, an: false, ziel: null };
+  c.addEventListener('connected', () => { Z.an = true; }); c.addEventListener('disconnected', () => { Z.an = false; Z.lin.visible = Z.pkt.visible = false; });
+  c.addEventListener('select', () => { const k = Z.ziel || blickZiel || (menuKnoepfe.length === 1 ? menuKnoepfe[0] : null); if (k && menuKnoepfe.includes(k)) menuDruck(k); });
+  return Z;
+});
+const zRay = new THREE.Raycaster(), zPos = new THREE.Vector3(), zRicht = new THREE.Vector3(), zQ = new THREE.Quaternion();
+function zeigerTick() {
+  const offen = menuKnoepfe.length > 0 && renderer.xr.isPresenting; let hover = null;
+  for (const Z of zeiger) {
+    Z.ziel = null; if (!offen || !Z.an) { Z.lin.visible = Z.pkt.visible = false; continue; }
+    Z.c.getWorldPosition(zPos); Z.c.getWorldQuaternion(zQ); zRicht.set(0, 0, -1).applyQuaternion(zQ); zRay.set(zPos, zRicht);
+    const alle = [...menuKnoepfe, menuGruppe.children[0]], h = zRay.intersectObjects(alle)[0];
+    Z.lin.visible = true; Z.lin.scale.z = h ? h.distance / rig.scale.z : 1.2;
+    if (h) { Z.pkt.visible = true; Z.pkt.position.copy(h.point); if (menuKnoepfe.includes(h.object)) { Z.ziel = h.object; hover = h.object; } } else Z.pkt.visible = false;
+    Z.lin.material.color.setHex(Z.ziel ? 0xffd21f : 0x70ceec);
+  }
+  return hover;
+}
+function menuDruck(k) { const a = k.userData.aktion; vrMenuWeg(); ton(1200, .08); ton(1600, .06); a(); }
+// Am Bildschirm: Menüknöpfe auch mit der Maus anklicken
+renderer.domElement.addEventListener('click', e => {
+  if (!menuKnoepfe.length || renderer.xr.isPresenting) return;
+  const r = renderer.domElement.getBoundingClientRect(); zRay.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), kamera);
+  const h = zRay.intersectObjects(menuKnoepfe)[0]; if (h) menuDruck(h.object);
+});
 
 /* =========================================================================
    ENDE DER SCHICHT
    ========================================================================= */
+const ONLINE = (() => {
+  const C = window.KALK_CONFIG || {}, url = (C.supabaseUrl || '').replace(/\/+$/, ''), key = C.supabaseKey || '';
+  const kopf = () => { const h = { apikey: key, 'Content-Type': 'application/json' }; if (key.startsWith('eyJ')) h.Authorization = 'Bearer ' + key; return h; };
+  const sauber = n => String(n || '').toUpperCase().replace(/[^A-Z0-9ÄÖÜ _-]/g, '').trim().slice(0, 12) || 'AZUBI';
+  return { an: !!(url && key), sauber,
+    laden: async (n = 10) => { const r = await fetch(`${url}/rest/v1/bestenliste?select=name,punkte,lkw,sohle&spiel=eq.spiel6&order=punkte.desc&limit=${n}`, { headers: kopf() }); if (!r.ok) throw new Error(r.status); return r.json(); },
+    eintragen: async e => { const r = await fetch(`${url}/rest/v1/bestenliste`, { method: 'POST', headers: { ...kopf(), Prefer: 'return=minimal' }, body: JSON.stringify({ spiel: 'spiel6', name: sauber(e.name), punkte: Math.min(5e7, Math.max(0, Math.round(e.punkte))), lkw: Math.min(10000, e.fuhren | 0), sohle: Math.min(10000, Math.round(e.tonnen)), reihen: Math.min(100000, e.strafen | 0), sterne: 0 }) }); if (!r.ok) throw new Error(r.status); } };
+})();
+async function listeZeigen(el, ich) {
+  if (!ONLINE.an) return; el.innerHTML = '<p class="fein">Bestenliste lädt …</p>';
+  try { const l = await ONLINE.laden(10); el.innerHTML = l.length ? `<p class="unter">🏆 BESTENLISTE SKW-SCHICHT</p><table style="width:100%;font-size:18px;border-collapse:collapse">${l.map((e, i) => `<tr style="${ich && e.name === ich.name && e.punkte === ich.punkte ? 'color:#ffd21f' : ''}"><td>${i + 1}.</td><td>${e.name}</td><td style="text-align:right">${e.sohle} t</td><td style="text-align:right">${e.punkte.toLocaleString('de-DE')}</td></tr>`).join('')}</table>` : '<p class="fein">Noch keine Einträge. Sei die/der Erste!</p>'; }
+  catch (e) { el.innerHTML = '<p class="fein">Bestenliste gerade nicht erreichbar.</p>'; }
+}
 function schichtEnde() {
   SP.aktiv = false; F.gas = 0; F.brems = 1; const punkte = Math.max(0, Math.round(SP.tonnen * 10 - SP.strafen * 5)), best = +localStorage.getItem('skw-best') || 0, rekord = punkte > best; if (rekord) localStorage.setItem('skw-best', punkte);
   const sicher = SP.strafen === 0 ? 'Vorbildlich sicher!' : SP.strafen < 60 ? 'Meistens sicher.' : 'Da musst Du noch an der Sicherheit arbeiten.';
-  if (renderer.xr.isPresenting) vrMenu('SCHICHTENDE', [`${Math.round(SP.tonnen)} t in ${SP.fuhren} Fuhren`, `Strafpunkte: ${SP.strafen} · ${sicher}`, `Punkte: ${punkte}${rekord ? ' · NEUER REKORD!' : ` · Rekord: ${best}`}`, 'Knopf antippen, anschauen oder Finger zusammendrücken'], [{ text: 'NEUE SCHICHT', aktion: schichtStart }]);
-  else { $('#ergebnisBox').innerHTML = `<p class="unter">SCHICHTENDE</p><h1>${Math.round(SP.tonnen)} <span>TONNEN</span></h1><div class="stat"><div>FUHREN<b>${SP.fuhren}</b></div><div>STRAFPUNKTE<b>${SP.strafen}</b></div><div>PUNKTE<b>${punkte}</b></div><div>REKORD<b>${Math.max(best, punkte)}</b></div></div><p class="fein">${sicher} Echte SKW-Fahrer/-innen lernen den Beruf z. B. als Baugeräteführer/-in (3 Jahre).</p><button class="k gelb" id="nochmal">NEUE SCHICHT</button><p class="fein"><a href="../">← Alle Spiele</a></p>`; $('#ergebnis').hidden = false; $('#nochmal').onclick = () => { $('#ergebnis').hidden = true; schichtStart(); }; }
+  if (renderer.xr.isPresenting) vrMenu('SCHICHTENDE', [`${Math.round(SP.tonnen)} t in ${SP.fuhren} Fuhren`, `Strafpunkte: ${SP.strafen} · ${sicher}`, `Punkte: ${punkte}${rekord ? ' · NEUER REKORD!' : ` · Rekord: ${best}`}`, 'Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'NEUE SCHICHT', aktion: schichtStart }]);
+  else { $('#ergebnisBox').innerHTML = `<p class="unter">SCHICHTENDE</p><h1>${Math.round(SP.tonnen)} <span>TONNEN</span></h1><div class="stat"><div>FUHREN<b>${SP.fuhren}</b></div><div>STRAFPUNKTE<b>${SP.strafen}</b></div><div>PUNKTE<b>${punkte}</b></div><div>REKORD<b>${Math.max(best, punkte)}</b></div></div><p class="fein">${sicher} Echte SKW-Fahrer/-innen lernen den Beruf z. B. als Baugeräteführer/-in (3 Jahre).</p>${ONLINE.an ? `<div id="eintrag" class="reihe" style="display:flex;gap:8px"><input id="name" maxlength="12" placeholder="DEIN NAME" value="${localStorage.getItem('skw-name') || ''}" style="flex:1;font:inherit;font-size:20px;padding:8px;background:#000;color:#fff;border:0;box-shadow:0 0 0 3px #70ceec"><button class="k" id="senden">EINTRAGEN</button></div>` : ''}<div id="liste"></div><button class="k gelb" id="nochmal">NEUE SCHICHT</button><p class="fein"><a href="../">← Alle Spiele</a></p>`; $('#ergebnis').hidden = false; $('#nochmal').onclick = () => { $('#ergebnis').hidden = true; schichtStart(); };
+    listeZeigen($('#liste'));
+    const sb = $('#senden'); if (sb) sb.onclick = async () => { const n = ONLINE.sauber($('#name').value); localStorage.setItem('skw-name', n); sb.disabled = true; sb.textContent = '…';
+      try { await ONLINE.eintragen({ name: n, punkte, fuhren: SP.fuhren, tonnen: SP.tonnen, strafen: SP.strafen }); $('#eintrag').innerHTML = '<p class="fein" style="color:#c9e04a">✔ Eingetragen!</p>'; listeZeigen($('#liste'), { name: n, punkte }); }
+      catch (e) { $('#eintrag').innerHTML = '<p class="fein">Eintragen gerade nicht möglich. Dein Rekord ist im Browser gespeichert.</p>'; } }; }
 }
 
 /* =========================================================================
@@ -541,7 +656,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(.04, uhr.getDelta()), t = uhr.elapsedTime;
   eingabe(dt);
   if (SP.aktiv || Math.abs(F.v) > .01) physik(dt);
-  federung(dt, t); schichtLogik(dt); baggerTick(dt, t); radladerTick(dt); staubTick(dt); tonTick(dt);
+  federung(dt, t); schichtLogik(dt); baggerTick(dt, t); radladerTick(dt); kiTick(dt, t); staubTick(dt); tonTick(dt);
   // Mulde kippen (Hydraulik)
   F.kippen += Math.sign(F.kippZiel - F.kippen) * Math.min(Math.abs(F.kippZiel - F.kippen), dt * .12); MULDE_DREH.rotation.x = F.kippen * .95;
   // Staub hinter den Hinterrädern
@@ -572,9 +687,8 @@ async function vrLos(sitzung) {
     let raum = 'local-floor'; try { await s.requestReferenceSpace('local-floor'); } catch (e) { raum = 'local'; }
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
     s.addEventListener('end', () => { $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
-    s.addEventListener('select', () => { const z = blickZiel || (menuKnoepfe.length === 1 ? menuKnoepfe[0] : null); if (z) { const a = z.userData.aktion; vrMenuWeg(); ton(1200, .08); a(); } });
     $('#start').hidden = true;
-    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: einfach mit der Hand draufhauen.', 'Starten: Knopf antippen, anschauen oder Finger zusammendrücken'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }]); }, 900);
+    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: einfach mit der Hand draufhauen.', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }]); }, 900);
   } catch (e) { $('#vrInfo').textContent = 'VR konnte nicht starten: ' + e.message; }
 }
 window.__vrStart = () => vrLos(null);
@@ -583,4 +697,4 @@ if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
 $('#pcBtn').onclick = () => { tonStart(); SCHUETTELN = +$('#schuetteln').value; $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(); };
-window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu };
+window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI };

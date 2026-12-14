@@ -46,7 +46,7 @@ a{color:#b4e8f7}
   <button class="k gross" id="vrBtn">In VR starten</button>
   <button class="k zweit" id="pcBtn">Am Bildschirm fahren</button>
   <label>Schütteln: <select id="schuetteln"><option value="1.6">stark</option><option value="1" selected>normal</option><option value="0.4">wenig</option><option value="0">aus</option></select></label>
-  <p class="fein"><b>VR (ohne Controller):</b> am besten im Sitzen. Lenkrad mit der Hand greifen (Faust machen oder Daumen und Zeigefinger zusammen) und drehen. Rechts der Fahrhebel: nach vorn drücken = Gas, zurückziehen = Bremse. Die Taster V/N/R, KIPP, HUPE und SITZ neben dem Lenkrad einfach mit der Hand draufhauen. Zum Starten den gelben Knopf antippen.<br><b>PC:</b> W Gas, S Bremse, A/D lenken, V/N/R Fahrtrichtung, K kippen, H oder Leertaste hupen, Maus ziehen zum Umsehen.</p>
+  <p class="fein"><b>VR (ohne Controller):</b> am besten im Sitzen. Lenkrad mit der Hand greifen (Faust machen oder Daumen und Zeigefinger zusammen) und drehen. Rechts der Fahrhebel: nach vorn drücken = Gas, zurückziehen = Bremse. Die Taster V/N/R, KIPP, HUPE und SITZ neben dem Lenkrad einfach mit der Hand draufhauen. Menüknöpfe: antippen, anschauen oder mit dem Strahl aus der Hand drauf zeigen und Daumen und Zeigefinger zusammendrücken. Auf der Rampe rechts fahren, SKW 7 kommt Dir entgegen!<br><b>PC:</b> W Gas, S Bremse, A/D lenken, V/N/R Fahrtrichtung, K kippen, H oder Leertaste hupen, Maus ziehen zum Umsehen.</p>
   <p class="fein"><a href="../">← Alle Spiele</a></p>
 </div></div>
 <div class="ov" id="ergebnis" hidden><div class="karte" id="ergebnisBox"></div></div>
@@ -63,6 +63,6 @@ document.getElementById('vrBtn').onclick = async () => {
   catch (e) { info.textContent = 'VR konnte nicht starten: ' + e.message; }
 };
 </script>
-<script type="module" src="skw.js?v=6"></script>
+<script type="module" src="skw.js?v=7"></script>
 </body>
 </html>
