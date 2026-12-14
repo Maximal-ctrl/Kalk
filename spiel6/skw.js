@@ -201,9 +201,10 @@ const HEBEL_DREH = gruppe(.43, .72, -.02, KABINE); box(.14, .18, .3, 0x2a2c30, 0
 const HEBEL = gruppe(0, 0, 0, HEBEL_DREH); zyl(.015, .26, 0x9aa4aa, 0, .13, 0, HEBEL, 8); const hebelKnauf = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), mat(0x1d1d1b)); hebelKnauf.position.y = .28; HEBEL.add(hebelKnauf);
 // Taster auf der Armatur (antippen mit dem Zeigefinger)
 const TASTER = [];
-function taster(name, text, farbe, x, y, z) { const t = gruppe(x, y, z, ARMATUR); const k = box(.1, .035, .085, farbe, 0, 0, 0, t); const p = panel(.1, .085, 160); p.g.fillStyle = '#1d1d1b'; p.g.font = `${text.length > 2 ? 30 : 64}px ${PIXEL}`; p.g.textAlign = 'center'; p.g.textBaseline = 'middle'; p.g.fillText(text, 80, 70); p.auf(); p.m.rotation.x = -Math.PI / 2; p.m.position.set(0, .0181, 0); k.add(p.m); TASTER.push({ name, k, t, an: false, farbe }); return k; }
-taster('V', 'V', 0x3cc46a, -.78, .26, .0); taster('N', 'N', 0x9aa4aa, -.66, .26, .0); taster('R', 'R', 0xe2453b, -.54, .26, .0);
-taster('KIPPEN', 'KIPP', 0xffd21f, .48, .26, .0); taster('HUPE', 'HUPE', 0x70ceec, .6, .26, .0); taster('SITZ', 'SITZ', 0x5a6066, .72, .26, .0);
+const KONSOLE = [-1, 1].map(s => { const g = gruppe(s * .5, .98, -.3, KABINE); g.rotation.set(.55, -s * .35, 0); box(.46, .06, .2, 0x464a50, 0, -.04, 0, g); box(.06, .5, .06, 0x2a2c30, 0, -.3, .02, g); return g; });
+function taster(name, text, farbe, x, y, z) { const t = gruppe(x, y, z, KONSOLE[['V', 'N', 'R'].includes(name) ? 0 : 1]); const k = box(.12, .04, .14, farbe, 0, 0, 0, t); const p = panel(.12, .14, 200); p.g.fillStyle = '#1d1d1b'; p.g.font = `${text.length > 2 ? 36 : 80}px ${PIXEL}`; p.g.textAlign = 'center'; p.g.textBaseline = 'middle'; p.g.fillText(text, 100, 117); p.auf(); p.m.rotation.x = -Math.PI / 2; p.m.position.set(0, .0205, 0); k.add(p.m); TASTER.push({ name, k, t, an: false, farbe }); return k; }
+taster('V', 'V', 0x3cc46a, -.14, 0, 0); taster('N', 'N', 0x9aa4aa, 0, 0, 0); taster('R', 'R', 0xe2453b, .14, 0, 0);
+taster('KIPPEN', 'KIPP', 0xffd21f, -.14, 0, 0); taster('HUPE', 'HUPE', 0x70ceec, 0, 0, 0); taster('SITZ', 'SITZ', 0x5a6066, .14, 0, 0);
 // Mulde (kippbar um die Hinterkante)
 const MULDE_DREH = gruppe(0, 3.25, 5.4, AUFBAU);
 const MULDE = gruppe(0, 0, -5.4, MULDE_DREH);
@@ -227,6 +228,7 @@ const GELENKE = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-p
 const handMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.009, 8, 6), mat(0xe8b894), 50); handMesh.frustumCulled = false; scene.add(handMesh);
 const handHandschuh = new THREE.Color(0x3a5a7a), handHaut = new THREE.Color(0xe8b894);
 function gelenk(H, n) { const j = H.h.joints && H.h.joints[n]; return j && j.visible !== false ? j.getWorldPosition(new THREE.Vector3()) : null; }
+const SCHLAG_GELENKE = ['index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip', 'thumb-tip', 'middle-finger-metacarpal', 'index-finger-phalanx-proximal', 'middle-finger-phalanx-proximal'];
 function handGeschlossen(H) { const d = gelenk(H, 'thumb-tip'), z = gelenk(H, 'index-finger-tip'), m = gelenk(H, 'middle-finger-tip'), w = gelenk(H, 'wrist'); if (!d || !z || !w) return false; return d.distanceTo(z) < .03 || (m && m.distanceTo(w) < .1); }
 function handPunkt(H) { const a = gelenk(H, 'index-finger-metacarpal'), b = gelenk(H, 'middle-finger-phalanx-proximal'); return a && b ? a.add(b).multiplyScalar(.5) : null; }
 
@@ -477,8 +479,13 @@ function haendeTick(dt) {
     if (H.greift && H.ziel === 'rad') { const w = winkelImRad(p); let d = w.a - H.a0; d = Math.atan2(Math.sin(d), Math.cos(d)); lenkDeltas.push(-d); H.a0 = w.a; }
     if (H.greift && H.ziel === 'hebel') { const z = HEBEL_DREH.worldToLocal(p.clone()).z; gasHand = Math.max(-1, Math.min(1, -(z - H.z0) / .1)); }
     // Taster mit der Zeigefingerspitze antippen
-    const spitze = gelenk(H, 'index-finger-tip');
-    if (spitze && !H.greift && SP.zeit - H.letztPoke > .6) for (const t of TASTER) { const l = t.k.worldToLocal(spitze.clone()); if (Math.abs(l.x) < .05 && Math.abs(l.z) < .045 && l.y < .04 && l.y > -.03) { H.letztPoke = SP.zeit; tasterDruck(t.name); break; } }
+    if (!H.greift) for (const t of TASTER) {
+      let drin = false;
+      for (const n of SCHLAG_GELENKE) { const q = gelenk(H, n); if (!q) continue; const l = t.k.worldToLocal(q.clone()); if (Math.abs(l.x) < .075 && Math.abs(l.z) < .085 && l.y < .07 && l.y > -.06) { drin = true; break; } }
+      const key = 'drin' + H.h.id + t.name;
+      if (drin && !t[key] && SP.zeit - (t.zuletzt || -9) > .5) { t.zuletzt = SP.zeit; tasterDruck(t.name); }
+      t[key] = drin;
+    }
   }
   if (lenkDeltas.length) lenkradWinkel += lenkDeltas.reduce((a, b) => a + b, 0) / lenkDeltas.length;
   lenkradWinkel = Math.max(-Math.PI * 3, Math.min(Math.PI * 3, lenkradWinkel));
