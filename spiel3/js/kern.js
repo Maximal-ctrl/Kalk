@@ -337,15 +337,16 @@ renderer.setAnimationLoop(() => {
 });
 
 /* ---------- VR starten ---------- */
-export async function vrStarten() {
-  const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
-  renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(s);
+export async function vrStarten(vorhanden) {
+  const s = vorhanden || await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
+  let raum = 'local-floor'; try { await s.requestReferenceSpace('local-floor'); } catch (e) { raum = 'local'; }
+  renderer.xr.setReferenceSpaceType(raum); await renderer.xr.setSession(s);
   try { renderer.xr.setFoveation(.6); } catch (e) {}
   kamera.position.set(0, 0, 0);
   // Sitzhöhe: Welt so verschieben, dass die Augen auf AUGE liegen
   await warte(.6);
   const p = new THREE.Vector3(); renderer.xr.getCamera().getWorldPosition(p);
-  if (p.y > .5) spieler.position.y = AUGE - p.y;
+  if (raum === 'local') spieler.position.y = AUGE - p.y; else if (p.y > .5) spieler.position.y = AUGE - p.y;
   s.addEventListener('end', () => location.reload());
 }
 export function sitzKalibrieren() { const p = new THREE.Vector3(); renderer.xr.getCamera().getWorldPosition(p); if (renderer.xr.isPresenting && p.y > .3) spieler.position.y += AUGE - p.y; }

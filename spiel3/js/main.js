@@ -67,8 +67,13 @@ async function los() {
   document.getElementById('start').remove();
   spiel().catch(e => { console.error(e); const i = document.createElement('div'); i.style.cssText = 'position:fixed;top:10px;left:10px;background:#e2453b;color:#fff;padding:8px;z-index:9'; i.textContent = 'Fehler: ' + e.message; document.body.appendChild(i); });
 }
-if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { vrInfo.textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und leg los!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm spielen.'; vrBtn.disabled = !ok; }).catch(() => vrInfo.textContent = 'VR nicht verfügbar.');
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) vrInfo.textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm spielen.'; }).catch(() => {});
 else vrInfo.textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
-vrBtn.onclick = async () => { try { Ton.an(); await vrStarten(); los(); } catch (e) { vrInfo.textContent = 'VR konnte nicht starten: ' + e.message; } };
+async function vrMitSitzung(s) { try { Ton.an(); await vrStarten(s); los(); } catch (e) { vrInfo.textContent = 'VR konnte nicht starten: ' + e.message; } }
+// Klick nach dem Laden: Sitzung direkt im Klick anfragen
+window.__vrStart = () => vrMitSitzung(null);
+// Klick vor dem Laden: Sitzung wurde schon angefragt, jetzt übernehmen
+window.__vrSessionDa = () => vrMitSitzung(window.__xrSession);
+if (window.__xrSession) window.__vrSessionDa();
 document.getElementById('pcBtn').onclick = () => { document.getElementById('hinweis').hidden = false; setTimeout(() => document.getElementById('hinweis').hidden = true, 9000); los(); };
 window.__vr3 = { scene, kamera, THREE };
