@@ -4,6 +4,7 @@
 import { spieler, THREE, scene, kamera, gruppe, box, zyl, kugel, mat, matTex, TEX, panel, knopfMalen, umbruch, klick, entklick, Ton, tween, warte, bis, sicht, aufgabe, Quests, toast, CSS, PIXEL, TEXT, F, funken, aufleuchten, animiere, zeit, blick } from './kern.js';
 import { raum, aussicht, werkbank, werkzeugwand, plakat, licht } from './umgebung.js';
 import { person, sag, schweigen } from './figuren.js';
+import { spsEditor } from './sps.js';
 
 /* ---------- Halle ---------- */
 function halle() {
@@ -119,7 +120,7 @@ function schaltschrank(eltern) {
    ========================================================================= */
 export async function elektro(ergebnis) {
   const welt = halle();
-  const sven = person({ name: 'Sven', rolle: 'Ausbilder Elektro', haut: 0xe8b894, haar: 0x6b6b6b, brille: true, shirt: 0x0460ad, hose: 0x2a3a4a, bart: true });
+  const sven = person({ name: 'Dominik', rolle: 'Ausbilder Elektro', haut: 0xe8b894, haar: 0x6b6b6b, brille: true, shirt: 0x0460ad, hose: 0x2a3a4a, bart: true });
   sven.g.position.set(.95, 0, -1.3); sven.blaseHoehe = 1.42; sven.blaseSeite = .55;
   // Werkbank vor dem Spieler
   const bank = gruppe(0, 0, 0, welt);
@@ -128,7 +129,7 @@ export async function elektro(ergebnis) {
   blick.yaw = 0; blick.pitch = -.3;
   await sicht.blende(0, .8);
   Quests.setzen('ELEKTRONIK', ['Lampe verdrahten', '5 Sicherheitsregeln', 'Sicherung tauschen', 'SPS programmieren']);
-  await sag(sven, 'Moin! Ich bin Sven, Dein Ausbilder. Hier in der Lehrwerkstatt fängt jede*r Elektroniker*in an.', { geste: 'winken' });
+  await sag(sven, 'Moin! Ich bin Dominik, Dein Ausbilder. Hier in der Lehrwerkstatt fängt jede*r Elektroniker*in an.', { geste: 'winken' });
   await sag(sven, 'Erste Aufgabe: Bring die Lampe zum Leuchten. Echte 230 Volt, keine Sorge, ich pass auf.', { geste: 'zeigen' });
   let fehler = 0;
 
@@ -265,10 +266,10 @@ export async function elektro(ergebnis) {
   await sag(sven, 'Jetzt der Profi-Teil. Der Motor soll per SPS gesteuert werden. Tipp mal auf die SPS im Schrank.', { geste: 'zeigen', dauer: 4.5 });
   var spsBereit = true; aufgabe('Tipp auf die SPS A1 im Schrank (der graue Kasten mit den LEDs).', 'QUEST 4 · SPS');
   await bis(() => spsOffen);
-  const ok = await spsEditor(S, sven, v => { motorLaeuft = v; }, () => fehler++);
+  const ok = await spsEditor(sven, v => { motorLaeuft = v; }, () => fehler++);
   Quests.fertig(3); const s4 = fehler === 0 ? 3 : fehler <= 2 ? 2 : 1; ergebnis.push({ quest: 'SPS programmieren', sterne: s4 });
   motorLaeuft = true;
-  await sag(sven, 'Selbsthaltung programmiert, wie im echten Werk! Du hast echt Talent.', { geste: 'daumen', dauer: 3.5 });
+  await sag(sven, 'Drei SPS-Programme, und das Band hält genau an der Lichtschranke. Du hast echt Talent!', { geste: 'daumen', dauer: 3.5 });
   await sag(sven, 'Draußen im Werk steuern genau solche SPSen die Förderbänder. Komm, Ralf zeigt Dir jetzt die echte Anlage!', { dauer: 5 });
   aufgabe(null);
   await sicht.blende(1, .8);
@@ -278,82 +279,3 @@ export async function elektro(ergebnis) {
   return ok;
 }
 
-/* ---------- SPS-Editor (Funktionsplan, FUP) ---------- */
-async function spsEditor(S, sven, motorSetzen, fehlerPlus) {
-  const p = panel(1.0, .6, 1100); p.mesh.position.set(-.05, 1.3, -.45); p.mesh.rotation.x = -.12; p.mesh.material.depthTest = false; p.mesh.renderOrder = 985; scene.add(p.mesh); Quests.zeigen(false);
-  klick(p.mesh, null, null, { poke: true });
-  const { g, w, h } = p;
-  const BLOCK = { UND: { n: '&', e: 2 }, ODER: { n: '≥1', e: 2 }, NICHT: { n: '1 o', e: 1 }, DRAHT: { n: '—', e: 1 } };
-  const LEVEL = [
-    { titel: 'LEVEL 1 · START UND NICHT STOP', text: 'Motor an, wenn START gedrückt UND STOP nicht gedrückt ist.', slots: { s1: { x: 420, y: 330, ein: 1 }, s2: { x: 660, y: 210, ein: 2 } }, eval: (v, I) => { const a = f(v.s1, I.stop), b = f(v.s2, I.start, a); return b; }, test: [[0, 0, 0], [1, 0, 1], [1, 1, 0], [0, 1, 0]], ziel: { s1: 'NICHT', s2: 'UND' } },
-    { titel: 'LEVEL 2 · SELBSTHALTUNG', text: 'START kurz tippen, Motor läuft weiter, bis STOP gedrückt wird.', slots: { s3: { x: 420, y: 150, ein: 2 }, s1: { x: 420, y: 340, ein: 1 }, s2: { x: 700, y: 240, ein: 2 } }, eval: (v, I, q) => { const a = f(v.s3, I.start, q), b = f(v.s1, I.stop), c = f(v.s2, a, b); return c; }, test: null }
-  ];
-  function f(art, a, b) { if (!art) return 0; if (art === 'UND') return a && b ? 1 : 0; if (art === 'ODER') return a || b ? 1 : 0; if (art === 'NICHT') return a ? 0 : 1; if (art === 'DRAHT') return a ? 1 : 0; return 0; }
-  let lv = 0, v = {}, palette = 'UND', I = { start: 0, stop: 0 }, q = 0, geloest = false, pruefen = false, meldung = '', startPuls = 0, stopPuls = 0;
-  const linie = (pts, an) => { g.strokeStyle = an ? '#3cff7a' : '#55606a'; g.lineWidth = an ? 8 : 6; g.setLineDash(an ? [18, 10] : []); g.lineDashOffset = -zeit() * 80; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.setLineDash([]); };
-  function malen() {
-    const L = LEVEL[lv];
-    g.fillStyle = '#0b1a26'; g.fillRect(0, 0, w, h); g.strokeStyle = '#10283c'; g.lineWidth = 1; for (let x = 0; x < w; x += 30) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 30) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    g.fillStyle = '#0d8a5a'; g.fillRect(0, 0, w, 70); g.fillStyle = '#fff'; g.font = `22px ${PIXEL}`; g.fillText('SPS A1 · FUP-EDITOR', 24, 46); g.fillStyle = '#c9ffe0'; g.font = `16px ${PIXEL}`; g.fillText(L.titel, 520, 46);
-    g.fillStyle = '#dfe8ee'; g.font = `28px ${TEXT}`; g.fillText(L.text, 24, 106);
-    p.knoepfe = [];
-    // Eingänge
-    const ein = (label, y, wert, id) => { const an = !!wert; knopfMalen(g, 30, y - 32, 200, 64, label, an ? 'gruen' : 'grau', 18); p.knoepfe.push({ x: 30, y: y - 32, w: 200, h: 64, aktion: () => { if (id === 'start') startPuls = lv === 1 ? .7 : (I.start ? 0 : 999); else stopPuls = lv === 1 ? .7 : (I.stop ? 0 : 999); Ton.einrasten(); } }); g.fillStyle = an ? '#3cff7a' : '#8a96a0'; g.font = `14px ${PIXEL}`; g.fillText(an ? '1' : '0', 240, y - 20); };
-    const yStart = lv === 1 ? 150 : 210, yStop = lv === 1 ? 340 : 330;
-    ein('START', yStart, I.start, 'start'); ein('STOP', yStop, I.stop, 'stop');
-    // Werte berechnen
-    const wert = {}; const fb = q;
-    if (lv === 0) { wert.s1 = f(v.s1, I.stop); wert.s2 = f(v.s2, I.start, wert.s1); }
-    else { wert.s3 = f(v.s3, I.start, fb); wert.s1 = f(v.s1, I.stop); wert.s2 = f(v.s2, wert.s3, wert.s1); }
-    // Leitungen
-    if (lv === 0) { linie([[230, 210], [660, 210]], I.start); linie([[230, 330], [420, 330]], I.stop); linie([[520, 330], [600, 330], [600, 250], [660, 250]], wert.s1); linie([[760, 220], [880, 220]], wert.s2); }
-    else { linie([[230, 150], [420, 150]], I.start); linie([[840, 240], [880, 240], [880, 420], [380, 420], [380, 185], [420, 185]], q); linie([[230, 340], [420, 340]], I.stop); linie([[520, 160], [620, 160], [620, 230], [700, 230]], wert.s3); linie([[520, 340], [620, 340], [620, 265], [700, 265]], wert.s1); linie([[800, 240], [880, 240]], wert.s2); }
-    // Slots
-    for (const [id, s] of Object.entries(L.slots)) {
-      const art = v[id]; g.fillStyle = '#000'; g.fillRect(s.x - 4, s.y - 50, 108, 100);
-      g.fillStyle = art ? '#f4f2ec' : '#1c3346'; g.fillRect(s.x, s.y - 46, 100, 92);
-      if (!art) { g.strokeStyle = CSS.gelb; g.setLineDash([8, 6]); g.lineWidth = 3; g.strokeRect(s.x + 6, s.y - 40, 88, 80); g.setLineDash([]); g.fillStyle = CSS.gelb; g.font = `14px ${PIXEL}`; g.textAlign = 'center'; g.fillText('?', s.x + 50, s.y + 6); g.textAlign = 'left'; }
-      else { g.fillStyle = '#1d1d1b'; g.font = `24px ${PIXEL}`; g.textAlign = 'center'; g.fillText(BLOCK[art].n, s.x + 50, s.y + 10); g.textAlign = 'left'; if (wert[id]) { g.fillStyle = '#3cff7a'; g.fillRect(s.x + 84, s.y - 40, 10, 10); } }
-      p.knoepfe.push({ x: s.x, y: s.y - 46, w: 100, h: 92, aktion: () => { if (BLOCK[palette].e === 1 && s.ein === 2) { Ton.fehler(); meldung = palette + ' hat nur einen Eingang. Hier kommen zwei Signale an!'; return; } if (BLOCK[palette].e === 2 && s.ein === 1) { Ton.fehler(); meldung = 'Hier kommt nur ein Signal an. Nimm NICHT oder einen Draht.'; return; } v[id] = palette; meldung = ''; Ton.einrasten(); } });
-    }
-    // Ausgang
-    g.fillStyle = '#000'; g.fillRect(880, 180, 190, 110); g.fillStyle = q ? '#3cff7a' : '#33424e'; g.fillRect(884, 184, 182, 102); g.fillStyle = q ? '#0b1a26' : '#9aa6b0'; g.font = `18px ${PIXEL}`; g.fillText('Q0.0', 900, 220); g.fillText('MOTOR', 900, 258); g.font = `14px ${PIXEL}`; g.fillText(q ? 'LÄUFT' : 'AUS', 990, 220);
-    // Palette
-    g.fillStyle = '#dfe8ee'; g.font = `14px ${PIXEL}`; g.fillText('BAUSTEIN WÄHLEN, DANN IN EIN ? SETZEN:', 24, 488);
-    Object.entries(BLOCK).forEach(([n, b], i) => { const x = 24 + i * 170, y = 505; knopfMalen(g, x, y, 150, 70, n === 'DRAHT' ? 'DRAHT' : n, palette === n ? 'gelb' : 'blau', 16); p.knoepfe.push({ x, y, w: 150, h: 70, aktion: () => { palette = n; } }); });
-    knopfMalen(g, 760, 505, 300, 70, lv === 0 ? 'PRÜFEN ▶' : 'TESTLAUF ▶', 'cyan', 18); p.knoepfe.push({ x: 760, y: 505, w: 300, h: 70, aktion: () => { pruefen = true; } });
-    if (meldung) { g.fillStyle = CSS.gelb; g.fillRect(24, 400, 820, 50); g.fillStyle = '#000'; g.font = `28px ${TEXT}`; g.fillText(meldung, 36, 434); }
-    p.auf();
-  }
-  let malT = 0;
-  const stop = animiere(dt => {
-    if (startPuls > 0) { startPuls -= dt; I.start = 1; if (startPuls <= 0) I.start = 0; } else I.start = 0;
-    if (stopPuls > 0) { stopPuls -= dt; I.stop = 1; if (stopPuls <= 0) I.stop = 0; } else I.stop = 0;
-    if (startPuls > 900) I.start = 1; if (stopPuls > 900) I.stop = 1;
-    q = LEVEL[lv].eval(v, I, q); motorSetzen(!!q); if ((malT -= dt) < 0) { malT = 1 / 15; malen(); }
-  });
-  aufgabe('Wähl unten einen Baustein und setz ihn in die gelben Felder. Teste mit START/STOP.', 'QUEST 4 · SPS LEVEL 1');
-  await sag(sven, 'Das ist Funktionsplan, kurz FUP. Grüne Leitung heißt Signal 1. Bau: Motor läuft bei START und NICHT STOP.', { geste: 'erklaeren', dauer: 6 });
-  for (lv = 0; lv < 2; lv++) {
-    v = {}; q = 0; startPuls = stopPuls = 0; meldung = '';
-    if (lv === 1) { aufgabe('Tipp-Taster START soll den Motor dauerhaft einschalten, STOP aus. Tipp: Rückführung vom Motor!', 'QUEST 4 · SPS LEVEL 2'); await sag(sven, 'Level 2: Selbsthaltung. Der Motor-Ausgang wird zurückgeführt und hält sich selbst. Welcher Baustein passt oben?', { dauer: 6 }); }
-    for (;;) {
-      pruefen = false; await bis(() => pruefen);
-      // automatischer Test
-      let alleOk = true;
-      if (lv === 0) {
-        for (const [s, st, soll] of LEVEL[0].test) { const r = f(v.s2, s, f(v.s1, st)); if (r !== soll) alleOk = false; }
-      } else {
-        // Sequenz: Start tippen -> läuft, loslassen -> läuft weiter, Stop -> aus, Stop los -> bleibt aus
-        let qq = 0; const step = (s, st) => { qq = LEVEL[1].eval(v, { start: s, stop: st }, qq); return qq; };
-        const r = [step(1, 0), step(0, 0), step(0, 1), step(0, 0)]; alleOk = r.join() === '1,1,0,0';
-      }
-      if (alleOk) break;
-      fehlerPlus(); Ton.fehler(); meldung = lv === 0 ? 'Test fehlgeschlagen. STOP soll den Motor sperren: Was dreht ein Signal um?' : 'Nach dem Loslassen von START geht der Motor aus. ODER hält ihn über die Rückführung an!';
-    }
-    Ton.quest(); funken(p.mesh.getWorldPosition(new THREE.Vector3()), 40, { farbe: [.3, 1, .5], kraft: .7 }); toast('PROGRAMM LÄUFT!', lv === 0 ? 'Level 1 geschafft' : 'Selbsthaltung geschafft', CSS.gruen);
-    await warte(1.8);
-  }
-  stop(); entklick(p.mesh); p.mesh.removeFromParent(); Quests.zeigen(true);
-  return true;
-}

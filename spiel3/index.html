@@ -34,6 +34,7 @@ a{color:#b4e8f7}
   <p class="fein" id="vrInfo">VR wird geprüft …</p>
   <button class="k gross" id="vrBtn">In VR starten</button>
   <button class="k zweit" id="pcBtn">Am Bildschirm spielen</button>
+  <label class="fein" style="display:block;margin:12px 0;font-size:15px"><input type="checkbox" id="stimmeAn" checked style="width:22px;height:22px;vertical-align:middle"> Ausbilder sprechen laut (Sprachausgabe)</label>
   <p class="fein">Quest: im Quest-Browser öffnen. Am besten im Sitzen. Ohne Controller geht es mit Handtracking: zeigen und kneifen, oder Knöpfe direkt mit dem Zeigefinger antippen. Am PC: Maus ziehen zum Umsehen, klicken zum Auswählen.</p>
   <p class="fein"><a href="../">← Alle Spiele</a></p>
 </div></div>
@@ -49,6 +50,6 @@ document.getElementById("vrBtn").onclick = async () => {
   catch (e) { info.textContent = "VR konnte nicht starten: " + e.message; }
 };
 </script>
-<script type="module" src="js/main.js?v=8"></script>
+<script type="module" src="js/main.js?v=9"></script>
 </body>
 </html>

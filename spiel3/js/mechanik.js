@@ -58,7 +58,7 @@ function werkzeugPanel(eltern, x, y, z, ry, knoepfe, titel) {
    ========================================================================= */
 export async function mechanik(ergebnis) {
   const welt = werkstatt();
-  const dirk = person({ name: 'Dirk', rolle: 'Ausbilder Metall', haut: 0xe0b08a, haar: 0x9a9a9a, brille: true, shirt: 0x5a6066, hose: 0x2a3a4a, bart: true });
+  const dirk = person({ stimmlage: .95, name: 'Dirk', rolle: 'Ausbilder Metall', haut: 0xe0b08a, haar: 0x9a9a9a, brille: true, shirt: 0x5a6066, hose: 0x2a3a4a, bart: true });
   dirk.g.position.set(.85, 0, -1.55); dirk.blaseHoehe = 1.45; dirk.blaseSeite = .5;
   const bank = gruppe(0, 0, 0, welt);
   box(1.5, .05, .7, matTex(TEX.holz([3, 1], 0xc89a62)), 0, .78, -.72, bank); box(1.5, .72, .62, 0x34506b, 0, .38, -.74, bank);
@@ -355,7 +355,7 @@ export async function werkEinsatz(ergebnis) {
   const b3 = foerderband(welt, new THREE.Vector3(7.2, 3.4, -5.4), new THREE.Vector3(13, 5.4, -15.5), .7, 'BAND 3');
   box(2.6, .1, 2.6, matTex(TEX.lochwand([3, 3])), 7, 3.0, -5.6, welt);
   for (const [x, z] of [[5.8, -4.4], [8.2, -4.4], [5.8, -6.8], [8.2, -6.8]]) box(.12, 3, .12, F.blau, x, 1.5, z, welt);
-  const anja = person({ name: 'Anja', rolle: 'Meisterin Instandhaltung', haut: 0xe8b894, haar: 0x8a4a2a, frisur: 'zopf', shirt: 0x0460ad, hose: 0x2a3a4a, helm: 0xffffff, weste: true });
+  const anja = person({ stimme: 'w', name: 'Anja', rolle: 'Meisterin Instandhaltung', haut: 0xe8b894, haar: 0x8a4a2a, frisur: 'zopf', shirt: 0x0460ad, hose: 0x2a3a4a, helm: 0xffffff, weste: true });
   anja.blaseHoehe = 1.55; anja.blaseSeite = .6;
   let fehler = 0; const falsch = t => { fehler++; Ton.fehler(); sag(anja, t, { dauer: 3.8 }); };
   const basisY = spieler.position.y;

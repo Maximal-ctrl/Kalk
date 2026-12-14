@@ -36,7 +36,7 @@ export function person(o = {}) {
   // Sprechblase
   const blase = panel(.9, .34, 720); blase.mesh.material.depthTest = false; blase.mesh.renderOrder = 980; scene.add(blase.mesh); blase.mesh.visible = false;
   klick(blase.mesh, null, () => { if (f.redet) f.weiter = true; });
-  const f = { g, torso, kopf, arme, mund, augen, brauen, blase, name, rolle, redet: false, weiter: false, geste: null, gesteT: 0, blinzelT: 2 + Math.random() * 3, schaut: true, sprechT: 0, seed: Math.random() * 9, blaseHoehe: 1.55, blaseSeite: -.72 };
+  const f = { g, torso, kopf, arme, mund, augen, brauen, blase, name, rolle, redet: false, weiter: false, geste: null, gesteT: 0, blinzelT: 2 + Math.random() * 3, schaut: true, sprechT: 0, seed: Math.random() * 9, blaseHoehe: 1.55, blaseSeite: -.72, stimme: o.stimme || (o.frisur === 'zopf' ? 'w' : 'm'), stimmlage: o.stimmlage || 1 };
   animiere((dt, t) => {
     // atmen, blinzeln, zum Spieler schauen
     torso.position.y = .95 + Math.sin(t * 1.6) * .004; torso.rotation.z = Math.sin(t * .6 + f.seed) * .025; torso.rotation.y = Math.sin(t * .37 + f.seed) * .04;
@@ -77,20 +77,43 @@ function blaseMalen(f, text, knopf, fortschritt = null) {
   b.auf();
 }
 /* Sagen: läuft von selbst weiter (Zeitbalken) oder wartet auf einen Knopf */
+/* ---------- Sprachausgabe (Web Speech API, falls der Browser deutsche Stimmen hat) ---------- */
+export const Stimme = { an: true };
+function stimmeWaehlen(art) {
+  const alle = (window.speechSynthesis && speechSynthesis.getVoices()) || [], de = alle.filter(v => /^de/i.test(v.lang));
+  if (!de.length) return null;
+  const weiblich = /anna|katja|petra|hedda|marlene|vicki|helena|female|frau|amala|seraphina|katharina/i, maennlich = /stefan|markus|yannick|hans|conrad|male|mann|killian|florian|jonas|viktor/i;
+  return de.find(v => (art === 'w' ? weiblich : maennlich).test(v.name)) || de.find(v => /google/i.test(v.name)) || de[0];
+}
+if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
+function sprich(f, text) {
+  if (!Stimme.an || window.__schnell || !window.speechSynthesis) return null;
+  const st = stimmeWaehlen(f.stimme); if (!st) return null;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/\*innen/g, 'innen').replace(/\*in\b/g, 'in').replace(/jede\*r/g, 'jeder').replace(/Elektroniker\*/g, 'Elektroniker').replace(/°C/g, ' Grad').replace(/ mm/g, ' Millimeter'));
+  u.voice = st; u.lang = st.lang; u.rate = 1.07; u.pitch = f.stimmlage * (f.stimme === 'w' ? 1.1 : .92); u.volume = 1;
+  const z = { fertig: false }; u.onend = u.onerror = () => { z.fertig = true; };
+  speechSynthesis.speak(u); return z;
+}
+export function verstummen() { if (window.speechSynthesis) speechSynthesis.cancel(); }
+
 export async function sag(f, text, o = {}) {
   const { knopf = null, dauer = null, geste = null, laut = true } = o;
   f.redet = true; f.weiter = false; f.sprechT = 0; f.sprechDauer = Math.min(4, text.length * .045);
   f.blase.mesh.visible = true; f.blase.mesh.scale.setScalar(.6);
   if (geste) f.geste_(geste);
-  if (laut) for (let i = 0; i < Math.min(8, text.length / 12); i++) Ton.t(260 + Math.random() * 160, .05, 'triangle', .035, null, i * .09);
-  const d = (dauer ?? Math.min(6.5, 1.6 + text.length * .05)) * (window.__schnell || 1);
+  const sprache = sprich(f, text);
+  if (laut && !sprache) for (let i = 0; i < Math.min(8, text.length / 12); i++) Ton.t(260 + Math.random() * 160, .05, 'triangle', .035, null, i * .09);
+  let d = (dauer ?? Math.min(6.5, 1.6 + text.length * .05)) * (window.__schnell || 1);
+  if (sprache) { d = Math.max(d, text.length * .062); f.sprechDauer = text.length * .062; }
   const t0 = zeit();
   blaseMalen(f, text, knopf, knopf ? null : 0);
   let letzt = -1;
   await bis(() => {
     if (!knopf) { const k = Math.min(1, (zeit() - t0) / d), s = Math.floor(k * 20); if (s !== letzt) { letzt = s; blaseMalen(f, text, null, k); } }
-    return f.weiter || (!knopf && zeit() - t0 > d);
+    return f.weiter || (!knopf && zeit() - t0 > d && (!sprache || sprache.fertig || zeit() - t0 > d + 4));
   });
+  if (sprache && f.weiter) verstummen();
   f.redet = false;
 }
 export function schweigen(f) { f.blase.mesh.visible = false; f.redet = false; }

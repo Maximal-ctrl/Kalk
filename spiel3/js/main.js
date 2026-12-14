@@ -2,12 +2,13 @@
    STROM DRAUF! – Spiel 3 · VR-Praktikum bei Schaefer Kalk
    Ablauf: Augen auf → Berufswahl → Lehrwerkstatt → (Anlage) → Zeugnis
    ========================================================================= */
-import { THREE, scene, kamera, renderer, gruppe, panel, knopfMalen, klick, entklick, Ton, sicht, aufgabe, Quests, warte, bis, CSS, PIXEL, TEXT, vrStarten, blick, funken, umbruch } from './kern.js';
+import { spieler, THREE, scene, kamera, renderer, gruppe, panel, knopfMalen, klick, entklick, Ton, sicht, aufgabe, Quests, warte, bis, CSS, PIXEL, TEXT, vrStarten, blick, funken, umbruch } from './kern.js';
 import { praktikum } from './praktikum.js';
 import { elektro } from './elektro.js';
 import { anlage } from './anlage.js';
 import { mechanik, werkEinsatz, schweissen } from './mechanik.js';
-import { person } from './figuren.js';
+import { spsEditor } from './sps.js';
+import { person, Stimme } from './figuren.js';
 import { licht } from './umgebung.js';
 
 scene.background = new THREE.Color(0x9fd3ea); blick.pitch = -.08; scene.fog = new THREE.Fog(0xc8dce6, 14, 40);
@@ -49,6 +50,7 @@ async function spiel() {
   const ergebnis = [];
   const testSzene = new URLSearchParams(location.search).get('szene');
   if (testSzene) sicht.augen(1);
+  if (testSzene === 'sps') { const w = gruppe(); w.add(licht(0xffffff, 0x445566, 1.4)); const d = person({ name: 'Dominik' }); d.g.position.set(.9, 0, -1.4); blick.pitch = -.05; spieler.position.z = .32; await sicht.blende(0, .2); await spsEditor(d, () => {}, () => {}); return zeugnis('elektro', ergebnis); }
   if (testSzene === 'werk') { await werkEinsatz(ergebnis); return zeugnis('mechanik', ergebnis); }
   if (testSzene === 'anlage') { await anlage(ergebnis); return zeugnis('elektro', ergebnis); }
   if (testSzene === 'schweissen') { const w = gruppe(); w.add(licht(0xffffff, 0x445566, 1.4)); scene.add(w); const d = person({ name: 'Dirk' }); await schweissen(w, d, ergebnis, () => {}); return zeugnis('mechanik', ergebnis); }
@@ -62,7 +64,7 @@ async function spiel() {
 const vrBtn = document.getElementById('vrBtn'), vrInfo = document.getElementById('vrInfo');
 let gestartet = false;
 async function los() {
-  if (gestartet) return; gestartet = true; Ton.an();
+  if (gestartet) return; gestartet = true; Ton.an(); const cb = document.getElementById('stimmeAn'); Stimme.an = !cb || cb.checked;
   try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   document.getElementById('start').remove();
   spiel().catch(e => { console.error(e); const i = document.createElement('div'); i.style.cssText = 'position:fixed;top:10px;left:10px;background:#e2453b;color:#fff;padding:8px;z-index:9'; i.textContent = 'Fehler: ' + e.message; document.body.appendChild(i); });
@@ -76,4 +78,4 @@ window.__vrStart = () => vrMitSitzung(null);
 window.__vrSessionDa = () => vrMitSitzung(window.__xrSession);
 if (window.__xrSession) window.__vrSessionDa();
 document.getElementById('pcBtn').onclick = () => { document.getElementById('hinweis').hidden = false; setTimeout(() => document.getElementById('hinweis').hidden = true, 9000); los(); };
-window.__vr3 = { scene, kamera, THREE };
+window.__vr3 = { scene, kamera, THREE, spieler };

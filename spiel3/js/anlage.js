@@ -154,7 +154,7 @@ export async function anlage(ergebnis) {
   for (const [x, z] of [[5.8, -4.4], [8.2, -4.4], [5.8, -6.8], [8.2, -6.8]]) box(.12, 3, .12, F.blau, x, 1.5, z, welt);
   const st = steuerung(welt, 3.4, -2.2, -Math.PI / 2 + .25);
   // Ralf, Elektromeister mit Helm und Warnweste
-  const ralf = person({ name: 'Ralf', rolle: 'Elektromeister', haut: 0xd9a882, haar: 0x3a2a1a, shirt: 0x0460ad, hose: 0x2a3a4a, helm: 0xffffff, weste: true, bart: true });
+  const ralf = person({ stimmlage: .82, name: 'Ralf', rolle: 'Elektromeister', haut: 0xd9a882, haar: 0x3a2a1a, shirt: 0x0460ad, hose: 0x2a3a4a, helm: 0xffffff, weste: true, bart: true });
   ralf.blaseHoehe = 1.55; ralf.blaseSeite = .6;
 
   /* Laufpunkte: Spieler sitzt, wird per Bodenmarkierung versetzt */

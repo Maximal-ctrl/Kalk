@@ -22,12 +22,12 @@ export async function praktikum() {
   box(.3, .35, .3, 0x6a5038, 2.9, .17, -2.4, welt); for (let i = 0; i < 6; i++) { const b = box(.08, .5, .02, 0x4e8a3a, 2.9, .55, -2.4, welt); b.rotation.set(Math.sin(i) * .4, i, Math.cos(i) * .3); }
   plakat(welt, 3.38, 1.6, .2, -Math.PI / 2, 'AUSBILDUNG', ['Elektronik', 'Industriemechanik', 'Chemielabor', 'Anlagenführung'], CSS.cyan);
   // Ausbildungsleiterin gegenüber
-  const lena = person({ name: 'Frau Kaya', rolle: 'Ausbildungsleitung', haut: 0xd9a07a, haar: 0x1a1210, frisur: 'zopf', shirt: 0xf4f2ec, hose: 0x2a3a4a });
+  const lena = person({ stimmlage: .88, name: 'Herr Ax', rolle: 'Ausbildungsleitung', haut: 0xe0b08a, haar: 0x3a2a1a, brille: true, shirt: 0xf4f2ec, hose: 0x2a3a4a });
   lena.g.position.set(.35, 0, -1.6); lena.blaseHoehe = 1.5; lena.blaseSeite = .62;
   // Ablauf
   aufgabe(null);
   await sicht.aufwachen();
-  await sag(lena, 'Guten Morgen! Willkommen zu Deinem Praktikumstag bei Schaefer Kalk.', { geste: 'winken' });
+  await sag(lena, 'Guten Morgen! Ich bin Herr Ax, der Ausbildungsleiter. Willkommen zu Deinem Praktikumstag bei Schaefer Kalk!', { geste: 'winken' });
   await sag(lena, 'Heute schnupperst Du in einen echten Ausbildungsberuf rein. Ich hab Dir was mitgebracht.', { geste: 'erklaeren' });
   // Blatt gleitet über den Tisch zum Spieler
   const blatt = panel(.42, .3, 840); const { g, w, h } = blatt;
@@ -74,7 +74,7 @@ export async function praktikum() {
   malen(); Ton.zack(); funken(new THREE.Vector3(0, .82, -.48), 12, { farbe: [1, .3, .3], kraft: .4, leben: .4 });
   aufgabe(null);
   const b = BERUFE.find(x => x.id === wahl);
-  await sag(lena, wahl === 'elektro' ? 'Elektronik, starke Wahl! Sven aus der Lehrwerkstatt wartet schon auf Dich.' : 'Industriemechanik, cool! Dirk aus der Metallwerkstatt holt Dich gleich ab.', { geste: 'daumen', dauer: 3.5 });
+  await sag(lena, wahl === 'elektro' ? 'Elektronik, starke Wahl! Dominik aus der Lehrwerkstatt wartet schon auf Dich.' : 'Industriemechanik, cool! Dirk aus der Metallwerkstatt holt Dich gleich ab.', { geste: 'daumen', dauer: 3.5 });
   schweigen(lena);
   await sicht.blende(1, .8);
   welt.removeFromParent(); entklick(blatt.mesh); lena.g.removeFromParent(); lena.blase.mesh.removeFromParent();
