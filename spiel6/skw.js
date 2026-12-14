@@ -506,18 +506,21 @@ let menuKnoepfe = [], menuGruppe = null, blickZiel = null, blickT = 0;
 const ring = new THREE.Mesh(new THREE.RingGeometry(.006, .009, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); ring.position.z = -.5; ring.renderOrder = 999; kamera.add(ring); ring.visible = false;
 function vrMenu(titel, zeilenText, knoepfe) {
   vrMenuWeg(); const g = gruppe(0, 0, 0, KABINE); const p = panel(1.3, .8, 1000); g.add(p.m);
-  p.g.fillStyle = 'rgba(6,34,63,.95)'; p.g.fillRect(0, 0, p.w, p.h); p.g.strokeStyle = '#ffd21f'; p.g.lineWidth = 10; p.g.strokeRect(5, 5, p.w - 10, p.h - 10);
-  p.g.fillStyle = '#ffd21f'; p.g.font = `40px ${PIXEL}`; p.g.textAlign = 'center'; p.g.fillText(titel, p.w / 2, 80); p.g.fillStyle = '#fff'; p.g.font = `36px ${TEXT}`; zeilenText.forEach((z, i) => p.g.fillText(z, p.w / 2, 150 + i * 44)); p.auf();
+  p.g.fillStyle = '#06223f'; p.g.fillRect(0, 0, p.w, p.h); p.g.strokeStyle = '#ffd21f'; p.g.lineWidth = 10; p.g.strokeRect(5, 5, p.w - 10, p.h - 10);
+  p.g.fillStyle = '#ffd21f'; p.g.font = `40px ${PIXEL}`; p.g.textAlign = 'center'; p.g.fillText(titel, p.w / 2, 80); p.g.fillStyle = '#fff'; p.g.font = `30px ${TEXT}`; zeilenText.forEach((z, i) => p.g.fillText(z, p.w / 2, 150 + i * 42)); p.auf();
   menuKnoepfe = knoepfe.map((k, i) => { const b = panel(.5, .13, 400); b.g.fillStyle = k.farbe || '#ffd21f'; b.g.fillRect(0, 0, b.w, b.h); b.g.fillStyle = '#1d1d1b'; b.g.font = `30px ${PIXEL}`; b.g.textAlign = 'center'; b.g.textBaseline = 'middle'; b.g.fillText(k.text, b.w / 2, b.h / 2); b.auf(); b.m.position.set((i - (knoepfe.length - 1) / 2) * .58, -.28, .01); b.m.userData.aktion = k.aktion; g.add(b.m); return b.m; });
-  g.position.set(AUGE.x, AUGE.y, AUGE.z - 1.25); menuGruppe = g; ring.visible = true;
+  g.position.set(AUGE.x, AUGE.y + .02, AUGE.z - .55); g.scale.setScalar(.45); g.traverse(o => { if (o.material) { o.material.depthTest = false; o.renderOrder = menuKnoepfe.includes(o) ? 22 : 20; } }); menuGruppe = g; ring.visible = true;
 }
 function vrMenuWeg() { if (menuGruppe) KABINE.remove(menuGruppe); menuGruppe = null; menuKnoepfe = []; ring.visible = false; blickZiel = null; }
 const ray = new THREE.Raycaster();
 function blickTick(dt) {
-  if (!menuKnoepfe.length) return; const xc = renderer.xr.getCamera(), p = new THREE.Vector3(), q = new THREE.Quaternion(); xc.getWorldPosition(p); xc.getWorldQuaternion(q);
+  if (!menuKnoepfe.length) return;
+  // Knopf mit der Hand antippen oder draufhauen
+  for (const H of haende) for (const n of SCHLAG_GELENKE) { const q = gelenk(H, n); if (!q) continue; for (const k of menuKnoepfe) { const l = k.worldToLocal(q.clone()); if (Math.abs(l.x) < .28 && Math.abs(l.y) < .1 && l.z < .14 && l.z > -.1) { const a = k.userData.aktion; vrMenuWeg(); ton(1200, .08); a(); return; } } }
+  const xc = renderer.xr.getCamera(), p = new THREE.Vector3(), q = new THREE.Quaternion(); xc.getWorldPosition(p); xc.getWorldQuaternion(q);
   ray.set(p, new THREE.Vector3(0, 0, -1).applyQuaternion(q)); const h = ray.intersectObjects(menuKnoepfe)[0], z = h ? h.object : null;
   if (z !== blickZiel) { blickZiel = z; blickT = 0; menuKnoepfe.forEach(k => k.scale.setScalar(k === z ? 1.08 : 1)); }
-  if (z) { blickT += dt; ring.scale.setScalar(1 + blickT * 2); if (blickT > 1.3) { const a = z.userData.aktion; vrMenuWeg(); ton(1200, .08); a(); } } else ring.scale.setScalar(1);
+  if (z) { blickT += dt; ring.scale.setScalar(1 + blickT * 2); if (blickT > .8) { const a = z.userData.aktion; vrMenuWeg(); ton(1200, .08); a(); } } else ring.scale.setScalar(1);
 }
 
 /* =========================================================================
@@ -526,7 +529,7 @@ function blickTick(dt) {
 function schichtEnde() {
   SP.aktiv = false; F.gas = 0; F.brems = 1; const punkte = Math.max(0, Math.round(SP.tonnen * 10 - SP.strafen * 5)), best = +localStorage.getItem('skw-best') || 0, rekord = punkte > best; if (rekord) localStorage.setItem('skw-best', punkte);
   const sicher = SP.strafen === 0 ? 'Vorbildlich sicher!' : SP.strafen < 60 ? 'Meistens sicher.' : 'Da musst Du noch an der Sicherheit arbeiten.';
-  if (renderer.xr.isPresenting) vrMenu('SCHICHTENDE', [`${Math.round(SP.tonnen)} t in ${SP.fuhren} Fuhren`, `Strafpunkte: ${SP.strafen} · ${sicher}`, `Punkte: ${punkte}${rekord ? ' · NEUER REKORD!' : ` · Rekord: ${best}`}`, 'Zum Auswählen den Knopf anschauen'], [{ text: 'NEUE SCHICHT', aktion: schichtStart }]);
+  if (renderer.xr.isPresenting) vrMenu('SCHICHTENDE', [`${Math.round(SP.tonnen)} t in ${SP.fuhren} Fuhren`, `Strafpunkte: ${SP.strafen} · ${sicher}`, `Punkte: ${punkte}${rekord ? ' · NEUER REKORD!' : ` · Rekord: ${best}`}`, 'Knopf antippen, anschauen oder Finger zusammendrücken'], [{ text: 'NEUE SCHICHT', aktion: schichtStart }]);
   else { $('#ergebnisBox').innerHTML = `<p class="unter">SCHICHTENDE</p><h1>${Math.round(SP.tonnen)} <span>TONNEN</span></h1><div class="stat"><div>FUHREN<b>${SP.fuhren}</b></div><div>STRAFPUNKTE<b>${SP.strafen}</b></div><div>PUNKTE<b>${punkte}</b></div><div>REKORD<b>${Math.max(best, punkte)}</b></div></div><p class="fein">${sicher} Echte SKW-Fahrer/-innen lernen den Beruf z. B. als Baugeräteführer/-in (3 Jahre).</p><button class="k gelb" id="nochmal">NEUE SCHICHT</button><p class="fein"><a href="../">← Alle Spiele</a></p>`; $('#ergebnis').hidden = false; $('#nochmal').onclick = () => { $('#ergebnis').hidden = true; schichtStart(); }; }
 }
 
@@ -569,9 +572,9 @@ async function vrLos(sitzung) {
     let raum = 'local-floor'; try { await s.requestReferenceSpace('local-floor'); } catch (e) { raum = 'local'; }
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
     s.addEventListener('end', () => { $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
-    s.addEventListener('select', () => { if (blickZiel) { const a = blickZiel.userData.aktion; vrMenuWeg(); a(); } });
+    s.addEventListener('select', () => { const z = blickZiel || (menuKnoepfe.length === 1 ? menuKnoepfe[0] : null); if (z) { const a = z.userData.aktion; vrMenuWeg(); ton(1200, .08); a(); } });
     $('#start').hidden = true;
-    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster mit dem Finger antippen: V · N · R · KIPP · HUPE'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }]); }, 900);
+    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: einfach mit der Hand draufhauen.', 'Starten: Knopf antippen, anschauen oder Finger zusammendrücken'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }]); }, 900);
   } catch (e) { $('#vrInfo').textContent = 'VR konnte nicht starten: ' + e.message; }
 }
 window.__vrStart = () => vrLos(null);
@@ -580,4 +583,4 @@ if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
 $('#pcBtn').onclick = () => { tonStart(); SCHUETTELN = +$('#schuetteln').value; $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(); };
-window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW };
+window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu };
