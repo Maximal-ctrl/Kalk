@@ -180,8 +180,8 @@ const SITZ = gruppe(0, .12, .35, KABINE); box(.6, .14, .55, 0x2a2c30, 0, .45, 0,
 // Augpunkt des Fahrers (Kabine lokal)
 const AUGE = new THREE.Vector3(0, 1.32, .25);
 // Armaturenbrett
-const ARMATUR = gruppe(0, .9, -.65, KABINE); box(2.0, .5, .45, 0x464a50, 0, 0, 0, ARMATUR); ARMATUR.rotation.x = -.35;
-const anzeige = panel(.56, .21, 840); anzeige.m.position.set(0, .2, .02); anzeige.m.rotation.x = -.35; ARMATUR.add(anzeige.m); anzeige.m.position.set(0, .26, .1);
+const ARMATUR = gruppe(0, .85, -.68, KABINE); box(2.0, .5, .45, 0x464a50, 0, 0, 0, ARMATUR); ARMATUR.rotation.x = .3; // Oberseite zum Fahrer geneigt
+const anzeige = panel(.56, .21, 840); anzeige.m.position.set(0, .2, .02); anzeige.m.rotation.x = -.35; ARMATUR.add(anzeige.m); anzeige.m.position.set(0, .33, -.05); anzeige.m.rotation.x = -1.0;
 const funk = panel(.62, .12, 900); funk.m.position.set(0, 1.98, -1.05); funk.m.rotation.x = .25; KABINE.add(funk.m);
 // Rückfahrkamera-Monitor
 const rueckZiel = new THREE.WebGLRenderTarget(320, 200); rueckZiel.texture.colorSpace = THREE.SRGBColorSpace;
@@ -201,9 +201,9 @@ const HEBEL_DREH = gruppe(.43, .72, -.02, KABINE); box(.14, .18, .3, 0x2a2c30, 0
 const HEBEL = gruppe(0, 0, 0, HEBEL_DREH); zyl(.015, .26, 0x9aa4aa, 0, .13, 0, HEBEL, 8); const hebelKnauf = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), mat(0x1d1d1b)); hebelKnauf.position.y = .28; HEBEL.add(hebelKnauf);
 // Taster auf der Armatur (antippen mit dem Zeigefinger)
 const TASTER = [];
-function taster(name, text, farbe, x, y, z) { const t = gruppe(x, y, z, ARMATUR); const k = box(.085, .03, .07, farbe, 0, 0, 0, t); const p = panel(.085, .03, 128); p.g.fillStyle = '#000'; p.g.fillRect(0, 0, 128, 45); p.g.fillStyle = '#fff'; p.g.font = `18px ${PIXEL}`; p.g.textAlign = 'center'; p.g.fillText(text, 64, 30); p.auf(); p.m.rotation.x = -Math.PI / 2; p.m.position.set(0, .016, .055); t.add(p.m); TASTER.push({ name, k, t, an: false, farbe }); return k; }
-taster('V', 'V', 0x3cc46a, -.72, .26, .05); taster('N', 'N', 0x9aa4aa, -.62, .26, .05); taster('R', 'R', 0xe2453b, -.52, .26, .05);
-taster('KIPPEN', 'KIPP', 0xffd21f, .44, .26, .05); taster('HUPE', 'HUPE', 0x70ceec, .56, .26, .05); taster('SITZ', 'SITZ', 0x5a6066, .68, .26, .05);
+function taster(name, text, farbe, x, y, z) { const t = gruppe(x, y, z, ARMATUR); const k = box(.1, .035, .085, farbe, 0, 0, 0, t); const p = panel(.1, .085, 160); p.g.fillStyle = '#1d1d1b'; p.g.font = `${text.length > 2 ? 30 : 64}px ${PIXEL}`; p.g.textAlign = 'center'; p.g.textBaseline = 'middle'; p.g.fillText(text, 80, 70); p.auf(); p.m.rotation.x = -Math.PI / 2; p.m.position.set(0, .0181, 0); k.add(p.m); TASTER.push({ name, k, t, an: false, farbe }); return k; }
+taster('V', 'V', 0x3cc46a, -.78, .26, .0); taster('N', 'N', 0x9aa4aa, -.66, .26, .0); taster('R', 'R', 0xe2453b, -.54, .26, .0);
+taster('KIPPEN', 'KIPP', 0xffd21f, .48, .26, .0); taster('HUPE', 'HUPE', 0x70ceec, .6, .26, .0); taster('SITZ', 'SITZ', 0x5a6066, .72, .26, .0);
 // Mulde (kippbar um die Hinterkante)
 const MULDE_DREH = gruppe(0, 3.25, 5.4, AUFBAU);
 const MULDE = gruppe(0, 0, -5.4, MULDE_DREH);
