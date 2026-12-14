@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#06223f">
+<title>Schicht-Survivor · Schaefer Kalk Spiele</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--nacht:#06223f;--nacht2:#0a2f54;--cyan:#70ceec;--gelb:#ffd21f;--lime:#c9e04a;--rot:#e2453b;--gruen:#3cc46a;--text:#f4f2ec;--grau:#7f9ab3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--text);font-family:"Jersey 15",system-ui,sans-serif;font-size:18px;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.px{font-family:"Press Start 2P",ui-monospace,monospace}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px;pointer-events:none;display:none;z-index:5}
+#xp{height:14px;background:#000;box-shadow:0 0 0 2px #000;position:relative}
+#xp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#9be7ff,#3aa8d8);width:0}
+#xp b{position:absolute;inset:0;font-family:"Press Start 2P",monospace;font-size:8px;display:flex;align-items:center;justify-content:center;font-weight:400;text-shadow:1px 1px 0 #000}
+.hz{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-family:"Press Start 2P",monospace;font-size:11px;text-shadow:2px 2px 0 #000}
+#zeit{font-size:16px;color:#fff}
+#kills{color:#ffb0a0}#muenzen{color:var(--gelb)}
+#waffen{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+#waffen span{background:rgba(0,0,0,.55);padding:3px 5px;font-size:15px;box-shadow:0 0 0 2px #000}
+#waffen span sub{font-family:"Press Start 2P",monospace;font-size:7px;color:var(--gelb);vertical-align:baseline;margin-left:2px}
+#pauseBtn{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:6;display:none;pointer-events:auto;font-family:"Press Start 2P",monospace;font-size:10px;background:rgba(6,34,63,.85);color:#fff;border:0;padding:10px 12px;box-shadow:0 0 0 3px #000}
+.ov{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(2,12,24,.78);overflow:auto}
+.ov.an{display:flex}
+.box{width:min(100%,520px);background:var(--nacht);box-shadow:0 0 0 4px #000,0 0 0 7px var(--cyan),0 12px 0 7px #000;padding:16px;max-height:94vh;overflow:auto;animation:pop .25s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+h1{font-family:"Press Start 2P",monospace;font-weight:400;font-size:clamp(18px,5.5vw,26px);text-align:center;margin:4px 0 6px;line-height:1.35;text-shadow:3px 3px 0 #000}
+h1 span{color:var(--gelb)}
+h2{font-family:"Press Start 2P",monospace;font-weight:400;font-size:13px;color:var(--gelb);text-align:center;margin:4px 0 12px;line-height:1.5}
+h3{font-family:"Press Start 2P",monospace;font-weight:400;font-size:10px;color:var(--cyan);margin:14px 0 8px;line-height:1.5}
+p{color:#c9d7e4;line-height:1.3;margin:6px 0}
+.mitte{text-align:center}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:transparent}
+.knopf{display:block;width:100%;padding:14px;margin-top:10px;font-family:"Press Start 2P",monospace;font-size:12px;background:var(--gelb);color:#1d1d1b;box-shadow:0 0 0 3px #000,0 5px 0 3px #00000088}
+.knopf.cyan{background:var(--cyan);color:#033f73}.knopf.grau{background:#2b4d6e;color:#dfe8ee}.knopf.klein{font-size:9px;padding:10px}
+.knopf:active{transform:translateY(3px)}
+.knopf:disabled{opacity:.45}
+.reihe{display:flex;gap:8px}.reihe>*{flex:1}
+.berufe{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.beruf{background:var(--nacht2);padding:10px 8px;box-shadow:0 0 0 3px #000;text-align:left;position:relative}
+.beruf.an{box-shadow:0 0 0 3px var(--gelb);background:#123d66}
+.beruf .ic{font-size:30px}
+.beruf b{display:block;font-family:"Press Start 2P",monospace;font-weight:400;font-size:9px;line-height:1.5;margin:4px 0;color:#fff}
+.beruf small{color:#9fb6cc;font-size:14px;line-height:1.2;display:block}
+.beruf .zu{position:absolute;inset:0;background:rgba(2,12,24,.78);display:flex;align-items:center;justify-content:center;flex-direction:column;font-family:"Press Start 2P",monospace;font-size:9px;color:var(--gelb);gap:6px;text-align:center;padding:6px}
+.karten{display:grid;gap:10px}
+.karte{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;background:var(--nacht2);padding:12px;box-shadow:0 0 0 3px #000,0 5px 0 3px #00000088;text-align:left;animation:karte .35s backwards}
+.karte:nth-child(2){animation-delay:.08s}.karte:nth-child(3){animation-delay:.16s}.karte:nth-child(4){animation-delay:.24s}
+@keyframes karte{from{transform:translateY(30px) rotate(-3deg);opacity:0}}
+.karte:hover,.karte:focus{box-shadow:0 0 0 3px var(--gelb),0 5px 0 3px #00000088}
+.karte .ic{font-size:34px;text-align:center}
+.karte b{display:block;font-family:"Press Start 2P",monospace;font-weight:400;font-size:10px;line-height:1.5;color:#fff}
+.karte .neu{color:var(--lime)}
+.karte small{display:block;color:#b9cde0;font-size:16px;line-height:1.2;margin-top:3px}
+.sterne{color:var(--gelb);font-size:12px;letter-spacing:2px}
+.shop{display:grid;gap:8px}
+.ware{display:grid;grid-template-columns:40px 1fr auto;gap:8px;align-items:center;background:var(--nacht2);padding:8px;box-shadow:0 0 0 3px #000}
+.ware .ic{font-size:26px;text-align:center}
+.ware b{font-family:"Press Start 2P",monospace;font-weight:400;font-size:9px;display:block;line-height:1.5}
+.ware small{color:#9fb6cc;font-size:15px}
+.ware button{font-family:"Press Start 2P",monospace;font-size:9px;background:var(--gelb);color:#1d1d1b;padding:10px 8px;box-shadow:0 0 0 2px #000;min-width:82px}
+.ware button:disabled{background:#2b4d6e;color:#9fb6cc}
+.chip{display:inline-block;background:#000;padding:4px 8px;font-family:"Press Start 2P",monospace;font-size:10px;color:var(--gelb)}
+.liste{width:100%;border-collapse:collapse;font-size:17px}
+.liste td{padding:4px 6px;border-bottom:1px solid #123d66}
+.liste td:first-child{font-family:"Press Start 2P",monospace;font-size:9px;color:var(--gelb);width:34px}
+.liste td:last-child{text-align:right;color:#fff}
+.liste tr.ich td{background:#1f4f2a}
+input{font:inherit;font-size:20px;width:100%;padding:10px;background:#000;color:#fff;border:0;box-shadow:0 0 0 3px var(--cyan);text-transform:uppercase}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.stat div{background:#000;padding:8px;text-align:center}
+.stat b{display:block;font-family:"Press Start 2P",monospace;font-size:14px;color:var(--gelb);font-weight:400;margin-top:4px}
+.tag{display:inline-block;font-family:"Press Start 2P",monospace;font-size:8px;background:#000;color:var(--lime);padding:4px 6px;margin:2px 4px 2px 0}
+a{color:#b4e8f7}
+.fein{font-size:14px;color:var(--grau);text-align:center}
+#banner{white-space:pre-line;position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font-family:"Press Start 2P",monospace;font-size:clamp(16px,5vw,28px);color:var(--gelb);text-shadow:4px 4px 0 #000;z-index:7;pointer-events:none;text-align:center;line-height:1.4;display:none}
+#banner.an{display:block;animation:banner 2.2s forwards}
+@keyframes banner{0%{transform:translate(-50%,-50%) scale(2.5);opacity:0}15%{transform:translate(-50%,-50%) scale(1);opacity:1}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div id="xp"><i></i><b>LV 1</b></div>
+  <div class="hz"><span id="kills">💥 0</span><span id="zeit">00:00</span><span id="muenzen">🪙 0</span></div>
+  <div id="waffen"></div>
+</div>
+<button id="pauseBtn">❚❚</button>
+<div id="banner"></div>
+<div class="ov an" id="menu"><div class="box" id="menuBox"></div></div>
+<div class="ov" id="lvl"><div class="box" id="lvlBox"></div></div>
+<div class="ov" id="ende"><div class="box" id="endeBox"></div></div>
+<div class="ov" id="pause"><div class="box" id="pauseBox"></div></div>
+<script src="../config.js?v=1796930750"></script>
+<script>
+'use strict';
+/* =====================================================================
+   SCHICHT-SURVIVOR · Survivors-artiges Arcade-Spiel
+   Überlebe eine 5-Minuten-Schicht gegen Störungen im Kalkwerk.
+   Bindung: Level-up alle paar Sekunden (3 Karten), Werkzeug-Evolution,
+   dauerhafte Werkstatt-Upgrades, Berufe freischalten, Tagesschicht
+   (gleicher Zufall für alle), globale Bestenliste.
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const SPEICHER = 'schicht-survivor-v1';
+const SCHICHT = 300; // Sekunden
+
+/* ---------- Online-Bestenliste (wie Spiel 2) ---------- */
+const ONLINE = (() => {
+  const C = window.KALK_CONFIG || {}, url = (C.supabaseUrl || '').replace(/\/+$/, ''), key = C.supabaseKey || '';
+  const an = !!(url && key);
+  const kopf = () => { const h = { apikey: key, 'Content-Type': 'application/json' }; if (key.startsWith('eyJ')) h.Authorization = 'Bearer ' + key; return h; };
+  const sauber = n => String(n || '').toUpperCase().replace(/[^A-Z0-9ÄÖÜ _-]/g, '').trim().slice(0, 12) || 'AZUBI';
+  async function laden(n = 20) { const r = await fetch(`${url}/rest/v1/bestenliste?select=name,punkte,lkw,reihen,sohle,sterne&spiel=eq.spiel5&order=punkte.desc&limit=${n}`, { headers: kopf() }); if (!r.ok) throw new Error('laden ' + r.status); return r.json(); }
+  async function eintragen(e) { const r = await fetch(`${url}/rest/v1/bestenliste`, { method: 'POST', headers: { ...kopf(), Prefer: 'return=minimal' }, body: JSON.stringify({ spiel: 'spiel5', name: sauber(e.name), punkte: Math.min(5e7, Math.round(e.punkte)), lkw: Math.min(10000, e.kills | 0), reihen: Math.min(100000, e.level | 0), sohle: Math.min(10000, e.zeit | 0), sterne: Math.min(24, e.beruf | 0) }) }); if (!r.ok) throw new Error('eintragen ' + r.status); }
+  return { an, laden, eintragen, sauber };
+})();
+
+/* ---------- Speicher ---------- */
+function neuSpeicher() { return { muenzen: 0, shop: {}, berufe: { mech: true }, beruf: 'mech', name: '', besten: [], tag: '', tagBest: 0, laeufe: 0, ton: true }; }
+let SP = neuSpeicher();
+try { const g = JSON.parse(localStorage.getItem(SPEICHER)); if (g) SP = Object.assign(neuSpeicher(), g); } catch (e) {}
+const sichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(SP)); } catch (e) {} };
+
+/* ---------- Ton ---------- */
+let AC = null;
+function ton(f, d = .08, typ = 'square', vol = .04, gleit) {
+  if (!SP.ton) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = typ; o.frequency.setValueAtTime(f, t); if (gleit) o.frequency.exponentialRampToValueAtTime(gleit, t + d);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .02); } catch (e) {}
+}
+let tonSperre = {};
+const tonEinmal = (k, ms, fn) => { const n = performance.now(); if (n - (tonSperre[k] || 0) < ms) return; tonSperre[k] = n; fn(); };
+const fanfare = () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => ton(f, .14, 'square', .05), i * 90));
+
+/* ---------- Daten ---------- */
+const BERUFE = {
+  mech: { name: 'Industriemechaniker/-in', ic: '🔧', farbe: '#e2453b', waffe: 'schluessel', bonus: '+10 % Schaden', preis: 0, jahre: '3,5 Jahre', text: 'Baut, wartet und repariert Maschinen.' },
+  elek: { name: 'Elektroniker/-in', ic: '⚡', farbe: '#ffd21f', waffe: 'blitz', bonus: '−10 % Abklingzeit', preis: 250, jahre: '3,5 Jahre', text: 'Verdrahtet Anlagen und programmiert die SPS.' },
+  mtron: { name: 'Mechatroniker/-in', ic: '🤖', farbe: '#3cc46a', waffe: 'hammer', bonus: '+1 Geschoss', preis: 600, jahre: '3,5 Jahre', text: 'Mechanik, Elektrik und Steuerung in einem.' },
+  bau: { name: 'Baugeräteführer/-in', ic: '🚜', farbe: '#ff8a3c', waffe: 'druck', bonus: '+15 % Tempo, +20 LP', preis: 1000, jahre: '3 Jahre', text: 'Fährt Bagger, Radlader und Muldenkipper.' }
+};
+const WAFFEN = {
+  schluessel: { name: 'Schraubenschlüssel', ic: '🔧', text: 'Fliegt wie ein Bumerang und kommt zurück.', stufen: ['+1 Schlüssel', '+40 % Schaden', '+1 Schlüssel', 'Durchschlag +3', 'ENTWICKELT: Drehmoment-Wirbel'] },
+  blitz: { name: 'Kabel-Blitz', ic: '⚡', text: 'Springt von Störung zu Störung.', stufen: ['+2 Sprünge', '+40 % Schaden', 'schneller', '+3 Sprünge', 'ENTWICKELT: Hochspannung'] },
+  hammer: { name: 'Hammer-Kreis', ic: '🔨', text: 'Hämmer kreisen um Dich.', stufen: ['+1 Hammer', 'größerer Kreis', '+1 Hammer', '+50 % Schaden', 'ENTWICKELT: Abrissbirne'] },
+  flamme: { name: 'Schweißflamme', ic: '🔥', text: 'Brennt alles vor Dir weg.', stufen: ['längere Flamme', '+40 % Schaden', 'breiter', 'schneller', 'ENTWICKELT: Plasma-Schneider'] },
+  druck: { name: 'Druckluft-Ring', ic: '💨', text: 'Stößt Störungen weg und macht Schaden.', stufen: ['größer', '+40 % Schaden', 'schneller', 'größer', 'ENTWICKELT: Kompressor-Welle'] },
+  fett: { name: 'Fettpresse', ic: '🛢', text: 'Hinterlässt Fettpfützen: langsamer und Schaden.', stufen: ['größere Pfütze', '+50 % Schaden', 'mehr Pfützen', 'länger', 'ENTWICKELT: Schmierstoff-Flut'] }
+};
+const PASSIV = {
+  schuhe: { name: 'Sicherheitsschuhe', ic: '👟', text: '+10 % Lauftempo' },
+  handschuhe: { name: 'Arbeitshandschuhe', ic: '🧤', text: '+12 % Schaden' },
+  helm: { name: 'Schutzhelm', ic: '⛑', text: '+25 max. Lebenspunkte und Heilung' },
+  magnet: { name: 'Magnetheber', ic: '🧲', text: '+35 % Aufsammel-Radius' },
+  kaffee: { name: 'Kaffeepause', ic: '☕', text: '−8 % Abklingzeit' },
+  koffer: { name: 'Erste-Hilfe-Koffer', ic: '🩹', text: 'Heilt 0,5 LP pro Sekunde' }
+};
+const SHOP = [
+  { id: 'lp', name: 'Arbeitsschutz', ic: '❤', text: '+10 max. LP je Stufe', max: 5, preis: [60, 120, 220, 380, 600] },
+  { id: 'dmg', name: 'Werkzeugkoffer', ic: '🧰', text: '+6 % Schaden je Stufe', max: 5, preis: [80, 160, 300, 500, 800] },
+  { id: 'tempo', name: 'Bequeme Stiefel', ic: '👢', text: '+5 % Tempo je Stufe', max: 3, preis: [70, 160, 320] },
+  { id: 'magnet', name: 'Starker Magnet', ic: '🧲', text: '+15 % Radius je Stufe', max: 3, preis: [50, 120, 260] },
+  { id: 'gier', name: 'Prämie', ic: '🪙', text: '+15 % Münzen je Stufe', max: 4, preis: [100, 220, 400, 700] },
+  { id: 'leben', name: 'Zweite Chance', ic: '💖', text: 'Einmal pro Schicht wiederbeleben', max: 1, preis: [900] }
+];
+const GEGNER = {
+  rost: { name: 'Rostling', hp: 10, tempo: 46, r: 11, dmg: 8, xp: 1, farbe: '#c46a2a' },
+  funke: { name: 'Funkenteufel', hp: 6, tempo: 92, r: 8, dmg: 6, xp: 1, farbe: '#ffd21f' },
+  kabel: { name: 'Kabelsalat', hp: 45, tempo: 34, r: 16, dmg: 14, xp: 3, farbe: '#3cc46a' },
+  staub: { name: 'Staubwolke', hp: 26, tempo: 40, r: 17, dmg: 10, xp: 2, farbe: '#b8b4aa', teilt: true },
+  leck: { name: 'Ölleck', hp: 70, tempo: 28, r: 18, dmg: 18, xp: 4, farbe: '#2a2c30' },
+  boss: { name: 'DER GROSSE AUSFALL', hp: 2600, tempo: 40, r: 44, dmg: 30, xp: 60, farbe: '#e2453b', boss: true }
+};
+
+/* ---------- Zufall (Tagesschicht = gleicher Ablauf für alle) ---------- */
+let zufallFn = Math.random;
+function seedZufall(seed) { let x = seed >>> 0 || 1; zufallFn = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+const R = () => zufallFn();
+function heute() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+const TAGES_MODS = [
+  { name: 'Doppelte Funken', text: 'Funkenteufel überall!', mod: { funke: 2 } },
+  { name: 'Ölwechsel', text: 'Viele Öllecks, dafür mehr XP.', mod: { leck: 2, xp: 1.3 } },
+  { name: 'Staubsturm', text: 'Staubwolken teilen sich doppelt.', mod: { staub: 2 } },
+  { name: 'Schnellschicht', text: 'Alles ist 20 % schneller.', mod: { tempo: 1.2 } },
+  { name: 'Kabelchaos', text: 'Kabelsalat ohne Ende.', mod: { kabel: 2 } }
+];
+
+/* ---------- Canvas ---------- */
+const cv = $('#cv'), g = cv.getContext('2d');
+let BW = 0, BH = 0, DPR = 1, ZOOM = 1;
+function groesse() { DPR = Math.min(2, devicePixelRatio || 1); BW = innerWidth; BH = innerHeight; cv.width = BW * DPR; cv.height = BH * DPR; ZOOM = Math.max(.7, Math.min(1.6, Math.min(BW, BH) / 430)); }
+addEventListener('resize', groesse); groesse();
+
+/* ---------- Eingabe ---------- */
+const tasten = {}; addEventListener('keydown', e => { tasten[e.key.toLowerCase()] = true; if (e.key === 'Escape' || e.key === 'p') pauseUmschalten(); });
+addEventListener('keyup', e => { tasten[e.key.toLowerCase()] = false; });
+const stick = { an: false, ox: 0, oy: 0, x: 0, y: 0, id: null };
+cv.addEventListener('pointerdown', e => { if (zustand !== 'spiel') return; stick.an = true; stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = 0; stick.y = 0; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if (!stick.an || e.pointerId !== stick.id) return; let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const l = Math.hypot(dx, dy), m = 46; if (l > m) { stick.ox += dx / l * (l - m); stick.oy += dy / l * (l - m); dx = dx / l * m; dy = dy / l * m; } stick.x = dx / m; stick.y = dy / m; });
+const stickAus = e => { if (e.pointerId === stick.id) { stick.an = false; stick.x = stick.y = 0; } };
+cv.addEventListener('pointerup', stickAus); cv.addEventListener('pointercancel', stickAus);
+
+/* ---------- Spielzustand ---------- */
+let zustand = 'menu', L = null;
+function shopStufe(id) { return SP.shop[id] || 0; }
+function neuerLauf(berufId, tages) {
+  const B = BERUFE[berufId];
+  const maxHp = 100 + shopStufe('lp') * 10 + (berufId === 'bau' ? 20 : 0);
+  L = { beruf: berufId, tages, mods: tages ? TAGES_MODS[tages.mod].mod : {}, t: 0, x: 0, y: 0, hp: maxHp, maxHp, lv: 1, xp: 0, need: 5, kills: 0, muenzen: 0, blick: 0, bx: 1, by: 0,
+    tempo: 120 * (1 + shopStufe('tempo') * .05) * (berufId === 'bau' ? 1.15 : 1), dmg: (1 + shopStufe('dmg') * .06) * (berufId === 'mech' ? 1.1 : 1), cd: berufId === 'elek' ? .9 : 1, extra: berufId === 'mtron' ? 1 : 0,
+    magnet: 70 * (1 + shopStufe('magnet') * .15), regen: 0, waffen: {}, passiv: {}, gegner: [], schuesse: [], steine: [], items: [], pfuetzen: [], partikel: [], zahlen: [], blitze: [], spawnT: 0, bossDa: false, bossTot: false, unverwundbar: 0, leben: shopStufe('leben'), shake: 0, gewonnen: false, wellen: 0 };
+  L.waffen[B.waffe] = { lv: 1, t: 0 };
+  L.startGruppe = true;
+}
+
+/* ---------- Waffen ---------- */
+function naechster(x, y, max = 1e9, ausser) { let b = null, bd = max * max; for (const e of L.gegner) { if (ausser && ausser.has(e)) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; b = e; } } return b; }
+function treffen(e, dmg, kx = 0, ky = 0, farbe) {
+  if (e.tot) return; const d = dmg * L.dmg * (.9 + R() * .2); e.hp -= d; e.blink = .1; e.x += kx; e.y += ky;
+  if (L.zahlen.length < 60) L.zahlen.push({ x: e.x, y: e.y - e.r, t: Math.round(d), l: .6, c: farbe || '#fff' });
+  tonEinmal('hit', 45, () => ton(220 + R() * 60, .04, 'square', .025));
+  if (e.hp <= 0) toetung(e);
+}
+function toetung(e) {
+  e.tot = true; L.kills++; const G = GEGNER[e.art];
+  for (let k = 0; k < (G.boss ? 60 : 7); k++) L.partikel.push({ x: e.x, y: e.y, vx: (R() - .5) * 220, vy: (R() - .5) * 220, l: .5 + R() * .3, c: G.farbe, s: G.boss ? 5 : 3 });
+  const xp = G.xp * (L.mods.xp || 1);
+  if (G.boss) { L.bossTot = true; L.shake = 1.2; for (let k = 0; k < 30; k++) L.steine.push({ x: e.x + (R() - .5) * 120, y: e.y + (R() - .5) * 120, xp: 3, gross: true }); L.items.push({ x: e.x, y: e.y, art: 'truhe' }); banner('AUSFALL BEHOBEN!'); fanfare(); }
+  else L.steine.push({ x: e.x, y: e.y, xp, gross: xp >= 3 });
+  if (G.teilt && !e.klein) for (let k = 0; k < (L.mods.staub || 1) * 2; k++) spawn('staub', e.x + (R() - .5) * 20, e.y + (R() - .5) * 20, true);
+  if (R() < .012) L.items.push({ x: e.x, y: e.y, art: ['brotzeit', 'magnet', 'notaus'][R() * 3 | 0] });
+  if (R() < .25) L.muenzen += G.boss ? 100 : 1;
+  tonEinmal('tot', 60, () => ton(160, .07, 'square', .03, 60));
+}
+function waffenTick(dt) {
+  const cdF = L.cd * Math.pow(.92, L.passiv.kaffee || 0);
+  for (const [id, w] of Object.entries(L.waffen)) {
+    w.t -= dt; const lv = w.lv, evo = lv >= 6;
+    if (id === 'schluessel' && w.t <= 0) {
+      w.t = (evo ? .7 : 1.25) * cdF; const n = 1 + (lv >= 2) + (lv >= 4) + L.extra + (evo ? 2 : 0);
+      const ziel = naechster(L.x, L.y, 420); let wi = ziel ? Math.atan2(ziel.y - L.y, ziel.x - L.x) : L.blick;
+      for (let k = 0; k < n; k++) { const a = wi + (k - (n - 1) / 2) * .35; L.schuesse.push({ art: 'schluessel', x: L.x, y: L.y, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, t: 0, dmg: 14 * (lv >= 3 ? 1.4 : 1) * (evo ? 1.5 : 1), durch: 2 + (lv >= 5 ? 3 : 0) + (evo ? 99 : 0), getroffen: new Set(), r: evo ? 14 : 9, rot: 0 }); }
+      ton(700, .04, 'triangle', .02);
+    }
+    if (id === 'blitz' && w.t <= 0) {
+      w.t = (lv >= 4 ? .95 : 1.35) * cdF * (evo ? .6 : 1); let sprung = 2 + (lv >= 2 ? 2 : 0) + (lv >= 5 ? 3 : 0) + L.extra + (evo ? 5 : 0);
+      let von = { x: L.x, y: L.y }, schon = new Set(); const kette = [von];
+      for (let k = 0; k < sprung; k++) { const e = naechster(von.x, von.y, k === 0 ? 380 : 170, schon); if (!e) break; schon.add(e); treffen(e, 16 * (lv >= 3 ? 1.4 : 1) * (evo ? 1.6 : 1), 0, 0, '#ffe680'); kette.push({ x: e.x, y: e.y }); von = e; }
+      if (kette.length > 1) { L.blitze.push({ p: kette, l: .18 }); tonEinmal('blitz', 80, () => ton(1400, .06, 'sawtooth', .025, 300)); }
+    }
+    if (id === 'hammer') {
+      const n = 2 + (lv >= 2) + (lv >= 4) + L.extra + (evo ? 2 : 0), rad = (lv >= 3 ? 82 : 64) + (evo ? 30 : 0); w.winkel = (w.winkel || 0) + dt * (evo ? 4.4 : 3.2);
+      w.pos = []; for (let k = 0; k < n; k++) { const a = w.winkel + k / n * Math.PI * 2, hx = L.x + Math.cos(a) * rad, hy = L.y + Math.sin(a) * rad; w.pos.push([hx, hy]);
+        for (const e of L.gegner) { if ((e.x - hx) ** 2 + (e.y - hy) ** 2 < (e.r + (evo ? 20 : 12)) ** 2 && !(e.hammerT > 0)) { e.hammerT = .35; treffen(e, 11 * (lv >= 5 ? 1.5 : 1) * (evo ? 1.6 : 1), Math.cos(a) * 14, Math.sin(a) * 14); } } }
+    }
+    if (id === 'flamme') {
+      const lang = (lv >= 2 ? 150 : 115) + (evo ? 60 : 0), breit = (lv >= 4 ? .62 : .45) + (evo ? .2 : 0), tick = (lv >= 5 ? .14 : .2) * cdF;
+      w.an = true; if (w.t <= 0) { w.t = tick; for (const e of L.gegner) { const dx = e.x - L.x, dy = e.y - L.y, d = Math.hypot(dx, dy); if (d < lang + e.r && d > 0) { let da = Math.atan2(dy, dx) - L.blick; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < breit) treffen(e, 5.5 * (lv >= 3 ? 1.4 : 1) * (evo ? 1.8 : 1), dx / d * 4, dy / d * 4, '#ffb060'); } } }
+      if (R() < .9) { const a = L.blick + (R() - .5) * breit * 2, v = 200 + R() * 200; L.partikel.push({ x: L.x + Math.cos(L.blick) * 14, y: L.y + Math.sin(L.blick) * 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: lang / v, c: evo ? '#9be7ff' : (R() < .5 ? '#ffb020' : '#ff5a20'), s: 4, flamme: true }); }
+    }
+    if (id === 'druck' && w.t <= 0) {
+      w.t = (lv >= 4 ? 1.7 : 2.4) * cdF * (evo ? .7 : 1); const rad = (lv >= 2 ? 150 : 115) + (lv >= 5 ? 40 : 0) + (evo ? 60 : 0);
+      for (const e of L.gegner) { const dx = e.x - L.x, dy = e.y - L.y, d = Math.hypot(dx, dy); if (d < rad + e.r && d > 0) treffen(e, 12 * (lv >= 3 ? 1.4 : 1) * (evo ? 1.6 : 1), dx / d * 60, dy / d * 60, '#bfefff'); }
+      L.partikel.push({ ring: true, x: L.x, y: L.y, r: 10, rmax: rad, l: .35, c: '#bfefff' }); ton(140, .2, 'sine', .06, 60);
+    }
+    if (id === 'fett' && w.t <= 0) {
+      w.t = (lv >= 4 ? 1.4 : 2) * cdF * (evo ? .6 : 1); const n = 1 + (lv >= 4) + (evo ? 2 : 0);
+      for (let k = 0; k < n; k++) { const z = naechster(L.x, L.y, 300) || { x: L.x + (R() - .5) * 200, y: L.y + (R() - .5) * 200 }; L.pfuetzen.push({ x: z.x + (R() - .5) * 40, y: z.y + (R() - .5) * 40, r: (lv >= 2 ? 52 : 40) + (evo ? 25 : 0), l: (lv >= 5 ? 5 : 3.5), dmg: 4 * (lv >= 3 ? 1.5 : 1) * (evo ? 1.7 : 1), t: 0 }); }
+      ton(260, .1, 'sine', .04, 120);
+    }
+  }
+  // Geschosse
+  for (let i = L.schuesse.length - 1; i >= 0; i--) { const s = L.schuesse[i]; s.t += dt; s.rot += dt * 18;
+    if (s.art === 'schluessel') { if (s.t > .45) { const dx = L.x - s.x, dy = L.y - s.y, d = Math.hypot(dx, dy) || 1; s.vx += dx / d * 1400 * dt; s.vy += dy / d * 1400 * dt; if (d < 20 && s.t > .6) { L.schuesse.splice(i, 1); continue; } } s.x += s.vx * dt; s.y += s.vy * dt; const sp = Math.hypot(s.vx, s.vy); if (sp > 420) { s.vx *= 420 / sp; s.vy *= 420 / sp; }
+      for (const e of L.gegner) { if (s.getroffen.has(e) || e.tot) continue; if ((e.x - s.x) ** 2 + (e.y - s.y) ** 2 < (e.r + s.r) ** 2) { s.getroffen.add(e); treffen(e, s.dmg, s.vx * .02, s.vy * .02); if (--s.durch < 0) { s.vx *= -.4; s.vy *= -.4; s.t = Math.max(s.t, .45); s.durch = 99; } } }
+      if (s.t > 3) L.schuesse.splice(i, 1); }
+  }
+  // Pfützen
+  for (let i = L.pfuetzen.length - 1; i >= 0; i--) { const p = L.pfuetzen[i]; p.l -= dt; p.t -= dt; if (p.l <= 0) { L.pfuetzen.splice(i, 1); continue; } const tick = p.t <= 0; if (tick) p.t = .3;
+    for (const e of L.gegner) if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (p.r + e.r * .5) ** 2) { e.langsam = .3; if (tick) treffen(e, p.dmg, 0, 0, '#c8a050'); } }
+}
+
+/* ---------- Gegner ---------- */
+function spawn(art, x, y, klein) {
+  const G = GEGNER[art], skal = 1 + L.t / 70 + (L.t > 200 ? (L.t - 200) / 40 : 0);
+  if (x === undefined) { const a = R() * Math.PI * 2, d = Math.hypot(BW, BH) / ZOOM / 2 + 60; x = L.x + Math.cos(a) * d; y = L.y + Math.sin(a) * d; }
+  L.gegner.push({ art, x, y, hp: G.hp * (G.boss ? 1 : skal) * (klein ? .4 : 1), maxHp: G.hp * (G.boss ? 1 : skal) * (klein ? .4 : 1), r: G.r * (klein ? .6 : 1), tempo: G.tempo * (L.mods.tempo || 1) * (klein ? 1.3 : 1) * (.9 + R() * .2), blink: 0, klein, phase: R() * 7 });
+}
+function spawner(dt) {
+  const t = L.t; L.spawnT -= dt;
+  if (L.startGruppe) { L.startGruppe = false; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; spawn('rost', L.x + Math.cos(a) * 260, L.y + Math.sin(a) * 260); } }
+  const rate = 1.7 + t / 20 + (t > 180 ? (t - 180) / 12 : 0); // Gegner pro Sekunde
+  if (L.spawnT <= 0 && L.gegner.length < 320) {
+    L.spawnT = 1 / rate;
+    const pool = ['rost', 'rost', 'rost'];
+    if (t > 25) pool.push('funke', 'funke'); if (t > 70) pool.push('staub'); if (t > 110) pool.push('kabel'); if (t > 160) pool.push('leck', 'kabel'); if (t > 220) pool.push('funke', 'leck');
+    for (const [k, n] of Object.entries(L.mods)) if (GEGNER[k] && t > 15) for (let i = 1; i < n; i++) pool.push(k, k);
+    spawn(pool[R() * pool.length | 0]);
+  }
+  // Wellen: Ring aus Gegnern alle 60 s
+  if (t > (L.wellen + 1) * 60 && t < 280) { L.wellen++; banner(`WELLE ${L.wellen}!`); const n = 14 + L.wellen * 6; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, d = Math.hypot(BW, BH) / ZOOM / 2 + 20; spawn(L.wellen % 2 ? 'funke' : 'rost', L.x + Math.cos(a) * d, L.y + Math.sin(a) * d); } ton(200, .4, 'sawtooth', .05, 100); }
+  if (t > 240 && !L.bossDa) { L.bossDa = true; spawn('boss'); banner('⚠ DER GROSSE AUSFALL ⚠'); L.shake = .8; ton(90, .8, 'sawtooth', .08, 50); }
+}
+function gegnerTick(dt) {
+  for (const e of L.gegner) {
+    const dx = L.x - e.x, dy = L.y - e.y, d = Math.hypot(dx, dy) || 1, v = e.tempo * (e.langsam > 0 ? .45 : 1);
+    e.langsam -= dt; e.blink -= dt; e.hammerT -= dt; e.x += dx / d * v * dt; e.y += dy / d * v * dt;
+    if (d > Math.hypot(BW, BH) / ZOOM * .9 && !GEGNER[e.art].boss) { const a = Math.atan2(dy, dx) + Math.PI + (R() - .5); e.x = L.x - Math.cos(a) * Math.hypot(BW, BH) / ZOOM * .55; e.y = L.y - Math.sin(a) * Math.hypot(BW, BH) / ZOOM * .55; }
+    if (d < e.r + 12 && L.unverwundbar <= 0) { L.hp -= GEGNER[e.art].dmg * (e.klein ? .6 : 1); L.unverwundbar = .45; L.shake = Math.max(L.shake, .25); ton(110, .12, 'sawtooth', .06, 70); if (navigator.vibrate) navigator.vibrate(30); }
+  }
+  // Abstoßen (einfaches Raster)
+  const zelle = 40, raster = new Map();
+  for (const e of L.gegner) { const k = ((e.x / zelle) | 0) + ',' + ((e.y / zelle) | 0); (raster.get(k) || raster.set(k, []).get(k)).push(e); }
+  for (const e of L.gegner) { const cx = (e.x / zelle) | 0, cy = (e.y / zelle) | 0;
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { const n = raster.get((cx + ox) + ',' + (cy + oy)); if (!n) continue; for (const o of n) { if (o === e) continue; const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy, m = e.r + o.r; if (d2 < m * m && d2 > .01) { const d = Math.sqrt(d2), p = (m - d) / m * 30 * dt; e.x += dx / d * p; e.y += dy / d * p; } } } }
+  L.gegner = L.gegner.filter(e => !e.tot);
+}
+
+/* ---------- Aufsammeln ---------- */
+function sammelTick(dt) {
+  const mr = L.magnet * (1 + (L.passiv.magnet || 0) * .35);
+  for (let i = L.steine.length - 1; i >= 0; i--) { const s = L.steine[i], dx = L.x - s.x, dy = L.y - s.y, d = Math.hypot(dx, dy);
+    if (s.zieh || d < mr) { s.zieh = true; const v = 380 + (s.v = (s.v || 0) + dt * 600); s.x += dx / d * v * dt; s.y += dy / d * v * dt; }
+    if (d < 16) { L.steine.splice(i, 1); xpPlus(s.xp); } }
+  for (let i = L.items.length - 1; i >= 0; i--) { const it = L.items[i]; if (Math.hypot(L.x - it.x, L.y - it.y) < 26) { L.items.splice(i, 1); itemNehmen(it); } }
+}
+function itemNehmen(it) {
+  if (it.art === 'brotzeit') { L.hp = Math.min(L.maxHp, L.hp + 35); banner('🥪 BROTZEIT +35'); ton(660, .1); }
+  if (it.art === 'magnet') { L.steine.forEach(s => s.zieh = true); banner('🧲 ALLES EINSAMMELN'); ton(900, .2, 'sine', .05, 1500); }
+  if (it.art === 'notaus') { L.gegner.filter(e => !GEGNER[e.art].boss).forEach(e => { if ((e.x - L.x) ** 2 + (e.y - L.y) ** 2 < 500 ** 2) treffen(e, 9999); }); L.shake = .8; banner('🛑 NOT-AUS!'); ton(80, .5, 'sawtooth', .08, 40); }
+  if (it.art === 'truhe') { L.muenzen += 50; for (let k = 0; k < 3; k++) levelAuswahl(true); banner('🧰 WERKZEUGKISTE!'); }
+}
+let levelStapel = 0;
+function xpPlus(n) {
+  L.xp += n; tonEinmal('xp', 40, () => ton(900 + Math.min(L.xp / L.need, 1) * 600, .03, 'square', .018));
+  while (L.xp >= L.need) { L.xp -= L.need; L.lv++; L.need = Math.floor(5 + L.lv * 4.2 + Math.pow(L.lv, 1.55)); levelStapel++; }
+  if (levelStapel > 0 && zustand === 'spiel') { levelStapel--; levelAuswahl(); }
+}
+
+/* ---------- Level-up: 3 Karten ---------- */
+function optionen() {
+  const o = [];
+  const wa = Object.keys(L.waffen), pa = Object.keys(L.passiv);
+  for (const [id, w] of Object.entries(WAFFEN)) { const h = L.waffen[id]; if (h && h.lv < 6) o.push({ typ: 'w', id, lv: h.lv + 1 }); else if (!h && wa.length < 4) o.push({ typ: 'w', id, lv: 1 }); }
+  for (const [id] of Object.entries(PASSIV)) { const h = L.passiv[id] || 0; if (h < 5 && (h || pa.length < 4)) o.push({ typ: 'p', id, lv: h + 1 }); }
+  return o;
+}
+function levelAuswahl(geschenk) {
+  if (zustand === 'levelup') { levelStapel++; return; }
+  let o = optionen(); if (!o.length) { L.hp = Math.min(L.maxHp, L.hp + 20); L.muenzen += 5; return; }
+  // gewichtete Auswahl: Upgrades vorhandener Waffen etwas wahrscheinlicher
+  const wahl = []; const eigene = o.filter(k => k.typ === 'w' && L.waffen[k.id]);
+  if (eigene.length && R() < .8) { const k = eigene[R() * eigene.length | 0]; wahl.push(k); o.splice(o.indexOf(k), 1); }
+  while (wahl.length < Math.min(3, o.length + wahl.length)) { const k = o.splice(R() * o.length | 0, 1)[0]; if (!k) break; wahl.push(k); }
+  wahl.sort(() => R() - .5);
+  zustand = 'levelup'; fanfare();
+  $('#lvlBox').innerHTML = `<h2>${geschenk ? '🧰 WERKZEUGKISTE' : `⬆ LEVEL ${L.lv}!`}</h2><p class="mitte">Wähl eine Verbesserung:</p><div class="karten">${wahl.map((k, i) => { const D = k.typ === 'w' ? WAFFEN[k.id] : PASSIV[k.id];
+    const txt = k.typ === 'w' ? (k.lv === 1 ? D.text : D.stufen[k.lv - 2]) : D.text;
+    return `<button class="karte" data-k="${i}"><div class="ic">${D.ic}</div><div><b>${D.name} ${k.lv === 1 ? '<span class="neu">NEU!</span>' : `<span class="sterne">${'★'.repeat(Math.min(5, k.lv))}</span>`}</b><small>${k.lv === 6 ? '🌟 ' : ''}${txt}</small></div></button>`; }).join('')}</div>`;
+  $('#lvl').classList.add('an');
+  $('#lvlBox').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { waehlen(wahl[+b.dataset.k]); });
+}
+function waehlen(k) {
+  if (k.typ === 'w') { if (L.waffen[k.id]) L.waffen[k.id].lv = k.lv; else L.waffen[k.id] = { lv: 1, t: 0 }; if (k.lv === 6) { banner(`🌟 ${WAFFEN[k.id].stufen[4].replace('ENTWICKELT: ', '')}`); L.shake = .6; } }
+  else { L.passiv[k.id] = k.lv; if (k.id === 'helm') { L.maxHp += 25; L.hp = Math.min(L.maxHp, L.hp + 40); } if (k.id === 'koffer') L.regen = k.lv * .5; if (k.id === 'schuhe') L.tempo *= 1.1; if (k.id === 'handschuhe') L.dmg *= 1.12; }
+  $('#lvl').classList.remove('an'); zustand = 'spiel'; ton(1046, .1); waffenHud();
+  if (levelStapel > 0) { levelStapel--; setTimeout(() => levelAuswahl(), 150); }
+}
+function waffenHud() { $('#waffen').innerHTML = [...Object.entries(L.waffen).map(([id, w]) => `<span>${WAFFEN[id].ic}<sub>${w.lv >= 6 ? '★' : w.lv}</sub></span>`), ...Object.entries(L.passiv).map(([id, n]) => `<span>${PASSIV[id].ic}<sub>${n}</sub></span>`)].join(''); }
+
+/* ---------- Banner ---------- */
+let bannerT = null;
+function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('an'); void b.offsetWidth; b.classList.add('an'); clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('an'), 2200); }
+
+/* ---------- Zeichnen ---------- */
+function hash(x, y) { let h = (x * 374761393 + y * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h ^ (h >>> 16)) / 4294967296; }
+function zeichnen(dt) {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sx = L.shake > 0 ? (Math.random() - .5) * L.shake * 14 : 0, sy = L.shake > 0 ? (Math.random() - .5) * L.shake * 14 : 0;
+  const vw = BW / ZOOM, vh = BH / ZOOM, kx = L.x - vw / 2, ky = L.y - vh / 2;
+  // Boden: Kalkschotter mit Kacheln
+  g.fillStyle = '#cfc8b4'; g.fillRect(0, 0, BW, BH);
+  g.save(); g.scale(ZOOM, ZOOM); g.translate(-kx + sx, -ky + sy);
+  const k = 64, x0 = Math.floor(kx / k) - 1, y0 = Math.floor(ky / k) - 1;
+  for (let x = x0; x < x0 + vw / k + 3; x++) for (let y = y0; y < y0 + vh / k + 3; y++) {
+    const h = hash(x, y); g.fillStyle = h < .5 ? '#c8c1ac' : '#d4cdb9'; g.fillRect(x * k, y * k, k, k);
+    g.fillStyle = 'rgba(0,0,0,.06)'; for (let i = 0; i < 4; i++) g.fillRect(x * k + hash(x + i, y) * 60, y * k + hash(x, y + i) * 60, 3, 3);
+    if (h > .93) { g.fillStyle = '#a8a08a'; g.fillRect(x * k + 20, y * k + 26, 22, 14); g.fillStyle = '#ece6d4'; g.fillRect(x * k + 22, y * k + 24, 18, 6); }
+    else if (h > .9) { g.fillStyle = '#ffd21f'; g.fillRect(x * k + 10, y * k + 30, 44, 4); g.fillStyle = '#1d1d1b'; for (let i = 0; i < 4; i++) g.fillRect(x * k + 14 + i * 11, y * k + 30, 5, 4); }
+    else if (h > .885) { g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(x * k + 32, y * k + 18); g.lineTo(x * k + 40, y * k + 42); g.lineTo(x * k + 24, y * k + 42); g.fill(); g.fillStyle = '#fff'; g.fillRect(x * k + 27, y * k + 30, 10, 3); }
+  }
+  // Pfützen
+  for (const p of L.pfuetzen) { g.globalAlpha = Math.min(1, p.l) * .75; g.fillStyle = '#3a2f1a'; g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * .7, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(200,160,80,.5)'; g.beginPath(); g.ellipse(p.x - p.r * .2, p.y - p.r * .2, p.r * .3, p.r * .15, 0, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  // Steine (XP)
+  for (const s of L.steine) { const w = s.gross ? 9 : 6; g.fillStyle = '#000'; g.fillRect(s.x - w / 2 - 1, s.y - w / 2 - 1, w + 2, w + 2); g.fillStyle = s.gross ? '#9be7ff' : '#f4f2ec'; g.fillRect(s.x - w / 2, s.y - w / 2, w, w); g.fillStyle = '#fff'; g.fillRect(s.x - w / 2, s.y - w / 2, 2, 2); }
+  // Items
+  for (const it of L.items) { const ic = { brotzeit: '🥪', magnet: '🧲', notaus: '🛑', truhe: '🧰' }[it.art]; g.font = '24px serif'; g.textAlign = 'center'; g.fillText(ic, it.x, it.y + 8 + Math.sin(L.t * 4) * 3); g.textAlign = 'left'; }
+  // Gegner
+  for (const e of L.gegner) gegnerMalen(e);
+  // Hämmer
+  if (L.waffen.hammer && L.waffen.hammer.pos) for (const [hx, hy] of L.waffen.hammer.pos) { const evo = L.waffen.hammer.lv >= 6; g.save(); g.translate(hx, hy); g.rotate(L.t * 10); if (evo) { g.fillStyle = '#3a3f44'; g.beginPath(); g.arc(0, 0, 14, 0, 7); g.fill(); g.fillStyle = '#7a8086'; g.fillRect(-4, -4, 6, 6); } else { g.fillStyle = '#8a5a2a'; g.fillRect(-2, -2, 4, 18); g.fillStyle = '#5a6066'; g.fillRect(-9, -8, 18, 9); g.fillStyle = '#9aa4aa'; g.fillRect(-9, -8, 18, 3); } g.restore(); }
+  // Geschosse
+  for (const s of L.schuesse) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); const gr = s.r / 9; g.scale(gr, gr); g.fillStyle = '#000'; g.fillRect(-11, -3, 22, 6); g.fillStyle = '#c0c6ca'; g.fillRect(-10, -2, 20, 4); g.fillRect(-12, -5, 6, 10); g.fillRect(6, -5, 6, 10); g.fillStyle = '#1d1d1b'; g.fillRect(-10, -1, 2, 2); g.fillRect(8, -1, 2, 2); g.restore(); }
+  // Spieler
+  spielerMalen();
+  // Blitze
+  for (const b of L.blitze) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.shadowColor = '#ffe680'; g.shadowBlur = 12; g.beginPath(); b.p.forEach((p, i) => { if (!i) g.moveTo(p.x, p.y); else { const q = b.p[i - 1]; for (let s = 1; s <= 4; s++) { const f = s / 4; g.lineTo(q.x + (p.x - q.x) * f + (s < 4 ? (Math.random() - .5) * 16 : 0), q.y + (p.y - q.y) * f + (s < 4 ? (Math.random() - .5) * 16 : 0)); } } }); g.stroke(); g.shadowBlur = 0; }
+  // Partikel
+  for (const p of L.partikel) { if (p.ring) { g.strokeStyle = p.c; g.globalAlpha = p.l / .35; g.lineWidth = 6; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.stroke(); g.globalAlpha = 1; continue; } g.globalAlpha = Math.min(1, p.l * 3); g.fillStyle = p.c; g.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+  g.globalAlpha = 1;
+  // Schadenszahlen
+  g.font = '10px "Press Start 2P", monospace'; g.textAlign = 'center';
+  for (const z of L.zahlen) { g.globalAlpha = Math.min(1, z.l * 3); g.fillStyle = '#000'; g.fillText(z.t, z.x + 1, z.y + 1); g.fillStyle = z.c; g.fillText(z.t, z.x, z.y); }
+  g.globalAlpha = 1; g.textAlign = 'left';
+  // Pfeil zum Boss
+  g.restore();
+  const boss = L.gegner.find(e => GEGNER[e.art].boss);
+  if (boss) { const bx = (boss.x - kx) * ZOOM, by = (boss.y - ky) * ZOOM; if (bx < 0 || bx > BW || by < 0 || by > BH) { const a = Math.atan2(by - BH / 2, bx - BW / 2), px = BW / 2 + Math.cos(a) * Math.min(BW, BH) * .42, py = BH / 2 + Math.sin(a) * Math.min(BW, BH) * .42; g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#e2453b'; g.beginPath(); g.moveTo(18, 0); g.lineTo(-8, -12); g.lineTo(-8, 12); g.fill(); g.restore(); }
+    const w = Math.min(BW - 40, 420); g.fillStyle = '#000'; g.fillRect((BW - w) / 2 - 3, BH - 46, w + 6, 18); g.fillStyle = '#e2453b'; g.fillRect((BW - w) / 2, BH - 43, w * Math.max(0, boss.hp / boss.maxHp), 12); g.fillStyle = '#fff'; g.font = '9px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillText('DER GROSSE AUSFALL', BW / 2, BH - 52); g.textAlign = 'left'; }
+  // Joystick
+  if (stick.an) { g.globalAlpha = .35; g.fillStyle = '#000'; g.beginPath(); g.arc(stick.ox, stick.oy, 50, 0, 7); g.fill(); g.globalAlpha = .8; g.fillStyle = '#fff'; g.beginPath(); g.arc(stick.ox + stick.x * 46, stick.oy + stick.y * 46, 20, 0, 7); g.fill(); g.globalAlpha = 1; }
+  // Schaden-Vignette
+  if (L.unverwundbar > .3) { g.fillStyle = 'rgba(226,69,59,.18)'; g.fillRect(0, 0, BW, BH); }
+}
+function spielerMalen() {
+  const B = BERUFE[L.beruf], x = L.x, y = L.y, lauf = Math.hypot(L.bx, L.by) > .1 && (stick.an || tasten.w || tasten.a || tasten.s || tasten.d || tasten.arrowup || tasten.arrowdown || tasten.arrowleft || tasten.arrowright), b = lauf ? Math.sin(L.t * 14) * 2 : 0;
+  if (L.unverwundbar > 0 && Math.sin(L.t * 50) > 0) g.globalAlpha = .5;
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 14, 13, 5, 0, 0, 7); g.fill();
+  g.fillStyle = '#2a3a4a'; g.fillRect(x - 7, y + 4 + b, 6, 10); g.fillRect(x + 1, y + 4 - b, 6, 10);
+  g.fillStyle = '#000'; g.fillRect(x - 10, y - 10, 20, 17); g.fillStyle = '#ff7a1a'; g.fillRect(x - 9, y - 9, 18, 15); g.fillStyle = '#ffe680'; g.fillRect(x - 9, y - 3, 18, 3);
+  g.fillStyle = B.farbe; g.fillRect(x - 9, y + 3, 18, 3);
+  g.fillStyle = '#e8b894'; g.fillRect(x - 7, y - 21, 14, 12); g.fillStyle = '#000'; const ax = Math.cos(L.blick) * 2; g.fillRect(x - 4 + ax, y - 17, 2, 3); g.fillRect(x + 2 + ax, y - 17, 2, 3);
+  g.fillStyle = '#fff'; g.fillRect(x - 9, y - 26, 18, 6); g.fillRect(x - 11, y - 21, 22, 2);
+  g.globalAlpha = 1;
+  // Lebensbalken
+  g.fillStyle = '#000'; g.fillRect(x - 18, y + 18, 36, 6); g.fillStyle = L.hp / L.maxHp > .35 ? '#3cc46a' : '#e2453b'; g.fillRect(x - 17, y + 19, 34 * Math.max(0, L.hp / L.maxHp), 4);
+}
+function gegnerMalen(e) {
+  const G = GEGNER[e.art], x = e.x, y = e.y, r = e.r, w = Math.sin(L.t * 8 + e.phase);
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x, y + r * .8, r * .9, r * .35, 0, 0, 7); g.fill();
+  const farbe = e.blink > 0 ? '#fff' : G.farbe;
+  if (e.art === 'rost') { g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r + 1.5, 0, 7); g.fill(); g.fillStyle = farbe; g.beginPath(); g.arc(x, y + w, r, 0, 7); g.fill(); g.fillStyle = '#8a3a1a'; g.fillRect(x - r * .5, y - r * .3, r * .3, r * .3); g.fillRect(x + r * .2, y + r * .1, r * .35, r * .25); }
+  else if (e.art === 'funke') { g.fillStyle = farbe; g.save(); g.translate(x, y); g.rotate(L.t * 9 + e.phase); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.fillRect(-2, -r - 4, 4, r + 4); } g.restore(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * .55, 0, 7); g.fill(); }
+  else if (e.art === 'kabel') { g.strokeStyle = '#000'; g.lineWidth = 7; g.beginPath(); for (let i = 0; i < 9; i++) { const a = i * 1.9 + L.t * .8; g.lineTo(x + Math.cos(a) * r * .9, y + Math.sin(a * 1.3) * r * .9); } g.stroke(); g.strokeStyle = farbe; g.lineWidth = 4; g.stroke(); g.strokeStyle = e.blink > 0 ? '#fff' : '#1f5fb0'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * 2.3 - L.t; g.lineTo(x + Math.cos(a) * r * .7, y + Math.sin(a) * r * .7); } g.stroke(); }
+  else if (e.art === 'staub') { g.fillStyle = farbe; for (let i = 0; i < 5; i++) { const a = i * 1.26 + L.t * .6; g.globalAlpha = .85; g.beginPath(); g.arc(x + Math.cos(a) * r * .45, y + Math.sin(a) * r * .45, r * .6, 0, 7); g.fill(); } g.globalAlpha = 1; }
+  else if (e.art === 'leck') { g.fillStyle = '#000'; g.beginPath(); g.ellipse(x, y, r + 2, r * .8 + 2, 0, 0, 7); g.fill(); g.fillStyle = e.blink > 0 ? '#fff' : '#2a2c30'; g.beginPath(); g.ellipse(x, y, r, r * .8, 0, 0, 7); g.fill(); g.fillStyle = '#5a5f8a'; g.beginPath(); g.ellipse(x - r * .3, y - r * .3, r * .35, r * .15, 0, 0, 7); g.fill(); }
+  else if (e.art === 'boss') { g.save(); g.translate(x, y); g.rotate(L.t * .8); g.fillStyle = '#000'; for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.fillRect(-9, -r - 10, 18, 22); } g.fillStyle = farbe; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.fillRect(-7, -r - 8, 14, 18); } g.fillStyle = '#5a1a14'; g.beginPath(); g.arc(0, 0, r * .35, 0, 7); g.fill(); g.restore(); }
+  if (e.art !== 'boss') { g.fillStyle = '#000'; g.fillRect(x - r * .45 - 1, y - r * .25 - 1, 5, 5); g.fillRect(x + r * .2 - 1, y - r * .25 - 1, 5, 5); g.fillStyle = '#fff'; g.fillRect(x - r * .45, y - r * .25, 3, 3); g.fillRect(x + r * .2, y - r * .25, 3, 3); }
+  else { g.fillStyle = '#fff'; g.fillRect(x - 16, y - 10, 10, 8); g.fillRect(x + 6, y - 10, 10, 8); g.fillStyle = '#000'; g.fillRect(x - 12, y - 8, 4, 4); g.fillRect(x + 10, y - 8, 4, 4); }
+  if (e.hp < e.maxHp && !GEGNER[e.art].boss) { g.fillStyle = '#000'; g.fillRect(x - r, y - r - 8, r * 2, 4); g.fillStyle = '#e2453b'; g.fillRect(x - r, y - r - 8, r * 2 * Math.max(0, e.hp / e.maxHp), 4); }
+}
+
+/* ---------- Spielschleife ---------- */
+let letzt = performance.now();
+function schritt(jetzt) {
+  const dt = Math.min(.05, (jetzt - letzt) / 1000); letzt = jetzt;
+  if (L && (zustand === 'spiel')) {
+    L.t += dt; L.unverwundbar -= dt; L.shake = Math.max(0, L.shake - dt * 2);
+    let mx = stick.x, my = stick.y;
+    if (tasten.a || tasten.arrowleft) mx -= 1; if (tasten.d || tasten.arrowright) mx += 1; if (tasten.w || tasten.arrowup) my -= 1; if (tasten.s || tasten.arrowdown) my += 1;
+    const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
+    if (ml > .1) { L.blick = Math.atan2(my, mx); L.bx = mx; L.by = my; }
+    L.x += mx * L.tempo * dt; L.y += my * L.tempo * dt;
+    if (L.regen) L.hp = Math.min(L.maxHp, L.hp + L.regen * dt);
+    spawner(dt); waffenTick(dt); gegnerTick(dt); sammelTick(dt);
+    for (const p of L.partikel) { if (p.ring) { p.r += (p.rmax - p.r) * dt * 12; p.l -= dt; continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .92; p.vy *= .92; p.l -= dt; }
+    L.partikel = L.partikel.filter(p => p.l > 0); if (L.partikel.length > 600) L.partikel.splice(0, L.partikel.length - 600);
+    for (const z of L.zahlen) { z.y -= dt * 40; z.l -= dt; } L.zahlen = L.zahlen.filter(z => z.l > 0);
+    for (const b of L.blitze) b.l -= dt; L.blitze = L.blitze.filter(b => b.l > 0);
+    if (L.steine.length > 400) { const alt = L.steine.splice(0, L.steine.length - 400); xpPlus(alt.reduce((s, x) => s + x.xp, 0) * .5); }
+    hud();
+    if (L.hp <= 0) { if (L.leben > 0) { L.leben--; L.hp = L.maxHp * .6; L.unverwundbar = 2; banner('💖 ZWEITE CHANCE!'); L.gegner.forEach(e => { if (!GEGNER[e.art].boss && Math.hypot(e.x - L.x, e.y - L.y) < 300) treffen(e, 9999); }); } else spielEnde(false); }
+    if (L.t >= SCHICHT && zustand === 'spiel') spielEnde(true);
+  }
+  if (L) zeichnen(dt);
+  requestAnimationFrame(schritt);
+}
+function hud() {
+  const p = L.xp / L.need; $('#xp i').style.width = (p * 100) + '%'; $('#xp b').textContent = 'LV ' + L.lv;
+  const rest = Math.max(0, SCHICHT - L.t); $('#zeit').textContent = `${String(Math.floor(rest / 60)).padStart(2, '0')}:${String(Math.floor(rest % 60)).padStart(2, '0')}`;
+  $('#zeit').style.color = rest < 30 ? '#ffd21f' : '#fff';
+  $('#kills').textContent = '💥 ' + L.kills; $('#muenzen').textContent = '🪙 ' + L.muenzen;
+}
+
+/* ---------- Ablauf ---------- */
+function start(tages) {
+  const berufId = tages ? ['mech', 'elek', 'mtron', 'bau'][tages.beruf] : SP.beruf;
+  if (tages) seedZufall(tages.seed); else zufallFn = Math.random;
+  neuerLauf(berufId, tages); zustand = 'spiel';
+  ['menu', 'ende', 'lvl', 'pause'].forEach(id => $('#' + id).classList.remove('an'));
+  $('#hud').style.display = 'block'; $('#pauseBtn').style.display = 'block'; waffenHud(); hud();
+  banner(tages ? `TAGESSCHICHT\n${TAGES_MODS[tages.mod].name}` : 'SCHICHTBEGINN!'); fanfare();
+}
+function punkteVon() { return Math.round(L.kills * 10 + L.t * 5 + L.lv * 50 + (L.gewonnen ? 3000 : 0) + (L.bossTot ? 2000 : 0)); }
+function spielEnde(gewonnen) {
+  L.gewonnen = gewonnen; zustand = 'ende'; $('#pauseBtn').style.display = 'none';
+  const punkte = punkteVon(), gier = 1 + shopStufe('gier') * .15;
+  const verdient = Math.round((L.muenzen + L.kills / 8 + L.t / 6 + (gewonnen ? 60 : 0)) * gier * (L.tages ? 1.5 : 1));
+  SP.muenzen += verdient; SP.laeufe++;
+  const neuRekord = !SP.besten.length || punkte > SP.besten[0].punkte;
+  SP.besten.push({ punkte, beruf: L.beruf, kills: L.kills, lv: L.lv, t: Math.round(L.t), gew: gewonnen, datum: heute() }); SP.besten.sort((a, b) => b.punkte - a.punkte); SP.besten = SP.besten.slice(0, 10);
+  if (L.tages) { if (SP.tag !== heute()) { SP.tag = heute(); SP.tagBest = 0; } SP.tagBest = Math.max(SP.tagBest, punkte); }
+  sichern();
+  if (gewonnen) { fanfare(); setTimeout(fanfare, 450); } else ton(200, .8, 'sawtooth', .07, 50);
+  $('#endeBox').innerHTML = `<h1>${gewonnen ? '🎉 <span>FEIERABEND!</span>' : '💥 <span>SCHICHTENDE</span>'}</h1>
+  <p class="mitte">${gewonnen ? 'Du hast die ganze Schicht überstanden und das Werk gerettet!' : `Die Störungen haben Dich nach ${Math.floor(L.t / 60)}:${String(Math.floor(L.t % 60)).padStart(2, '0')} erwischt.`}</p>
+  <div class="stat"><div>PUNKTE<b>${punkte.toLocaleString('de-DE')}</b></div><div>MÜNZEN<b>+${verdient} 🪙</b></div><div>STÖRUNGEN<b>${L.kills}</b></div><div>LEVEL<b>${L.lv}</b></div></div>
+  ${neuRekord ? '<p class="mitte" style="color:var(--lime)">🏆 NEUER PERSÖNLICHER REKORD!</p>' : ''}
+  <div id="eintrag">${ONLINE.an ? `<h3>IN DIE BESTENLISTE</h3><div class="reihe"><input id="name" maxlength="12" placeholder="DEIN NAME" value="${SP.name || ''}"><button class="knopf cyan klein" style="margin:0;flex:.5" id="senden">OK</button></div>` : ''}</div>
+  <div id="liste"></div>
+  <div class="reihe"><button class="knopf" id="nochmal">NOCHMAL ▶</button><button class="knopf grau" id="zumMenu">MENÜ</button></div>
+  <p class="fein">Tipp: Münzen in der Werkstatt ausgeben, dann wirst Du stärker!</p>`;
+  $('#ende').classList.add('an'); $('#hud').style.display = 'none';
+  $('#nochmal').onclick = () => start(L.tages ? tagesSchicht() : null); $('#zumMenu').onclick = menu;
+  const sb = $('#senden'); if (sb) sb.onclick = async () => { const n = ONLINE.sauber($('#name').value); SP.name = n; sichern(); sb.disabled = true; sb.textContent = '…';
+    try { await ONLINE.eintragen({ name: n, punkte, kills: L.kills, level: L.lv, zeit: L.t, beruf: Object.keys(BERUFE).indexOf(L.beruf) }); $('#eintrag').innerHTML = '<p class="mitte" style="color:var(--lime)">✔ Eingetragen!</p>'; bestenliste($('#liste'), n, punkte); }
+    catch (e) { $('#eintrag').innerHTML = '<p class="mitte">Bestenliste gerade nicht erreichbar. Dein Ergebnis ist lokal gespeichert.</p>'; } };
+}
+async function bestenliste(el, ichName, ichPunkte) {
+  el.innerHTML = '<p class="fein">Bestenliste lädt …</p>';
+  try { const l = await ONLINE.laden(15); if (!l.length) { el.innerHTML = '<p class="fein">Noch keine Einträge. Sei die/der Erste!</p>'; return; }
+    el.innerHTML = `<h3>🏆 BESTENLISTE</h3><table class="liste">${l.map((e, i) => `<tr class="${e.name === ichName && e.punkte === ichPunkte ? 'ich' : ''}"><td>${i + 1}.</td><td>${e.name} ${Object.values(BERUFE)[e.sterne] ? Object.values(BERUFE)[e.sterne].ic : ''}</td><td>${e.punkte.toLocaleString('de-DE')}</td></tr>`).join('')}</table>`; }
+  catch (e) { el.innerHTML = `<h3>DEINE BESTEN</h3><table class="liste">${SP.besten.slice(0, 5).map((e, i) => `<tr><td>${i + 1}.</td><td>${BERUFE[e.beruf].ic} LV ${e.lv}</td><td>${e.punkte.toLocaleString('de-DE')}</td></tr>`).join('')}</table>`; }
+}
+function tagesSchicht() { const t = heute(), s = [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 17); return { seed: s, mod: s % TAGES_MODS.length, beruf: (s >>> 4) % 4 }; }
+function pauseUmschalten() {
+  if (zustand === 'spiel') { zustand = 'pause'; $('#pauseBox').innerHTML = `<h2>❚❚ PAUSE</h2><p class="mitte">Werkzeuge:</p><p class="mitte">${Object.entries(L.waffen).map(([id, w]) => `<span class="tag">${WAFFEN[id].ic} ${WAFFEN[id].name} ${w.lv}</span>`).join('')}</p><button class="knopf" id="weiter">WEITER ▶</button><button class="knopf grau" id="tonP">${SP.ton ? '🔊 TON AN' : '🔇 TON AUS'}</button><button class="knopf grau" id="aufgeben">SCHICHT BEENDEN</button>`; $('#pause').classList.add('an');
+    $('#weiter').onclick = pauseUmschalten; $('#tonP').onclick = () => { SP.ton = !SP.ton; sichern(); $('#tonP').textContent = SP.ton ? '🔊 TON AN' : '🔇 TON AUS'; }; $('#aufgeben').onclick = () => { $('#pause').classList.remove('an'); spielEnde(false); }; }
+  else if (zustand === 'pause') { zustand = 'spiel'; $('#pause').classList.remove('an'); letzt = performance.now(); }
+}
+$('#pauseBtn').onclick = pauseUmschalten;
+document.addEventListener('visibilitychange', () => { if (document.hidden && zustand === 'spiel') pauseUmschalten(); });
+
+/* ---------- Menü ---------- */
+let menuTab = 'start';
+function menu() {
+  zustand = 'menu'; ['ende', 'lvl', 'pause'].forEach(id => $('#' + id).classList.remove('an')); $('#hud').style.display = 'none'; $('#pauseBtn').style.display = 'none';
+  if (!L) { neuerLauf(SP.beruf, null); for (let i = 0; i < 25; i++) spawn(['rost', 'funke', 'staub', 'kabel'][i % 4]); }
+  const B = $('#menuBox'); const ts = tagesSchicht(), tm = TAGES_MODS[ts.mod], tb = Object.values(BERUFE)[ts.beruf];
+  const tabs = `<div class="reihe" style="margin-bottom:10px">${[['start', '▶ SPIELEN'], ['werkstatt', '🧰 WERKSTATT'], ['liste', '🏆 BESTE']].map(([k, t]) => `<button class="knopf klein ${menuTab === k ? '' : 'grau'}" style="margin:0" data-mt="${k}">${t}</button>`).join('')}</div>`;
+  let html = `<h1>SCHICHT-<span>SURVIVOR</span></h1><p class="mitte" style="margin-top:0">Überlebe 5 Minuten im Kalkwerk. Deine Werkzeuge greifen automatisch an, Du musst nur laufen!</p><p class="mitte"><span class="chip">🪙 ${SP.muenzen}</span></p>` + tabs;
+  if (menuTab === 'start') {
+    html += `<h3>WÄHL DEINEN AUSBILDUNGSBERUF</h3><div class="berufe">${Object.entries(BERUFE).map(([id, b]) => { const frei = SP.berufe[id];
+      return `<button class="beruf ${SP.beruf === id ? 'an' : ''}" data-b="${id}"><div class="ic">${b.ic}</div><b>${b.name}</b><small>Start: ${WAFFEN[b.waffe].name}<br>${b.bonus}</small>${frei ? '' : `<div class="zu">🔒<span>${b.preis} 🪙</span><span>FREISCHALTEN</span></div>`}</button>`; }).join('')}</div>
+    <button class="knopf" id="los">SCHICHT STARTEN ▶</button>
+    <div style="margin-top:14px;background:#0a2f54;padding:10px;box-shadow:0 0 0 3px #000"><h3 style="margin-top:0">📅 TAGESSCHICHT · ${tm.name}</h3><p>${tm.text} Heute für alle gleich, mit <b>${tb.ic} ${tb.name}</b>. Münzen x1,5!${SP.tag === heute() ? ` Dein Bestes heute: <b>${SP.tagBest.toLocaleString('de-DE')}</b>` : ''}</p><button class="knopf cyan klein" id="tages">TAGESSCHICHT SPIELEN</button></div>
+    <p class="fein">Steuerung: Am Handy irgendwo hinwischen und halten. Am PC WASD oder Pfeiltasten. P = Pause.<br><a href="../">← Alle Spiele</a> · <a href="https://www.schaeferkalk.de/de/karriere" target="_blank" rel="noopener">Echte Ausbildung</a></p>`;
+  } else if (menuTab === 'werkstatt') {
+    html += `<h3>DAUERHAFTE UPGRADES</h3><div class="shop">${SHOP.map(w => { const st = shopStufe(w.id), voll = st >= w.max, p = w.preis[st];
+      return `<div class="ware"><div class="ic">${w.ic}</div><div><b>${w.name} ${'■'.repeat(st)}${'□'.repeat(w.max - st)}</b><small>${w.text}</small></div><button data-s="${w.id}" ${voll || SP.muenzen < p ? 'disabled' : ''}>${voll ? 'MAX' : p + ' 🪙'}</button></div>`; }).join('')}</div>`;
+  } else {
+    html += `<div id="mliste"></div><h3>DEINE BESTEN</h3>${SP.besten.length ? `<table class="liste">${SP.besten.slice(0, 5).map((e, i) => `<tr><td>${i + 1}.</td><td>${BERUFE[e.beruf].ic} LV ${e.lv} · ${e.kills} 💥${e.gew ? ' 🎉' : ''}</td><td>${e.punkte.toLocaleString('de-DE')}</td></tr>`).join('')}</table>` : '<p class="fein">Noch keine Schicht gespielt.</p>'}`;
+  }
+  B.innerHTML = html; $('#menu').classList.add('an');
+  B.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { menuTab = b.dataset.mt; ton(700, .03); menu(); });
+  B.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const id = b.dataset.b, be = BERUFE[id];
+    if (!SP.berufe[id]) { if (SP.muenzen < be.preis) { ton(150, .2, 'sawtooth', .04); return; } SP.muenzen -= be.preis; SP.berufe[id] = true; fanfare(); }
+    SP.beruf = id; sichern(); ton(800, .04); menu(); });
+  B.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const w = SHOP.find(x => x.id === b.dataset.s), st = shopStufe(w.id); if (st >= w.max || SP.muenzen < w.preis[st]) return; SP.muenzen -= w.preis[st]; SP.shop[w.id] = st + 1; sichern(); fanfare(); menu(); });
+  const los = $('#los'); if (los) los.onclick = () => start(null);
+  const tg = $('#tages'); if (tg) tg.onclick = () => start(tagesSchicht());
+  const ml = $('#mliste'); if (ml) bestenliste(ml);
+}
+menu();
+requestAnimationFrame(schritt);
+window.__survivor = { get L() { return L; }, get SP() { return SP; }, get zustand() { return zustand; }, start, xpPlus: n => xpPlus(n), zeit: s => { L.t = s; }, unsterblich: () => { L.hp = 1e9; L.maxHp = 1e9; } };
+</script>
+</body></html>

@@ -1681,7 +1681,7 @@ function titel() {
     ${tastenHilfe}
     <div class="reihe"><button class="knopf gross" data-akt="start" data-enter>Schicht starten <span class="kbd">Enter</span></button></div>
     <div class="reihe klein"><button class="knopf zweit" data-akt="ausbildung">Ausbildung</button><button class="knopf zweit" data-akt="beste">Bestenliste</button><button class="knopf zweit" data-akt="ton">${Snd.an ? 'Ton an' : 'Ton aus'}</button></div>
-    ${imPaket ? '<p class="fein"><a href="../spiel1/">← Spiel 1: Steh auf Kalk</a> · <a href="../">Alle Spiele</a></p>' : ''}
+    ${imPaket ? '<p class="fein"><a href="../">← Alle Spiele</a></p>' : ''}
     <p class="hinweis">Inoffizieller Fan-Nachbau. Infos zur echten Ausbildung: <a href="${KARRIERE}" target="_blank" rel="noopener">schaeferkalk.de/karriere</a></p>`, 'titel');
 }
 function start(sohle = +(Q.get('sohle') || 1), direkt = false) {

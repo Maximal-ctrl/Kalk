@@ -1,8 +1,8 @@
--- Gemeinsame Bestenliste für Spiel 1 (spiel1) und Spiel 2 (spiel2)
+-- Gemeinsame Bestenliste für alle Spiele (spiel2 Kalkstapel, spiel3 VR, spiel5 Schicht-Survivor)
 -- In Supabase: SQL Editor öffnen, alles einfügen, „Run“.
 create table if not exists public.bestenliste (
   id bigint generated always as identity primary key,
-  spiel text not null check (spiel in ('spiel1', 'spiel2', 'spiel3')),
+  spiel text not null check (spiel in ('spiel1', 'spiel2', 'spiel3', 'spiel4', 'spiel5')),
   name text not null check (char_length(name) between 1 and 12),
   punkte integer not null check (punkte between 0 and 50000000),
   lkw integer not null default 0 check (lkw between 0 and 10000),
@@ -18,3 +18,7 @@ drop policy if exists "lesen" on public.bestenliste;
 create policy "lesen" on public.bestenliste for select to anon using (true);
 drop policy if exists "eintragen" on public.bestenliste;
 create policy "eintragen" on public.bestenliste for insert to anon with check (true);
+
+-- NUR FÜR EINE SCHON BESTEHENDE TABELLE: neue Spiele (spiel4, spiel5) erlauben
+alter table public.bestenliste drop constraint if exists bestenliste_spiel_check;
+alter table public.bestenliste add constraint bestenliste_spiel_check check (spiel in ('spiel1', 'spiel2', 'spiel3', 'spiel4', 'spiel5'));

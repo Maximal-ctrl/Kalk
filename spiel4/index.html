@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#06223f">
+<title>Kalkwerk-Tycoon · Schaefer Kalk Spiele</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--nacht:#06223f;--nacht2:#0a2f54;--cyan:#70ceec;--gelb:#ffd21f;--lime:#c9e04a;--rot:#e2453b;--gruen:#3cc46a;--text:#f4f2ec;--grau:#7f9ab3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#041a31;color:var(--text);font-family:"Jersey 15",system-ui,sans-serif;font-size:18px;overscroll-behavior:none}
+body{display:flex;justify-content:center;min-height:100vh}
+#app{width:min(100%,560px);min-height:100vh;display:flex;flex-direction:column;background:var(--nacht);box-shadow:0 0 0 3px #000;position:relative}
+.px{font-family:"Press Start 2P",ui-monospace,monospace}
+header{position:sticky;top:0;z-index:20;background:var(--nacht);padding:8px 12px 6px;box-shadow:0 3px 0 #000}
+.geld{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#geld{font-family:"Press Start 2P",monospace;font-size:clamp(18px,5.4vw,26px);color:var(--gelb);text-shadow:3px 3px 0 #000;transition:transform .08s}
+#geld.puls{transform:scale(1.07)}
+#rate{color:var(--cyan);font-size:18px}
+.kopfzeile{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;font-size:16px;color:#b9cde0}
+.chip{background:#000;padding:3px 8px;border-radius:2px;white-space:nowrap}
+.chip b{color:var(--gelb);font-weight:400}
+.chip.kr b{color:#9be7ff}
+#boost{color:var(--lime);display:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent}
+#szene{display:block;width:100%;image-rendering:pixelated;cursor:pointer;touch-action:manipulation;background:#7fc7e8}
+.leiste{display:flex;gap:6px;padding:8px 10px;align-items:center;background:#05203b}
+.leiste .mal{font-family:"Press Start 2P",monospace;font-size:10px;background:#0e3a63;padding:9px 8px;box-shadow:0 0 0 2px #000}
+.leiste .mal.an{background:var(--cyan);color:#033f73}
+.leiste .tipp{margin-left:auto;color:var(--grau);font-size:15px}
+main{flex:1;padding:8px 10px 96px}
+.station{display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:center;background:var(--nacht2);margin-bottom:8px;padding:8px;box-shadow:0 0 0 3px #000;position:relative;transition:transform .08s}
+.station.gesperrt{opacity:.92}
+.station .ic{width:56px;height:56px;display:flex;align-items:center;justify-content:center;font-size:30px;background:#06223f;box-shadow:inset 0 0 0 2px #0e3a63;position:relative;cursor:pointer}
+.station .ic .lv{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font-family:"Press Start 2P",monospace;font-size:9px;background:#000;padding:2px 4px;color:var(--gelb);white-space:nowrap}
+.station .mitte{min-width:0}
+.station .nm{display:flex;justify-content:space-between;gap:6px;font-size:17px}
+.station .nm span{color:var(--grau);font-size:15px;white-space:nowrap}
+.balken{height:22px;background:#000;position:relative;margin:4px 0;cursor:pointer;overflow:hidden}
+.balken i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#5fe08a,#2aa456);width:0}
+.balken i.schnell{background:repeating-linear-gradient(90deg,#5fe08a 0 10px,#3cc46a 10px 20px);width:100%!important;animation:lauf .4s linear infinite}
+@keyframes lauf{to{background-position:20px 0}}
+.balken b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:400;font-size:16px;text-shadow:1px 1px 0 #000}
+.ms{height:4px;background:#0e3a63;position:relative}.ms i{position:absolute;left:0;top:0;bottom:0;background:var(--gelb)}
+.station .info{font-size:14px;color:var(--grau);display:flex;justify-content:space-between;margin-top:2px}
+.kauf{min-width:92px;padding:8px 6px;background:#2b4d6e;box-shadow:0 0 0 3px #000,0 4px 0 3px #00000088;text-align:center;line-height:1.1}
+.kauf small{display:block;font-family:"Press Start 2P",monospace;font-size:8px;color:#b9cde0;margin-bottom:4px}
+.kauf.ok{background:var(--gelb);color:#1d1d1b}.kauf.ok small{color:#5a4a00}
+.kauf.ok:active{transform:translateY(3px);box-shadow:0 0 0 3px #000}
+.kauf:disabled{cursor:default}
+.station .stoer{position:absolute;right:-4px;top:-10px;background:var(--rot);color:#fff;font-family:"Press Start 2P",monospace;font-size:9px;padding:6px 8px;box-shadow:0 0 0 2px #000;animation:wackel .5s infinite;cursor:pointer;z-index:2}
+@keyframes wackel{50%{transform:rotate(-4deg) scale(1.06)}}
+.station .neu{position:absolute;inset:0;background:rgba(6,34,63,.88);display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.station .neu .kauf{min-width:180px}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,560px);display:grid;grid-template-columns:repeat(5,1fr);background:#041a31;box-shadow:0 -3px 0 #000;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+nav button{padding:8px 2px 10px;font-size:14px;color:#9fb6cc;position:relative}
+nav button span{display:block;font-size:22px;line-height:1.1}
+nav button.an{color:var(--gelb);background:#06223f}
+nav .punkt{position:absolute;top:6px;right:22%;width:11px;height:11px;background:var(--rot);border-radius:50%;box-shadow:0 0 0 2px #000;display:none}
+nav .punkt.an{display:block}
+.karte{background:var(--nacht2);box-shadow:0 0 0 3px #000;padding:10px;margin-bottom:10px}
+.karte h3{font-family:"Press Start 2P",monospace;font-size:11px;margin:0 0 6px;color:var(--cyan);line-height:1.5}
+.karte p{margin:4px 0;color:#c9d7e4;font-size:16px;line-height:1.25}
+.zeile{display:flex;align-items:center;gap:10px}
+.zeile .ic{font-size:30px;width:44px;text-align:center}
+.zeile .txt{flex:1;min-width:0}
+.titel{font-family:"Press Start 2P",monospace;font-size:12px;color:var(--gelb);margin:6px 0 10px;line-height:1.5}
+.fort{height:10px;background:#000;margin:6px 0}.fort i{display:block;height:100%;background:var(--lime)}
+.fertig{color:var(--lime)}
+.abgeholt{opacity:.5}
+#schwebe{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+.zahl{position:absolute;font-family:"Press Start 2P",monospace;font-size:12px;color:var(--gelb);text-shadow:2px 2px 0 #000;animation:hoch 1s ease-out forwards;white-space:nowrap}
+.zahl.gross{font-size:18px;color:#fff}
+@keyframes hoch{to{transform:translateY(-60px);opacity:0}}
+.muenze{position:absolute;width:14px;height:14px;background:var(--gelb);border-radius:50%;box-shadow:0 0 0 2px #8a6a00 inset,0 0 0 2px #000;transition:transform .7s cubic-bezier(.5,-0.3,.7,1),opacity .7s}
+#modal{position:fixed;inset:0;background:rgba(2,12,24,.82);z-index:60;display:none;align-items:center;justify-content:center;padding:16px}
+#modal.an{display:flex}
+#modal .box{width:min(100%,460px);background:var(--nacht);box-shadow:0 0 0 4px #000,0 0 0 7px var(--cyan),0 12px 0 7px #000;padding:18px;animation:pop .25s cubic-bezier(.3,1.6,.5,1);max-height:90vh;overflow:auto}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+#modal h2{font-family:"Press Start 2P",monospace;font-size:14px;color:var(--gelb);margin:0 0 12px;line-height:1.5;text-align:center}
+#modal p{text-align:center;color:#c9d7e4;line-height:1.3}
+#modal .gr{font-family:"Press Start 2P",monospace;font-size:20px;color:var(--gelb);text-align:center;margin:10px 0;text-shadow:3px 3px 0 #000}
+.knopf{display:block;width:100%;padding:13px;margin-top:10px;font-family:"Press Start 2P",monospace;font-size:11px;background:var(--cyan);color:#033f73;box-shadow:0 0 0 3px #000,0 5px 0 3px #00000088}
+.knopf.gelb{background:var(--gelb);color:#1d1d1b}.knopf.grau{background:#2b4d6e;color:#c9d7e4}.knopf.gruen{background:var(--gruen);color:#062}
+.knopf:active{transform:translateY(3px)}
+.knopf:disabled{opacity:.45}
+.tage{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:10px 0}
+.tage div{background:#0e3a63;text-align:center;padding:6px 2px;font-size:13px;box-shadow:0 0 0 2px #000}
+.tage div b{display:block;font-family:"Press Start 2P",monospace;font-size:9px;color:#9be7ff;font-weight:400;margin-top:4px}
+.tage div.heute{background:var(--gelb);color:#1d1d1b;animation:wackel 1s infinite}.tage div.heute b{color:#1d1d1b}
+.tage div.weg{background:#1f6a3a}
+.quiz button{display:block;width:100%;text-align:left;padding:10px;margin:6px 0;background:#0e3a63;box-shadow:0 0 0 2px #000;font-size:17px}
+.quiz button.r{background:var(--gruen)}.quiz button.f{background:var(--rot)}
+.azubi{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:start}
+.azubi .bild{width:62px;height:62px;background:#06223f;display:flex;align-items:center;justify-content:center;font-size:36px;box-shadow:inset 0 0 0 2px #0e3a63}
+.azubi .bild.da{box-shadow:inset 0 0 0 3px var(--lime)}
+.tag{display:inline-block;font-family:"Press Start 2P",monospace;font-size:8px;background:#000;color:var(--lime);padding:4px 6px;margin:2px 4px 2px 0}
+.toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:var(--gelb);color:#1d1d1b;padding:10px 14px;box-shadow:0 0 0 3px #000;z-index:70;font-size:17px;animation:toast 2.6s forwards;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+@keyframes toast{0%{transform:translate(-50%,-30px);opacity:0}10%,85%{transform:translate(-50%,0);opacity:1}100%{opacity:0}}
+.leer{color:var(--grau);text-align:center;padding:20px}
+a{color:#b4e8f7}
+</style></head><body>
+<div id="app">
+<header>
+  <div class="geld"><span id="geld" class="px">0 €</span><span id="rate">0 €/s</span></div>
+  <div class="kopfzeile">
+    <span class="chip" title="Meisterbriefe: dauerhaft +2 % Gewinn je Brief">📜 <b id="briefe">0</b></span>
+    <span class="chip kr" title="Kalk-Kristalle für Turbos">💎 <b id="kristalle">0</b></span>
+    <span class="chip" id="boost">⚡ x2</span>
+    <button class="chip" id="tonBtn" title="Ton an/aus">🔊</button>
+  </div>
+</header>
+<canvas id="szene" width="320" height="150"></canvas>
+<div class="leiste">
+  <button class="mal an" data-m="1">x1</button><button class="mal" data-m="10">x10</button><button class="mal" data-m="100">x100</button><button class="mal" data-m="max">MAX</button>
+  <span class="tipp" id="tippHinweis">Tipp auf den Steinbruch! ⛏</span>
+</div>
+<main id="inhalt"></main>
+<nav>
+  <button data-t="werk" class="an"><span>🏭</span>Werk</button>
+  <button data-t="azubis"><span>👷</span>Azubis<i class="punkt" id="pAzubis"></i></button>
+  <button data-t="ausbau"><span>🔧</span>Ausbau<i class="punkt" id="pAusbau"></i></button>
+  <button data-t="aufgaben"><span>📋</span>Aufgaben<i class="punkt" id="pAufgaben"></i></button>
+  <button data-t="neu"><span>📜</span>Neues Werk<i class="punkt" id="pNeu"></i></button>
+</nav>
+</div>
+<div id="schwebe"></div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+<script>
+'use strict';
+/* =====================================================================
+   KALKWERK-TYCOON · Idle-Spiel
+   Kreislauf: tippen → verdienen → Stufen kaufen → Azubis automatisieren
+   → Meilensteine (Tempo x2) → Ausbau (x3) → Neues Werk (Meisterbriefe)
+   Bindung: Offline-Ertrag + Quiz-Verdopplung, Tagesbonus mit Serie,
+   3 Tagesaufgaben, goldener Kalk-LKW, Störungen, Erfolge, Turbos
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const SPEICHER = 'kalkwerk-tycoon-v1';
+const OFFLINE_MAX = 8 * 3600;
+
+/* ---------- Zahlen ---------- */
+const NAMEN = ['', ' Tsd', ' Mio', ' Mrd', ' Bio', ' Brd', ' Trio', ' Trd', ' Quad', ' Qrd', ' Quin', ' Qnd'];
+function zahl(n, ganz) {
+  if (!isFinite(n)) return '∞';
+  if (n < 1000) return ganz || n >= 100 || Number.isInteger(n) ? Math.floor(n).toLocaleString('de-DE') : n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  const e = Math.floor(Math.log10(n) / 3);
+  if (e < NAMEN.length) { const w = n / Math.pow(1000, e); return w.toLocaleString('de-DE', { maximumFractionDigits: w < 10 ? 2 : w < 100 ? 1 : 0 }) + NAMEN[e]; }
+  return n.toExponential(2).replace('.', ',');
+}
+const euro = n => zahl(n) + ' €';
+function dauer(s) { if (s < 60) return s.toFixed(s < 10 ? 1 : 0).replace('.', ',') + ' s'; if (s < 3600) return Math.floor(s / 60) + ' min ' + Math.floor(s % 60) + ' s'; return Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min'; }
+
+/* ---------- Spieldaten ---------- */
+const STATIONEN = [
+  { id: 'bruch', name: 'Steinbruch', ic: '⛏', kosten: 4, faktor: 1.07, ertrag: 1, zeit: .6, azubi: 1000,
+    beruf: 'Baugeräteführer/-in', bild: '👷', jahre: '3 Jahre', text: 'Fährt Bagger, Radlader und große Muldenkipper, wartet die Maschinen und bringt den Kalkstein aus dem Steinbruch.' },
+  { id: 'brecher', name: 'Brecher', ic: '🪨', kosten: 60, faktor: 1.15, ertrag: 60, zeit: 3, azubi: 15000,
+    beruf: 'Aufbereitungsmechaniker/-in', bild: '🧑‍🔧', jahre: '3 Jahre', text: 'Steuert Brech- und Siebanlagen, sorgt für die richtige Körnung und hält die Anlagen sauber am Laufen.' },
+  { id: 'band', name: 'Förderband', ic: '➰', kosten: 720, faktor: 1.14, ertrag: 540, zeit: 6, azubi: 100000,
+    beruf: 'Elektroniker/-in für Betriebstechnik', bild: '👩‍🔧', jahre: '3,5 Jahre', text: 'Verdrahtet Motoren und Schaltschränke, programmiert Steuerungen (SPS) und findet Fehler in der Elektrik.' },
+  { id: 'ofen', name: 'Kalkofen', ic: '🔥', kosten: 8640, faktor: 1.13, ertrag: 4320, zeit: 12, azubi: 500000,
+    beruf: 'Mechatroniker/-in', bild: '🧑‍🏭', jahre: '3,5 Jahre', text: 'Mechanik, Elektrik und Steuerung in einem: hält komplexe Anlagen wie den Kalkofen in Schuss.' },
+  { id: 'muehle', name: 'Kalkmühle', ic: '⚙', kosten: 103680, faktor: 1.12, ertrag: 51840, zeit: 24, azubi: 1200000,
+    beruf: 'Industriemechaniker/-in', bild: '👨‍🔧', jahre: '3,5 Jahre', text: 'Baut, wartet und repariert Maschinen: Lager tauschen, schweißen, feilen, Getriebe instand setzen.' },
+  { id: 'verladung', name: 'Verladung', ic: '🚚', kosten: 1244160, faktor: 1.11, ertrag: 622080, zeit: 96, azubi: 10000000,
+    beruf: 'Industriekaufmann/-frau', bild: '🧑‍💼', jahre: '3 Jahre', text: 'Plant Aufträge, Einkauf und Versand, spricht mit Kunden und sorgt dafür, dass der Kalk pünktlich ankommt.' }
+];
+const MEILEN = [10, 25, 50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
+const QUIZ = [
+  { f: 'Woraus besteht Kalkstein hauptsächlich?', a: ['Calciumcarbonat', 'Quarz', 'Eisenoxid'], r: 0 },
+  { f: 'Was entsteht beim Brennen von Kalkstein im Kalkofen?', a: ['Branntkalk', 'Zement', 'Glas'], r: 0 },
+  { f: 'Wie heißt Branntkalk chemisch?', a: ['Calciumoxid', 'Natriumchlorid', 'Calciumsulfat'], r: 0 },
+  { f: 'Was entsteht, wenn man Branntkalk mit Wasser löscht?', a: ['Kalkhydrat (Löschkalk)', 'Kalkstein', 'Kohlenstoff'], r: 0 },
+  { f: 'Welches Gas entweicht beim Brennen von Kalkstein?', a: ['Kohlendioxid (CO₂)', 'Sauerstoff', 'Wasserstoff'], r: 0 },
+  { f: 'Wie lange dauert die Ausbildung zum Elektroniker für Betriebstechnik normalerweise?', a: ['3,5 Jahre', '1 Jahr', '6 Jahre'], r: 0 },
+  { f: 'Wofür wird Kalk unter anderem eingesetzt?', a: ['Stahlherstellung und Wasseraufbereitung', 'Nur für Tafelkreide', 'Als Treibstoff'], r: 0 },
+  { f: 'Was macht eine SPS in einer Anlage?', a: ['Sie steuert Motoren und Abläufe', 'Sie misst nur die Temperatur', 'Sie zählt das Geld'], r: 0 },
+  { f: 'Welche Sicherheitsregel gilt vor Arbeiten an elektrischen Anlagen zuerst?', a: ['Freischalten', 'Erden', 'Abdecken'], r: 0 },
+  { f: 'Wozu dient ein Brecher im Kalkwerk?', a: ['Steine zerkleinern', 'Kalk brennen', 'LKW beladen'], r: 0 },
+  { f: 'Wo wird der Kalkstein gewonnen?', a: ['Im Steinbruch', 'Im Meer', 'In der Mühle'], r: 0 },
+  { f: 'Was bedeutet „Azubi“?', a: ['Auszubildende/-r', 'Außendienst-Bilanz', 'Automatischer Zubringer'], r: 0 }
+];
+function ausbauListe() {
+  const L = [];
+  STATIONEN.forEach((s, i) => { for (let k = 0; k < 5; k++) L.push({ id: `${s.id}${k}`, st: i, mult: 3, kosten: s.kosten * 1000 * Math.pow(60, k) * (i + 1), name: [`Größere Schaufel`, `Neue Brechbacken`, `Breiterer Gurt`, `Bessere Brenner`, `Härtere Mahlkugeln`, `Zweite Waage`][i] + ` ${['I', 'II', 'III', 'IV', 'V'][k]}`, text: `${s.name}: Gewinn x3` }); });
+  [1e9, 1e12, 1e15, 1e18, 1e21, 1e24].forEach((k, i) => L.push({ id: `alle${i}`, st: -1, mult: 3, kosten: k, name: `Werksoptimierung ${i + 1}`, text: 'Alle Stationen: Gewinn x3' }));
+  return L.sort((a, b) => a.kosten - b.kosten);
+}
+const AUSBAU = ausbauListe();
+const ERFOLGE = [
+  ...[1e3, 1e6, 1e9, 1e12, 1e15, 1e18].map((n, i) => ({ id: 'geld' + i, name: `${zahl(n)} € verdient`, ic: '💰', test: S => S.gesamt >= n })),
+  ...[25, 100, 250].map(n => ({ id: 'lv' + n, name: `Alle Stationen auf Stufe ${n}`, ic: '🏗', test: S => S.st.every(x => x.lv >= n) })),
+  { id: 'azubi1', name: 'Erste/n Azubi eingestellt', ic: '👷', test: S => S.st.some(x => x.azubi) },
+  { id: 'azubiAlle', name: 'Alle 6 Ausbildungsberufe besetzt', ic: '🎓', test: S => S.st.every(x => x.azubi) },
+  { id: 'lkw1', name: 'Goldenen LKW erwischt', ic: '🚛', test: S => S.statLkw >= 1 },
+  { id: 'lkw25', name: '25 goldene LKW', ic: '🏆', test: S => S.statLkw >= 25 },
+  { id: 'stoer10', name: '10 Störungen behoben', ic: '🛠', test: S => S.statStoer >= 10 },
+  { id: 'tipp1000', name: '1.000 Sprengungen', ic: '💥', test: S => S.statTipp >= 1000 },
+  { id: 'werk2', name: 'Zweites Werk eröffnet', ic: '📜', test: S => S.werke >= 2 },
+  { id: 'werk5', name: 'Fünf Werke eröffnet', ic: '🏰', test: S => S.werke >= 5 },
+  { id: 'serie7', name: '7 Tage am Stück gespielt', ic: '📅', test: S => S.serie >= 7 },
+  { id: 'quiz10', name: '10 Quizfragen richtig', ic: '🧠', test: S => S.statQuiz >= 10 }
+];
+
+/* ---------- Zustand ---------- */
+function neuerZustand() {
+  return { geld: 0, gesamt: 0, gesamtLauf: 0, briefe: 0, kristalle: 3, werke: 1, st: STATIONEN.map((s, i) => ({ lv: i === 0 ? 1 : 0, azubi: false, prog: 0, laeuft: false, stoer: false })),
+    ausbau: {}, erfolge: {}, zeit: Date.now(), turboBis: 0, rushBis: 0, rushMult: 1, statLkw: 0, statStoer: 0, statTipp: 0, statQuiz: 0, statKauf: 0,
+    tag: '', serie: 0, bonusTag: '', aufgaben: null, ton: true, tutorial: 0 };
+}
+let S = neuerZustand();
+try { const g = JSON.parse(localStorage.getItem(SPEICHER)); if (g && g.st) { S = Object.assign(neuerZustand(), g); S.st = STATIONEN.map((x, i) => Object.assign({ lv: 0, azubi: false, prog: 0, laeuft: false, stoer: false }, g.st[i] || {})); } } catch (e) {}
+function speichern() { S.zeit = Date.now(); try { localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- Berechnungen ---------- */
+const briefBonus = () => 1 + S.briefe * .02;
+function ausbauMult(i) { let m = 1; for (const a of AUSBAU) if (S.ausbau[a.id] && (a.st === i || a.st === -1)) m *= a.mult; return m; }
+function tempo(i) { const lv = S.st[i].lv; let f = 1; for (const m of MEILEN) if (lv >= m) f *= 2; return f; }
+function zyklus(i) { return STATIONEN[i].zeit / tempo(i); }
+function ertragProZyklus(i) { const now = Date.now(); return STATIONEN[i].ertrag * S.st[i].lv * ausbauMult(i) * briefBonus() * (now < S.turboBis ? 2 : 1) * (now < S.rushBis ? S.rushMult : 1); }
+function rateGesamt() { let r = 0; S.st.forEach((s, i) => { if (s.lv > 0 && s.azubi && !s.stoer) r += ertragProZyklus(i) / zyklus(i); }); return r; }
+function kosten(i, n) { const s = STATIONEN[i], lv = S.st[i].lv, f = s.faktor; return s.kosten * Math.pow(f, lv) * (Math.pow(f, n) - 1) / (f - 1); }
+function maxKaufbar(i) { const s = STATIONEN[i], lv = S.st[i].lv, f = s.faktor, c0 = s.kosten * Math.pow(f, lv); return Math.max(0, Math.floor(Math.log(S.geld * (f - 1) / c0 + 1) / Math.log(f))); }
+let kaufModus = 1;
+function kaufAnzahl(i) { if (kaufModus === 'max') return Math.max(1, maxKaufbar(i)); return kaufModus; }
+function naechsterMeilenstein(lv) { return MEILEN.find(m => m > lv) || null; }
+function briefeMoeglich() { return Math.floor(Math.sqrt(S.gesamtLauf / 1e6)); }
+function freigeschaltet(i) { return i === 0 || S.st[i - 1].lv > 0; }
+
+/* ---------- Ton ---------- */
+let AC = null;
+function ton(f, d = .08, typ = 'square', vol = .05, gleit) {
+  if (!S.ton) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = typ; o.frequency.setValueAtTime(f, t); if (gleit) o.frequency.exponentialRampToValueAtTime(gleit, t + d);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .02); } catch (e) {}
+}
+function rauschen(d = .25, vol = .12) { if (!S.ton) return; try { AC = AC || new AudioContext(); const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 2); const q = AC.createBufferSource(), g = AC.createGain(), fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 900; q.buffer = b; g.gain.value = vol; q.connect(fl).connect(g).connect(AC.destination); q.start(); } catch (e) {} }
+const klingel = () => { ton(1318, .06, 'square', .03); setTimeout(() => ton(1760, .12, 'square', .03), 60); };
+const fanfare = () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => ton(f, .16, 'square', .05), i * 110));
+
+/* ---------- Schwebende Effekte ---------- */
+const schwebe = $('#schwebe');
+function zahlAn(x, y, text, gross) { const d = document.createElement('div'); d.className = 'zahl' + (gross ? ' gross' : ''); d.textContent = text; d.style.left = (x - 20) + 'px'; d.style.top = (y - 10) + 'px'; schwebe.appendChild(d); setTimeout(() => d.remove(), 1000); }
+function muenzen(x, y, n = 5) { const z = $('#geld').getBoundingClientRect(); for (let k = 0; k < n; k++) { const m = document.createElement('div'); m.className = 'muenze'; m.style.left = (x + (Math.random() - .5) * 30) + 'px'; m.style.top = (y + (Math.random() - .5) * 20) + 'px'; schwebe.appendChild(m); requestAnimationFrame(() => requestAnimationFrame(() => { m.style.transform = `translate(${z.left + 20 - x}px,${z.top + 10 - y}px) scale(.6)`; m.style.opacity = '.2'; })); setTimeout(() => { m.remove(); }, 750 + k * 30); }
+  setTimeout(() => { const g = $('#geld'); g.classList.add('puls'); setTimeout(() => g.classList.remove('puls'), 90); }, 700); }
+const toastQ = []; let toastAn = false;
+function toast(t) { toastQ.push(t); if (!toastAn) toastNaechster(); }
+function toastNaechster() { const t = toastQ.shift(); if (!t) { toastAn = false; return; } toastAn = true; const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); setTimeout(toastNaechster, toastQ.length > 2 ? 900 : 1700); }
+
+/* ---------- Verdienen ---------- */
+function verdienen(b) { S.geld += b; S.gesamt += b; S.gesamtLauf += b; S.heuteVerdient = (S.heuteVerdient || 0) + b; }
+
+/* ---------- Szene (Pixel-Panorama) ---------- */
+const cv = $('#szene'), g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+const W = 320, H = 150;
+const ZONEN = [[0, 60], [60, 108], [108, 160], [160, 206], [206, 252], [252, 320]];
+const partikel = [], floater = [];
+let wackeln = 0, lkw = null, lkwT = 60 + Math.random() * 60;
+function tageszeit() { const d = new Date(); return (d.getHours() + d.getMinutes() / 60) / 24; }
+function himmel() {
+  const t = tageszeit(), nacht = t < .25 || t > .85, daemmer = (t > .25 && t < .32) || (t > .78 && t < .85);
+  const oben = nacht ? '#0a1838' : daemmer ? '#f08a5a' : '#58b4e6', unten = nacht ? '#20305a' : daemmer ? '#ffd08a' : '#bfe6f7';
+  const gr = g.createLinearGradient(0, 0, 0, 90); gr.addColorStop(0, oben); gr.addColorStop(1, unten); g.fillStyle = gr; g.fillRect(0, 0, W, 90);
+  if (nacht) { g.fillStyle = '#fff'; for (let i = 0; i < 30; i++) g.fillRect((i * 97) % W, (i * 37) % 60, 1, 1); g.fillStyle = '#fff8d0'; g.fillRect(270, 14, 8, 8); }
+  else { g.fillStyle = '#ffe680'; g.fillRect(40 + t * 220, 12 + Math.abs(t - .55) * 60, 9, 9); }
+  // Hügel
+  g.fillStyle = nacht ? '#1a3a2a' : '#7aa860'; g.beginPath(); g.moveTo(0, 82); for (let x = 0; x <= W; x += 20) g.lineTo(x, 70 + Math.sin(x * .03) * 8); g.lineTo(W, 95); g.lineTo(0, 95); g.fill();
+  return nacht;
+}
+function szene(dt, t) {
+  const nacht = himmel();
+  // Boden
+  g.fillStyle = nacht ? '#4a4a44' : '#c8c2b0'; g.fillRect(0, 95, W, 55);
+  g.fillStyle = nacht ? '#3a3a36' : '#a8a290'; g.fillRect(0, 128, W, 22);
+  g.fillStyle = '#ffd21f'; for (let x = (t * 30) % 24 - 24; x < W; x += 24) g.fillRect(x, 138, 10, 2);
+  const dx = wackeln > 0 ? (Math.random() - .5) * wackeln * 4 : 0; wackeln = Math.max(0, wackeln - dt * 3);
+  g.save(); g.translate(dx, 0);
+  ZONEN.forEach(([a, b], i) => { if (S.st[i].lv > 0) zeichneStation(i, a, b, t, nacht); else baustelle(i, a, b, freigeschaltet(i)); });
+  // Verbindungen: kleine Loren
+  g.restore();
+  // Partikel
+  for (let i = partikel.length - 1; i >= 0; i--) { const p = partikel[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.gr ?? 60) * dt; p.l -= dt; if (p.l <= 0) { partikel.splice(i, 1); continue; } g.globalAlpha = Math.min(1, p.l * 2); g.fillStyle = p.c; g.fillRect(p.x | 0, p.y | 0, p.s, p.s); }
+  g.globalAlpha = 1;
+  // Goldener LKW
+  if (lkw) { lkw.x += lkw.v * dt; const x = lkw.x | 0, y = 120; g.fillStyle = '#000'; g.fillRect(x - 1, y - 13, 36, 14); g.fillStyle = '#ffd21f'; g.fillRect(x, y - 12, 22, 11); g.fillStyle = '#ffe680'; g.fillRect(x + 22, y - 9, 11, 8); g.fillStyle = '#7fd4ff'; g.fillRect(x + 25, y - 8, 6, 3); g.fillStyle = '#222'; g.fillRect(x + 3, y - 1, 6, 5); g.fillRect(x + 24, y - 1, 6, 5);
+    if (Math.sin(t * 20) > 0) { g.fillStyle = '#fff'; g.fillRect(x + 6, y - 16, 2, 2); g.fillRect(x + 16, y - 18, 2, 2); }
+    if (lkw.x > W + 40 || lkw.x < -60) lkw = null; }
+  // Floater
+  for (let i = floater.length - 1; i >= 0; i--) { const f = floater[i]; f.y -= dt * 18; f.l -= dt; if (f.l <= 0) { floater.splice(i, 1); continue; } g.globalAlpha = Math.min(1, f.l * 2); g.font = '7px "Press Start 2P", monospace'; g.fillStyle = '#000'; g.fillText(f.t, f.x + 1, f.y + 1); g.fillStyle = f.c || '#ffd21f'; g.fillText(f.t, f.x, f.y); }
+  g.globalAlpha = 1;
+}
+function stein(x, y, c = '#e8e4d8') { g.fillStyle = c; g.fillRect(x, y, 3, 3); }
+function zeichneStation(i, a, b, t, nacht) {
+  const s = S.st[i], laeuft = s.azubi ? !s.stoer : s.laeuft, ph = laeuft ? t : 0, mx = (a + b) / 2;
+  const licht = nacht ? '#ffd870' : null;
+  if (i === 0) { // Steinbruch: Terrassen + Bagger
+    g.fillStyle = '#d9d2bc'; g.fillRect(0, 60, 58, 40); g.fillStyle = '#c4bca2'; g.fillRect(0, 72, 50, 4); g.fillRect(0, 86, 42, 4); g.fillStyle = '#b0a888'; g.fillRect(0, 98, 58, 4);
+    const arm = Math.sin(t * (s.azubi ? 3 : 1.2)) * .5;
+    g.fillStyle = '#ffd21f'; g.fillRect(26, 100, 22, 10); g.fillStyle = '#000'; g.fillRect(24, 110, 26, 4); g.fillStyle = '#1d5fb0'; g.fillRect(36, 94, 8, 7);
+    g.save(); g.translate(30, 100); g.rotate(-1 + arm); g.fillStyle = '#e0b81a'; g.fillRect(0, -2, 18, 4); g.translate(18, 0); g.rotate(1.2 - arm); g.fillRect(0, -2, 12, 3); g.fillStyle = '#555'; g.fillRect(10, -2, 5, 6); g.restore();
+    for (let k = 0; k < 6; k++) stein(4 + k * 7, 103 + (k % 2) * 3);
+    if (s.lv >= 25) { g.fillStyle = '#ffd21f'; g.fillRect(6, 110, 14, 8); g.fillStyle = '#000'; g.fillRect(5, 118, 16, 3); }
+  } else if (i === 1) { // Brecher
+    g.fillStyle = '#5a6066'; g.fillRect(a + 10, 88, 30, 26); g.fillStyle = '#0460ad'; g.fillRect(a + 8, 84, 34, 6); g.fillStyle = '#3a4048'; g.fillRect(a + 14, 76, 22, 10);
+    const bk = Math.abs(Math.sin(ph * 8)) * 3; g.fillStyle = '#222'; g.fillRect(a + 18 + bk, 90, 4, 12); g.fillRect(a + 28 - bk, 90, 4, 12);
+    g.fillStyle = '#c8c2b0'; g.beginPath(); g.moveTo(a + 30, 118); g.lineTo(a + 44, 104); g.lineTo(a + 52, 118); g.fill();
+    if (laeuft && Math.random() < .3) partikel.push({ x: a + 25, y: 102, vx: (Math.random() - .5) * 20, vy: -10, c: '#e8e4d8', s: 1, l: .6, gr: 20 });
+    if (licht) { g.fillStyle = licht; g.fillRect(a + 16, 80, 3, 3); }
+  } else if (i === 2) { // Förderband schräg
+    g.strokeStyle = '#2a2c2e'; g.lineWidth = 4; g.beginPath(); g.moveTo(a + 2, 110); g.lineTo(b - 2, 74); g.stroke();
+    g.strokeStyle = '#0460ad'; g.lineWidth = 1; g.beginPath(); g.moveTo(a + 2, 113); g.lineTo(b - 2, 77); g.stroke();
+    for (let k = 0; k < 4; k++) { g.fillStyle = '#5a6066'; const x = a + 8 + k * 12; g.fillRect(x, 112 - (x - a) * .7, 2, 18); }
+    for (let k = 0; k < 6; k++) { const p = ((ph * .25 + k / 6) % 1); stein(a + 2 + p * (b - a - 6), 106 - p * 36); }
+  } else if (i === 3) { // Kalkofen (Schachtofen)
+    g.fillStyle = '#9a9488'; g.fillRect(a + 14, 38, 18, 76); g.fillStyle = '#7a7468'; g.fillRect(a + 10, 100, 26, 14);
+    g.fillStyle = '#0460ad'; for (let y = 50; y < 100; y += 16) g.fillRect(a + 12, y, 22, 3);
+    const gl = laeuft ? .6 + Math.sin(t * 9) * .2 : .1; g.fillStyle = `rgba(255,${120 + gl * 80 | 0},40,${gl})`; g.fillRect(a + 18, 104, 10, 6);
+    if (laeuft && Math.random() < .5) partikel.push({ x: a + 22 + (Math.random() - .5) * 4, y: 36, vx: (Math.random() - .5) * 6 + 4, vy: -12, c: nacht ? '#8a8a9a' : '#f4f4f4', s: 3, l: 2.2, gr: -2 });
+    if (licht) { g.fillStyle = licht; g.fillRect(a + 15, 60, 2, 2); g.fillRect(a + 29, 80, 2, 2); }
+  } else if (i === 4) { // Mühle
+    g.fillStyle = '#c8ccd0'; g.fillRect(a + 6, 80, 36, 34); g.fillStyle = '#0460ad'; g.fillRect(a + 4, 76, 40, 6);
+    g.save(); g.translate(a + 24, 98); g.rotate(ph * 2); g.fillStyle = '#5a6066'; g.fillRect(-10, -2, 20, 4); g.fillRect(-2, -10, 4, 20); g.restore();
+    g.fillStyle = '#e8e8e8'; g.fillRect(a + 38, 60, 6, 22); if (licht) { g.fillStyle = licht; g.fillRect(a + 10, 84, 3, 3); }
+  } else if (i === 5) { // Silo + Verladung
+    g.fillStyle = '#eceae4'; g.fillRect(a + 6, 40, 20, 70); g.fillRect(a + 30, 46, 18, 64); g.fillStyle = '#0460ad'; g.fillRect(a + 6, 40, 20, 4); g.fillRect(a + 30, 46, 18, 4);
+    g.fillStyle = '#5a6066'; g.fillRect(a + 4, 108, 48, 4);
+    const lx = laeuft ? ((ph * 14) % 90) - 20 : 10; g.fillStyle = '#1d5fb0'; g.fillRect(a + lx, 116, 16, 8); g.fillStyle = '#e2453b'; g.fillRect(a + lx + 16, 118, 7, 6); g.fillStyle = '#111'; g.fillRect(a + lx + 2, 124, 4, 3); g.fillRect(a + lx + 17, 124, 4, 3);
+    if (licht) { g.fillStyle = licht; g.fillRect(a + 14, 56, 3, 3); g.fillRect(a + 38, 70, 3, 3); }
+  }
+  // Störung
+  if (s.stoer) { const bl = Math.sin(t * 12) > 0; g.fillStyle = bl ? '#e2453b' : '#ffd21f'; g.fillRect(mx - 6, 50, 12, 12); g.fillStyle = '#000'; g.font = '8px "Press Start 2P",monospace'; g.fillText('!', mx - 3, 60); if (Math.random() < .2) partikel.push({ x: mx, y: 70, vx: (Math.random() - .5) * 30, vy: -30, c: '#ffd21f', s: 1, l: .4 }); }
+  // Fortschritt
+  if (!s.stoer) { const p = s.azubi && zyklus(i) < .2 ? 1 : s.prog / zyklus(i); g.fillStyle = '#000'; g.fillRect(a + 6, 143, b - a - 12, 4); g.fillStyle = '#5fe08a'; g.fillRect(a + 6, 143, (b - a - 12) * Math.min(1, p), 4); }
+  if (!s.azubi && !s.laeuft && !s.stoer && Math.sin(t * 5) > 0) { g.fillStyle = '#fff'; g.font = '6px "Press Start 2P",monospace'; g.fillText('TIPP', mx - 11, 36 + (i === 0 ? 20 : 0)); }
+}
+function baustelle(i, a, b, frei) {
+  g.fillStyle = frei ? 'rgba(255,210,31,.25)' : 'rgba(0,0,0,.18)'; g.fillRect(a + 4, 90, b - a - 8, 26);
+  g.fillStyle = frei ? '#ffd21f' : '#6a6a60'; for (let x = a + 4; x < b - 6; x += 8) g.fillRect(x, 112, 4, 3);
+  g.fillStyle = frei ? '#000' : '#5a5a50'; g.font = '6px "Press Start 2P",monospace'; g.fillText(frei ? 'BAU' : '???', (a + b) / 2 - 8, 104);
+}
+
+/* ---------- Szene antippen ---------- */
+function sprengen(cx, cy) {
+  const zone = ZONEN.findIndex(([a, b]) => cx >= a && cx < b);
+  if (lkw && Math.abs(cx - (lkw.x + 16)) < 26 && Math.abs(cy - 112) < 20) return lkwGefangen();
+  const s = S.st[zone];
+  if (zone > 0 && s && s.lv > 0) { if (s.stoer) return reparieren(zone); if (!s.azubi && !s.laeuft) { s.laeuft = true; ton(500, .05); } return; }
+  // Sprengung im Steinbruch: Tippen gibt Geld (skaliert mit Einkommen)
+  S.statTipp++; aufgabeZaehlen('tipp', 1);
+  const b = Math.max(1, ertragProZyklus(0) * 1.5 + rateGesamt() * .05);
+  verdienen(b); wackeln = 1;
+  for (let k = 0; k < 14; k++) partikel.push({ x: cx, y: cy, vx: (Math.random() - .5) * 90, vy: -Math.random() * 70, c: ['#e8e4d8', '#c8c2b0', '#ffd21f', '#ff8a3c'][k % 4], s: 2, l: .8 });
+  floater.push({ x: cx - 10, y: cy - 6, t: '+' + zahl(b), l: .9 });
+  rauschen(.18, .08); ton(120, .12, 'sawtooth', .04, 60);
+  if (!S.st[0].azubi && !S.st[0].laeuft) S.st[0].laeuft = true;
+  if (S.tutorial === 0) { S.tutorial = 1; $('#tippHinweis').textContent = 'Kauf Stufen und stell Azubis ein!'; }
+}
+cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); sprengen((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H); });
+
+/* ---------- Ereignisse ---------- */
+function lkwGefangen() {
+  S.statLkw++; aufgabeZaehlen('lkw', 1); lkw = null; fanfare();
+  const r = Math.random(), rate = Math.max(rateGesamt(), ertragProZyklus(0) / zyklus(0));
+  if (r < .5) { S.rushBis = Date.now() + 30000; S.rushMult = 7; toast('🚛 Goldener LKW! 30 s lang Gewinn x7!'); }
+  else if (r < .85) { const b = Math.max(50, rate * 600); verdienen(b); toast(`🚛 Goldener LKW! Großauftrag: +${euro(b)}`); }
+  else { S.kristalle += 2; toast('🚛 Goldener LKW! +2 💎 Kalk-Kristalle'); }
+  for (let k = 0; k < 40; k++) partikel.push({ x: 160, y: 110, vx: (Math.random() - .5) * 200, vy: -Math.random() * 120, c: ['#ffd21f', '#fff', '#ffe680'][k % 3], s: 2, l: 1.2 });
+  render();
+}
+function reparieren(i) {
+  const s = S.st[i]; if (!s.stoer) return; s.stoer = false; S.statStoer++; aufgabeZaehlen('stoer', 1);
+  const b = Math.max(20, rateGesamt() * 30); verdienen(b); ton(880, .08); ton(1320, .12, 'square', .04);
+  toast(`🛠 ${STATIONEN[i].name} repariert! Bonus +${euro(b)}`); render();
+}
+let stoerT = 120 + Math.random() * 120;
+function ereignisse(dt) {
+  if (!lkw) { lkwT -= dt; if (lkwT <= 0 && S.gesamt > 200) { lkw = { x: -40, v: 34 }; lkwT = 70 + Math.random() * 110; ton(392, .15, 'square', .04); setTimeout(() => ton(330, .2, 'square', .04), 160); } }
+  stoerT -= dt;
+  if (stoerT <= 0) { stoerT = 150 + Math.random() * 150; const kand = S.st.map((s, i) => i).filter(i => S.st[i].azubi && !S.st[i].stoer && i > 0); if (kand.length && !S.st.some(s => s.stoer)) { const i = kand[Math.random() * kand.length | 0]; S.st[i].stoer = true; ton(200, .3, 'sawtooth', .05); render(); } }
+}
+
+/* ---------- Kaufen ---------- */
+function kaufen(i) {
+  const n = kaufAnzahl(i), k = kosten(i, n); if (S.geld < k || n < 1) return;
+  const alt = S.st[i].lv; S.geld -= k; S.st[i].lv += n; S.statKauf += n; aufgabeZaehlen('kauf', n);
+  ton(660 + Math.min(600, n * 4), .06, 'square', .04);
+  const m = MEILEN.find(x => x > alt && x <= S.st[i].lv); if (m) { fanfare(); toast(`🎉 ${STATIONEN[i].name} Stufe ${m}: Tempo x2!`); }
+  if (alt === 0) { toast(`🏗 ${STATIONEN[i].name} gebaut!`); fanfare(); }
+  render();
+}
+function azubiEinstellen(i) {
+  const s = STATIONEN[i]; if (S.geld < s.azubi || S.st[i].azubi || !S.st[i].lv) return;
+  S.geld -= s.azubi; S.st[i].azubi = true; fanfare();
+  modal(`<h2>${s.bild} NEUE/R AZUBI!</h2><p class="gr" style="font-size:12px">${s.beruf}</p><p>${s.text}</p><p><span class="tag">AUSBILDUNG: ${s.jahre}</span></p><p>Ab jetzt läuft <b>${s.name}</b> automatisch, auch wenn Du nicht da bist.</p><button class="knopf gelb" onclick="zu()">WEITER ▶</button>`);
+  render();
+}
+
+/* ---------- Aufgaben (täglich) ---------- */
+function heute() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function zufall(seed) { let x = seed; return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296; }; }
+function aufgabenFuer(tag) {
+  const r = zufall([...tag].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0);
+  const pool = [
+    { typ: 'tipp', ziel: 60 + (r() * 4 | 0) * 20, text: n => `${n} Sprengungen im Steinbruch` },
+    { typ: 'kauf', ziel: 30 + (r() * 5 | 0) * 10, text: n => `${n} Stufen kaufen` },
+    { typ: 'lkw', ziel: 2, text: n => `${n} goldene LKW erwischen` },
+    { typ: 'stoer', ziel: 2, text: n => `${n} Störungen beheben` },
+    { typ: 'quiz', ziel: 1, text: n => `${n} Quizfrage richtig beantworten` },
+    { typ: 'verdienst', ziel: 25, text: n => `${n} Minuten Produktion an einem Tag verdienen` }
+  ];
+  const liste = []; while (liste.length < 3) { const p = pool[r() * pool.length | 0]; if (!liste.some(x => x.typ === p.typ)) liste.push({ typ: p.typ, ziel: p.ziel, txt: p.text(p.ziel), stand: 0, ab: false, lohn: 3 + liste.length }); }
+  return { tag, liste };
+}
+function aufgabenPruefen() {
+  const t = heute();
+  if (!S.aufgaben || S.aufgaben.tag !== t) { S.aufgaben = aufgabenFuer(t); S.heuteVerdient = 0; }
+  const v = S.aufgaben.liste.find(a => a.typ === 'verdienst'); if (v) { const r = rateGesamt(); v.stand = r > 0 ? Math.min(v.ziel, Math.floor((S.heuteVerdient || 0) / (r * 60))) : 0; }
+}
+function aufgabeZaehlen(typ, n) { aufgabenPruefen(); for (const a of S.aufgaben.liste) if (a.typ === typ && !a.ab) a.stand = Math.min(a.ziel, a.stand + n); }
+function aufgabeAbholen(k) { const a = S.aufgaben.liste[k]; if (a.ab || a.stand < a.ziel) return; a.ab = true; S.kristalle += a.lohn; fanfare(); toast(`✅ Aufgabe erledigt: +${a.lohn} 💎`); if (S.aufgaben.liste.every(x => x.ab)) { S.kristalle += 5; toast('🏆 Alle Tagesaufgaben! +5 💎 extra'); } render(); }
+
+/* ---------- Tagesbonus mit Serie ---------- */
+const BONUS = [{ k: 2 }, { k: 3 }, { k: 4, turbo: 10 }, { k: 5 }, { k: 6 }, { k: 8 }, { k: 15, turbo: 60 }];
+function tagesbonusPruefen() {
+  const t = heute(); if (S.bonusTag === t) return false;
+  const gestern = new Date(Date.now() - 864e5); const g = `${gestern.getFullYear()}-${gestern.getMonth() + 1}-${gestern.getDate()}`;
+  S.serie = S.bonusTag === g ? S.serie + 1 : 1; return true;
+}
+function tagesbonusZeigen() {
+  const tagNr = ((S.serie - 1) % 7);
+  const b = BONUS[tagNr];
+  modal(`<h2>📅 TAGESBONUS</h2><p>Serie: <b>${S.serie} ${S.serie === 1 ? 'Tag' : 'Tage'}</b> am Stück. Komm morgen wieder, dann wird’s mehr!</p>
+  <div class="tage">${BONUS.map((x, i) => `<div class="${i < tagNr ? 'weg' : i === tagNr ? 'heute' : ''}">Tag ${i + 1}<b>${x.k}💎${x.turbo ? '+⚡' : ''}</b></div>`).join('')}</div>
+  <p>Heute: <b>${b.k} 💎</b>${b.turbo ? ` und <b>${b.turbo} min Turbo x2</b>` : ''}</p>
+  <button class="knopf gelb" id="bonusAb">ABHOLEN ▶</button>`);
+  $('#bonusAb').onclick = () => { S.bonusTag = heute(); S.kristalle += b.k; if (b.turbo) S.turboBis = Math.max(Date.now(), S.turboBis) + b.turbo * 60000; fanfare(); zu(); render(); speichern(); };
+}
+
+/* ---------- Quiz ---------- */
+function quizZeigen(titel, belohnungText, beiRichtig, beiFalsch) {
+  const q = QUIZ[Math.random() * QUIZ.length | 0]; const reihe = q.a.map((t, i) => ({ t, r: i === q.r })).sort(() => Math.random() - .5);
+  modal(`<h2>🧠 ${titel}</h2><p>${belohnungText}</p><p style="color:#fff;font-size:19px">${q.f}</p><div class="quiz">${reihe.map((x, i) => `<button data-i="${i}">${x.t}</button>`).join('')}</div>`);
+  document.querySelectorAll('.quiz button').forEach(btn => btn.onclick = () => {
+    const x = reihe[+btn.dataset.i]; document.querySelectorAll('.quiz button').forEach((b2, k) => { b2.disabled = true; if (reihe[k].r) b2.classList.add('r'); });
+    if (x.r) { S.statQuiz++; aufgabeZaehlen('quiz', 1); fanfare(); setTimeout(beiRichtig, 900); } else { btn.classList.add('f'); ton(160, .3, 'sawtooth', .05); setTimeout(beiFalsch, 1300); }
+  });
+}
+
+/* ---------- Modal ---------- */
+function modal(html) { $('#modalBox').innerHTML = html; $('#modal').classList.add('an'); }
+function zu() { $('#modal').classList.remove('an'); }
+window.zu = zu;
+
+/* ---------- Offline-Ertrag ---------- */
+function offlinePruefen() {
+  const weg = Math.min(OFFLINE_MAX, (Date.now() - S.zeit) / 1000); if (weg < 30) return false;
+  let summe = 0; S.st.forEach((s, i) => { if (s.lv > 0 && s.azubi) { const r = STATIONEN[i].ertrag * s.lv * ausbauMult(i) * briefBonus() / zyklus(i); summe += r * weg * (s.stoer ? .3 : 1); } });
+  if (summe <= 0) return false;
+  verdienen(summe);
+  modal(`<h2>🌙 WÄHREND DU WEG WARST</h2><p>Deine Azubis haben ${dauer(weg)} weitergearbeitet${weg >= OFFLINE_MAX ? ' (max. 8 h)' : ''}:</p><div class="gr">+${euro(summe)}</div>
+  <button class="knopf gelb" id="verdoppeln">🧠 QUIZ: ERTRAG VERDOPPELN</button><button class="knopf grau" onclick="zu()">EINFACH ABHOLEN</button>`);
+  $('#verdoppeln').onclick = () => quizZeigen('KALK-QUIZ', `Richtig beantworten = noch einmal +${euro(summe)}`, () => { verdienen(summe); toast(`Verdoppelt! +${euro(summe)}`); zu(); render(); }, () => { toast('Knapp daneben! Morgen gibt’s neue Fragen.'); zu(); });
+  return true;
+}
+
+/* ---------- Neues Werk (Prestige) ---------- */
+function neuesWerk() {
+  const n = briefeMoeglich(); if (n < 1) return;
+  const behalten = { briefe: S.briefe + n, kristalle: S.kristalle, werke: S.werke + 1, gesamt: S.gesamt, erfolge: S.erfolge, statLkw: S.statLkw, statStoer: S.statStoer, statTipp: S.statTipp, statQuiz: S.statQuiz, statKauf: S.statKauf, serie: S.serie, bonusTag: S.bonusTag, aufgaben: S.aufgaben, ton: S.ton, tutorial: 1, turboBis: S.turboBis };
+  S = Object.assign(neuerZustand(), behalten);
+  fanfare(); toast(`📜 Werk Nr. ${S.werke} eröffnet! +${n} Meisterbriefe`); tab = 'werk'; render(); speichern();
+}
+
+/* ---------- Turbos (Kristalle) ---------- */
+function turbo(min, preis) { if (S.kristalle < preis) return; S.kristalle -= preis; S.turboBis = Math.max(Date.now(), S.turboBis) + min * 60000; fanfare(); toast(`⚡ Turbo x2 für ${min} min!`); render(); }
+function zeitsprung(std, preis) { if (S.kristalle < preis) return; const r = rateGesamt(); if (r <= 0) return toast('Erst eine/n Azubi einstellen!'); S.kristalle -= preis; const b = r * std * 3600; verdienen(b); fanfare(); toast(`⏩ Zeitsprung: +${euro(b)}`); render(); }
+
+/* ---------- Oberfläche ---------- */
+let tab = 'werk';
+const inhalt = $('#inhalt');
+function render() {
+  aufgabenPruefen();
+  if (tab === 'werk') renderWerk(); else if (tab === 'azubis') renderAzubis(); else if (tab === 'ausbau') renderAusbau(); else if (tab === 'aufgaben') renderAufgaben(); else renderNeu();
+  kopf(); punkte();
+}
+function renderWerk() {
+  inhalt.innerHTML = STATIONEN.map((s, i) => {
+    const st = S.st[i], frei = freigeschaltet(i);
+    if (!frei) return `<div class="station gesperrt"><div class="ic">🔒</div><div class="mitte"><div class="nm">???</div><div class="info">Erst ${STATIONEN[i - 1].name} bauen</div></div><div></div></div>`;
+    if (st.lv === 0) return `<div class="station" data-i="${i}"><div class="ic">${s.ic}</div><div class="mitte"><div class="nm">${s.name}</div></div><div></div><div class="neu"><button class="kauf" data-kauf="${i}"><small>BAUEN</small><span class="k">${euro(s.kosten)}</span></button></div></div>`;
+    const ms = naechsterMeilenstein(st.lv), alt = MEILEN.filter(m => m <= st.lv).pop() || 0;
+    return `<div class="station" data-i="${i}">
+      ${st.stoer ? `<div class="stoer" data-rep="${i}">STÖRUNG! 🛠</div>` : ''}
+      <div class="ic" data-start="${i}">${s.ic}<span class="lv">${st.lv}</span></div>
+      <div class="mitte">
+        <div class="nm">${s.name} <span>${st.azubi ? '👷 Azubi' : 'manuell'}</span></div>
+        <div class="balken" data-start="${i}"><i data-bar="${i}"></i><b data-ert="${i}"></b></div>
+        <div class="ms" title="Nächster Meilenstein"><i style="width:${ms ? ((st.lv - alt) / (ms - alt) * 100) : 100}%"></i></div>
+        <div class="info"><span data-zeit="${i}"></span><span>${ms ? `Stufe ${ms}: Tempo x2` : 'MAX-Tempo'}</span></div>
+      </div>
+      <button class="kauf" data-kauf="${i}"><small data-anz="${i}">x1</small><span class="k" data-kost="${i}"></span></button>
+    </div>`;
+  }).join('') + `<p class="leer" style="font-size:15px">Echte Ausbildung im Kalkwerk: <a href="https://www.schaeferkalk.de/de/karriere" target="_blank" rel="noopener">schaeferkalk.de/karriere</a> · <a href="../">Alle Spiele</a></p>`;
+  inhalt.querySelectorAll('[data-kauf]').forEach(b => b.onclick = e => { kaufen(+b.dataset.kauf); const r = b.getBoundingClientRect(); });
+  inhalt.querySelectorAll('[data-start]').forEach(b => b.onclick = () => { const i = +b.dataset.start, s = S.st[i]; if (s.stoer) return reparieren(i); if (!s.azubi && !s.laeuft) { s.laeuft = true; ton(500, .05); } });
+  inhalt.querySelectorAll('[data-rep]').forEach(b => b.onclick = e => { e.stopPropagation(); reparieren(+b.dataset.rep); });
+  aktualisieren();
+}
+function renderAzubis() {
+  inhalt.innerHTML = `<p class="titel">AZUBIS EINSTELLEN</p><p style="color:#b9cde0;margin-top:-4px">Jede/r Azubi lässt eine Station automatisch laufen, auch offline. Und Du lernst dabei echte Ausbildungsberufe kennen.</p>` + STATIONEN.map((s, i) => {
+    const st = S.st[i], kann = st.lv > 0 && !st.azubi;
+    return `<div class="karte azubi"><div class="bild ${st.azubi ? 'da' : ''}">${st.azubi ? s.bild : '❔'}</div><div><h3>${s.beruf}</h3><span class="tag">${s.name.toUpperCase()}</span><span class="tag">${s.jahre}</span><p>${s.text}</p>
+      ${st.azubi ? '<p class="fertig">✔ Eingestellt, arbeitet automatisch</p>' : `<button class="knopf ${S.geld >= s.azubi && kann ? 'gelb' : 'grau'}" data-az="${i}" ${kann ? '' : 'disabled'}>${st.lv ? `EINSTELLEN · ${euro(s.azubi)}` : `ERST ${s.name.toUpperCase()} BAUEN`}</button>`}</div></div>`;
+  }).join('');
+  inhalt.querySelectorAll('[data-az]').forEach(b => b.onclick = () => azubiEinstellen(+b.dataset.az));
+}
+function renderAusbau() {
+  const offen = AUSBAU.filter(a => !S.ausbau[a.id]).slice(0, 8);
+  inhalt.innerHTML = `<p class="titel">AUSBAU</p>` + (offen.length ? offen.map(a => `<div class="karte zeile"><div class="ic">${a.st < 0 ? '🏭' : STATIONEN[a.st].ic}</div><div class="txt"><h3>${a.name}</h3><p>${a.text}</p></div><button class="kauf ${S.geld >= a.kosten ? 'ok' : ''}" data-ab="${a.id}"><small>KAUFEN</small>${euro(a.kosten)}</button></div>`).join('') : '<p class="leer">Alles ausgebaut! Zeit für ein neues Werk.</p>') +
+    `<p class="titel" style="margin-top:18px">💎 TURBOS</p>
+    <div class="karte zeile"><div class="ic">⚡</div><div class="txt"><h3>Turbo 15 min</h3><p>Alle Gewinne x2</p></div><button class="kauf ${S.kristalle >= 4 ? 'ok' : ''}" data-tu="15,4"><small>KAUFEN</small>4 💎</button></div>
+    <div class="karte zeile"><div class="ic">⚡</div><div class="txt"><h3>Turbo 2 Stunden</h3><p>Alle Gewinne x2, auch offline sinnvoll</p></div><button class="kauf ${S.kristalle >= 18 ? 'ok' : ''}" data-tu="120,18"><small>KAUFEN</small>18 💎</button></div>
+    <div class="karte zeile"><div class="ic">⏩</div><div class="txt"><h3>Zeitsprung 1 Stunde</h3><p>Sofort den Ertrag einer Stunde</p></div><button class="kauf ${S.kristalle >= 10 ? 'ok' : ''}" data-zs="1,10"><small>KAUFEN</small>10 💎</button></div>
+    <p style="color:#9fb6cc;text-align:center">💎 gibt’s für Tagesaufgaben, den Tagesbonus, Erfolge und goldene LKW.</p>`;
+  inhalt.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => { const a = AUSBAU.find(x => x.id === b.dataset.ab); if (S.geld < a.kosten) return; S.geld -= a.kosten; S.ausbau[a.id] = true; fanfare(); toast(`🔧 ${a.name}: ${a.text}`); render(); });
+  inhalt.querySelectorAll('[data-tu]').forEach(b => b.onclick = () => { const [m, p] = b.dataset.tu.split(',').map(Number); turbo(m, p); });
+  inhalt.querySelectorAll('[data-zs]').forEach(b => b.onclick = () => { const [h, p] = b.dataset.zs.split(',').map(Number); zeitsprung(h, p); });
+}
+function renderAufgaben() {
+  const A = S.aufgaben.liste, morgen = new Date(); morgen.setHours(24, 0, 0, 0); const rest = (morgen - Date.now()) / 1000;
+  inhalt.innerHTML = `<p class="titel">TAGESAUFGABEN</p><p style="color:#9fb6cc;margin-top:-4px">Neue Aufgaben in ${dauer(rest)} · Serie: ${S.serie} 🔥</p>` + A.map((a, k) => `<div class="karte zeile ${a.ab ? 'abgeholt' : ''}"><div class="ic">${{ tipp: '💥', kauf: '🏗', lkw: '🚛', stoer: '🛠', quiz: '🧠', verdienst: '⏱' }[a.typ]}</div><div class="txt"><h3>${a.txt}</h3><div class="fort"><i style="width:${a.stand / a.ziel * 100}%"></i></div><p>${a.stand} / ${a.ziel}</p></div>
+    ${a.ab ? '<span class="fertig">✔</span>' : `<button class="kauf ${a.stand >= a.ziel ? 'ok' : ''}" data-auf="${k}" ${a.stand >= a.ziel ? '' : 'disabled'}><small>LOHN</small>${a.lohn} 💎</button>`}</div>`).join('') +
+    (A.some(a => a.typ === 'quiz' && !a.ab && a.stand < a.ziel) ? `<button class="knopf" id="quizJetzt">🧠 QUIZFRAGE JETZT</button>` : '') +
+    `<p class="titel" style="margin-top:18px">ERFOLGE ${Object.keys(S.erfolge).length}/${ERFOLGE.length}</p>` + ERFOLGE.map(e => `<div class="karte zeile ${S.erfolge[e.id] ? '' : 'abgeholt'}"><div class="ic">${S.erfolge[e.id] ? e.ic : '🔒'}</div><div class="txt"><h3>${e.name}</h3><p>${S.erfolge[e.id] ? 'Geschafft! +2 💎' : 'Noch offen'}</p></div></div>`).join('');
+  inhalt.querySelectorAll('[data-auf]').forEach(b => b.onclick = () => aufgabeAbholen(+b.dataset.auf));
+  const qj = $('#quizJetzt'); if (qj) qj.onclick = () => quizZeigen('KALK-QUIZ', 'Für Deine Tagesaufgabe', () => { toast('Richtig! ✅'); zu(); render(); }, () => { toast('Leider falsch. Versuch es gleich nochmal!'); zu(); });
+}
+function renderNeu() {
+  const n = briefeMoeglich(), naechster = Math.pow(n + 1, 2) * 1e6;
+  inhalt.innerHTML = `<p class="titel">📜 NEUES WERK ERÖFFNEN</p>
+  <div class="karte"><h3>Deine Meisterbriefe: ${S.briefe}</h3><p>Jeder Meisterbrief gibt dauerhaft <b>+2 % Gewinn</b>, in jedem neuen Werk. Gerade: <b>+${(S.briefe * 2).toLocaleString('de-DE')} %</b></p></div>
+  <div class="karte"><h3>Beim Neustart bekommst Du</h3><div class="gr" style="font-family:'Press Start 2P';font-size:22px;color:var(--gelb);text-align:center;margin:10px">+${n} 📜</div>
+  <p>Du fängst mit einem neuen Werk von vorn an: Geld, Stufen, Azubis und Ausbau werden zurückgesetzt. Meisterbriefe, Kristalle, Erfolge und Serie bleiben.</p>
+  <div class="fort"><i style="width:${Math.min(100, S.gesamtLauf / naechster * 100)}%"></i></div><p>Nächster Brief bei ${euro(naechster)} Umsatz in diesem Werk (jetzt ${euro(S.gesamtLauf)})</p>
+  <button class="knopf ${n >= 1 ? 'gelb' : 'grau'}" id="prestige" ${n >= 1 ? '' : 'disabled'}>${n >= 1 ? `WERK NR. ${S.werke + 1} ERÖFFNEN` : 'AB 1 MIO € UMSATZ'}</button></div>
+  <div class="karte"><h3>Statistik</h3><p>Umsatz insgesamt: ${euro(S.gesamt)}<br>Werke: ${S.werke} · Sprengungen: ${zahl(S.statTipp)} · Goldene LKW: ${S.statLkw} · Störungen behoben: ${S.statStoer}</p>
+  <button class="knopf grau" id="tonAus">${S.ton ? '🔊 TON AN' : '🔇 TON AUS'}</button><button class="knopf grau" id="reset" style="font-size:9px">SPIELSTAND LÖSCHEN</button></div>`;
+  $('#prestige').onclick = () => { modal(`<h2>📜 WIRKLICH NEU STARTEN?</h2><p>Du bekommst <b>+${n} Meisterbriefe</b> (dann insgesamt +${((S.briefe + n) * 2).toLocaleString('de-DE')} % Gewinn für immer) und startest mit einem neuen Werk.</p><button class="knopf gelb" id="ja">JA, NEUES WERK!</button><button class="knopf grau" onclick="zu()">NOCH NICHT</button>`); $('#ja').onclick = () => { zu(); neuesWerk(); }; };
+  $('#tonAus').onclick = () => { S.ton = !S.ton; render(); };
+  $('#reset').onclick = () => { modal(`<h2>ALLES LÖSCHEN?</h2><p>Dein ganzer Fortschritt geht verloren.</p><button class="knopf" style="background:var(--rot);color:#fff" id="loesch">JA, LÖSCHEN</button><button class="knopf grau" onclick="zu()">ABBRECHEN</button>`); $('#loesch').onclick = () => { localStorage.removeItem(SPEICHER); location.reload(); }; };
+}
+function kopf() {
+  $('#geld').textContent = euro(S.geld); const r = rateGesamt(); $('#rate').textContent = r > 0 ? `${euro(r)}/s` : 'Tipp den Steinbruch an!';
+  $('#briefe').textContent = S.briefe; $('#kristalle').textContent = S.kristalle;
+  const now = Date.now(), b = $('#boost'); if (now < S.rushBis) { b.style.display = 'inline'; b.textContent = `🚛 x${S.rushMult} ${Math.ceil((S.rushBis - now) / 1000)}s`; } else if (now < S.turboBis) { b.style.display = 'inline'; b.textContent = `⚡ x2 ${dauer((S.turboBis - now) / 1000)}`; } else b.style.display = 'none';
+  $('#tonBtn').textContent = S.ton ? '🔊' : '🔇';
+}
+function punkte() {
+  $('#pAzubis').classList.toggle('an', STATIONEN.some((s, i) => S.st[i].lv > 0 && !S.st[i].azubi && S.geld >= s.azubi));
+  $('#pAusbau').classList.toggle('an', AUSBAU.some(a => !S.ausbau[a.id] && S.geld >= a.kosten));
+  $('#pAufgaben').classList.toggle('an', S.aufgaben.liste.some(a => !a.ab && a.stand >= a.ziel));
+  $('#pNeu').classList.toggle('an', briefeMoeglich() >= Math.max(1, Math.ceil(S.briefe * .5)) && briefeMoeglich() >= 1);
+}
+function aktualisieren() {
+  if (tab !== 'werk') return;
+  S.st.forEach((st, i) => {
+    if (!st.lv) { const b = inhalt.querySelector(`[data-kauf="${i}"]`); if (b) b.classList.toggle('ok', S.geld >= STATIONEN[i].kosten); return; }
+    const bar = inhalt.querySelector(`[data-bar="${i}"]`); if (!bar) return;
+    const z = zyklus(i), schnell = st.azubi && z < .25 && !st.stoer;
+    bar.classList.toggle('schnell', schnell); if (!schnell) bar.style.width = (st.prog / z * 100) + '%';
+    inhalt.querySelector(`[data-ert="${i}"]`).textContent = st.stoer ? 'STÖRUNG – antippen!' : (!st.azubi && !st.laeuft ? `▶ ${euro(ertragProZyklus(i))}` : euro(ertragProZyklus(i)) + (schnell ? ` x${Math.round(1 / z)}/s` : ''));
+    inhalt.querySelector(`[data-zeit="${i}"]`).textContent = st.stoer ? '⚠ steht' : schnell ? 'Dauerbetrieb' : dauer(Math.max(0, z - st.prog));
+    const n = kaufAnzahl(i), k = kosten(i, n), btn = inhalt.querySelector(`[data-kauf="${i}"]`);
+    btn.classList.toggle('ok', S.geld >= k); inhalt.querySelector(`[data-anz="${i}"]`).textContent = 'x' + n; inhalt.querySelector(`[data-kost="${i}"]`).textContent = euro(k);
+  });
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('an', x === b)); ton(700, .03); render(); window.scrollTo(0, 0); });
+document.querySelectorAll('.mal').forEach(b => b.onclick = () => { kaufModus = b.dataset.m === 'max' ? 'max' : +b.dataset.m; document.querySelectorAll('.mal').forEach(x => x.classList.toggle('an', x === b)); aktualisieren(); });
+$('#tonBtn').onclick = () => { S.ton = !S.ton; kopf(); };
+$('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') zu(); });
+
+/* ---------- Produktion ---------- */
+let letztPay = {};
+function produzieren(dt) {
+  S.st.forEach((s, i) => {
+    if (s.lv <= 0 || s.stoer) return;
+    const z = zyklus(i);
+    if (s.azubi) { const tot = s.prog + dt, n = Math.floor(tot / z); s.prog = tot - n * z; if (n > 0) { const b = n * ertragProZyklus(i); verdienen(b); auszahlEffekt(i, b); } }
+    else if (s.laeuft) { s.prog += dt; if (s.prog >= z) { s.prog = 0; s.laeuft = false; const b = ertragProZyklus(i); verdienen(b); auszahlEffekt(i, b, true); } }
+  });
+}
+function auszahlEffekt(i, b, manuell) {
+  const now = performance.now(); if (!manuell && now - (letztPay[i] || 0) < 700) return; letztPay[i] = now;
+  const [a, c] = ZONEN[i]; floater.push({ x: (a + c) / 2 - 12, y: 34 + (i % 2) * 8, t: '+' + zahl(b), l: 1 });
+  if (manuell) { klingel(); const r = cv.getBoundingClientRect(); muenzen(r.left + (a + c) / 2 / W * r.width, r.top + 60 / H * r.height, 4); }
+}
+function erfolgePruefen() { for (const e of ERFOLGE) if (!S.erfolge[e.id] && e.test(S)) { S.erfolge[e.id] = true; S.kristalle += 2; fanfare(); toast(`🏅 Erfolg: ${e.name} (+2 💎)`); } }
+
+/* ---------- Schleife ---------- */
+let letzt = performance.now(), uiT = 0, speichT = 0, langT = 0;
+function schleife(jetzt) {
+  const dt = Math.min(3600, (jetzt - letzt) / 1000); letzt = jetzt;
+  produzieren(dt); ereignisse(Math.min(dt, 1));
+  szene(Math.min(dt, .1), jetzt / 1000);
+  uiT += dt; if (uiT > .1) { uiT = 0; kopf(); aktualisieren(); }
+  langT += dt; if (langT > 1) { langT = 0; erfolgePruefen(); punkte(); if (tab === 'aufgaben' || tab === 'neu') { /* Fortschritt sichtbar halten */ } }
+  speichT += dt; if (speichT > 5) { speichT = 0; speichern(); }
+  requestAnimationFrame(schleife);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) speichern(); else { letzt = performance.now(); } });
+addEventListener('pagehide', speichern);
+
+/* ---------- Start ---------- */
+aufgabenPruefen();
+const warOffline = offlinePruefen();
+const bonus = tagesbonusPruefen();
+if (bonus) { if (warOffline) { const alt = zu; window.zu = () => { alt(); window.zu = alt; setTimeout(tagesbonusZeigen, 300); }; } else setTimeout(tagesbonusZeigen, 400); }
+if (S.tutorial === 0 && !bonus) {}
+render();
+requestAnimationFrame(schleife);
+window.__tycoon = { get S() { return S; }, verdienen, kaufen, azubiEinstellen, lkwStart: () => { lkw = { x: -40, v: 34 }; }, stoer: i => { S.st[i].stoer = true; render(); } };
+</script>
+</body></html>
