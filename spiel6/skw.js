@@ -9,18 +9,20 @@ import * as THREE from 'three';
 
 const $ = s => document.querySelector(s);
 const PIXEL = '"Press Start 2P", monospace', TEXT = '"Jersey 15", system-ui, sans-serif';
-const G = 9.81, SCHICHT = 600;
+const G = 9.81, SCHICHT = 900;
 
 /* ---------- Grundgerüst ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
-renderer.xr.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.xr.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9ccbe8); scene.fog = new THREE.Fog(0xc9dcea, 120, 650);
-const kamera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .03, 1500);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd7e6ef); scene.fog = new THREE.Fog(0xd3e2ec, 320, 2100);
+const kamera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .03, 4200);
 addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x9a8c74, 1.2));
-const sonne = new THREE.DirectionalLight(0xfff0d8, 1.7); sonne.position.set(-150, 220, 90); scene.add(sonne);
+scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x8f8370, 1.15));
+const sonne = new THREE.DirectionalLight(0xfff0da, 2.1); sonne.position.set(-150, 220, 90); scene.add(sonne, sonne.target);
+sonne.shadow.mapSize.set(2048, 2048); Object.assign(sonne.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 500 }); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .05;
 
 const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 function box(w, h, d, m, x, y, z, p) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'number' ? mat(m) : m); b.position.set(x, y, z); if (p) p.add(b); return b; }
@@ -28,86 +30,318 @@ function zyl(r, h, m, x, y, z, p, seg = 16, r2) { const c = new THREE.Mesh(new T
 function gruppe(x = 0, y = 0, z = 0, p) { const g = new THREE.Group(); g.position.set(x, y, z); if (p) p.add(g); return g; }
 function canvasTex(w, h, mal, wdh) { const c = document.createElement('canvas'); c.width = w; c.height = h; mal(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (wdh) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...wdh); } t.anisotropy = 4; return t; }
 function panel(b, h, px) { const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * h / b); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false })); return { m, c, g: c.getContext('2d'), t, w: c.width, h: c.height, auf() { t.needsUpdate = true; } }; }
+// Statische Teile gleicher Farbe zu einem Mesh zusammenfassen (weniger Draw-Calls für die Quest)
+function zusammenfassen(wurzel, ausser = new Set()) {
+  wurzel.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(wurzel.matrixWorld).invert(), gruppen = new Map(), weg = [];
+  wurzel.traverse(m => {
+    if (!m.isMesh || m.isInstancedMesh || m === wurzel || m.children.length) return;
+    for (let p = m; p && p !== wurzel; p = p.parent) if (ausser.has(p)) return;
+    const ma = m.material; if (Array.isArray(ma) || ma.type !== 'MeshLambertMaterial' || ma.map || ma.transparent || ma.vertexColors || ma.emissive.getHex() !== 0 || !m.visible) return;
+    const key = ma.color.getHex() + '|' + (ma.flatShading ? 1 : 0), geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); if (!gruppen.has(key)) gruppen.set(key, { ma, geos: [] }); gruppen.get(key).geos.push(geo); weg.push(m);
+  });
+  for (const m of weg) m.parent.remove(m);
+  const neu = []; for (const { ma, geos } of gruppen.values()) { let n = 0; for (const g of geos) n += g.attributes.position.count; const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0; for (const g of geos) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; g.dispose(); } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); const mm = new THREE.Mesh(geo, ma); wurzel.add(mm); neu.push(mm); }
+  return neu;
+}
 const hash = (x, y) => { let h = (Math.floor(x) * 374761393 + Math.floor(y) * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h ^ (h >>> 16)) / 4294967296; };
 function rausch(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, s = t => t * t * (3 - 2 * t); const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * s(xf) + (c - a) * s(yf) + (a - b - c + d) * s(xf) * s(yf); }
 
 /* =========================================================================
-   STEINBRUCH: Schüssel mit Bermen, Spiral-Rampe, Plateau mit Brecher
+   STEINBRUCH nach dem Luftbild (Hahnstätten, vereinfacht und verkleinert):
+   vieleckige Grube mit 6 Sohlen, Rampe von der Brecher-Ebene im Nordosten
+   an Nord- und Westwand hinab, Kalkwerk im Osten, Aarstraße im Norden,
+   Felder, Waldgürtel, Absetzteich und Solarpark im Süden
+   Koordinaten: x = Osten, z = Süden (Bildpixel des Luftbilds -> Meter)
    ========================================================================= */
-const SOHLE = -32, RAND = 162, FUSS = 84, BAHN = 9; // Fahrbahn-Halbbreite 9 m (SKW ist ~6,1 m breit)
+const MPX = .55, BILD_C = [1120, 625];
+const bild = (px, py) => ({ x: (px - BILD_C[0]) * MPX, z: (py - BILD_C[1]) * MPX });
+const H_STUFE = 9, STUFEN = 6, W_WAND = 4.5, SOHLE = -H_STUFE * STUFEN, BAHN = 9, GEFAELLE = .1;
+// Oberkante der Grube (aus dem Luftbild abgegriffen)
+const RAND_PX = [[760, 262], [900, 238], [1050, 235], [1200, 245], [1330, 265], [1420, 320], [1466, 400], [1476, 500], [1462, 620], [1442, 720], [1420, 830], [1396, 920], [1330, 986], [1200, 1008], [1050, 1006], [950, 988], [862, 940], [802, 850], [772, 700], [762, 550], [754, 400]];
+const RAND_N = 720, RAND_R = new Float32Array(RAND_N);
+(function randBerechnen() {
+  const P = RAND_PX.map(p => bild(p[0], p[1])), roh = new Float32Array(RAND_N);
+  for (let i = 0; i < RAND_N; i++) {
+    const a = i / RAND_N * Math.PI * 2 - Math.PI, dx = Math.cos(a), dz = Math.sin(a); let best = 1e9;
+    for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length], ex = q.x - p.x, ez = q.z - p.z, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) continue; const t = (p.x * ez - p.z * ex) / den, s = (p.x * dz - p.z * dx) / den; if (t > 0 && s >= 0 && s <= 1) best = Math.min(best, t); }
+    roh[i] = best;
+  }
+  for (let i = 0; i < RAND_N; i++) { let s = 0; for (let k = -13; k <= 13; k++) s += roh[(i + k + RAND_N) % RAND_N]; RAND_R[i] = s / 27; }
+})();
+function randR(th) { let f = (th + Math.PI) / (Math.PI * 2) * RAND_N; f = ((f % RAND_N) + RAND_N) % RAND_N; const i = Math.floor(f), t = f - i; return RAND_R[i] * (1 - t) + RAND_R[(i + 1) % RAND_N] * t; }
+const stufeZ = th => randR(th) * .58 / STUFEN; // Breite einer Stufe (Wand + Berme), Sohle bleibt 42 % des Radius
+function grubenU(x, z) { const th = Math.atan2(z, x); return { u: randR(th) - Math.hypot(x, z), Z: stufeZ(th), th }; }
+// Teiche auf der Sohle (grünes Grundwasser wie im Luftbild) und draußen
+const TEICHE = [{ ...bild(1175, 575), rx: 15, rz: 9 }, { ...bild(1192, 712), rx: 10, rz: 12 }];
+const TEICHE_AUSSEN = [{ ...bild(1098, 1285), rx: 30, rz: 68, farbe: 0x9fdede }, { ...bild(1482, 925), rx: 15, rz: 17, farbe: 0x2fb4ac }];
+const teichE = (t, x, z, plus = 0) => ((x - t.x) / (t.rx + plus)) ** 2 + ((z - t.z) / (t.rz + plus)) ** 2;
+const imTeich = (x, z, plus = 0) => TEICHE.some(t => teichE(t, x, z, plus) < 1);
+// Brecher-Ebene (Plateau) am Nordostrand, dort steht auch die Werkstatt
+const PLATEAU = { x0: 165, x1: 250, z0: -178, z1: -60 };
+const imPlateau = (x, z) => x > PLATEAU.x0 && x < PLATEAU.x1 && z > PLATEAU.z0 && z < PLATEAU.z1;
+const aufSohle = (x, z) => { const g = grubenU(x, z); return g.u > g.Z * STUFEN + 3 && !imTeich(x, z, 3); };
+function bodenwelle(x, z) { return (rausch(x * .21, z * .21) - .5) * .16 + (rausch(x * .055 + 9, z * .055) - .5) * .35 + Math.max(0, .5 - rausch(x * .6, z * .6)) * -.09; }
+// natürliche Geländehöhe ohne Rampe und Plateau
+function grube(x, z) {
+  const g = grubenU(x, z), u = g.u;
+  if (u <= 0) {
+    const d = -u; let nahTeich = 1; for (const t of TEICHE_AUSSEN) nahTeich = Math.min(nahTeich, Math.max(0, (Math.sqrt(teichE(t, x, z)) - 1) * 1.2));
+    const huegel = (rausch(x * .006 + 3, z * .006) - .5) * 12 * Math.min(1, Math.max(0, (d - 70) / 160)) * Math.min(1, nahTeich);
+    const wall = d < 9 ? Math.max(0, 1 - Math.abs(d - 5) / 2.6) * 1.3 : 0; // Sicherheitswall an der Bruchkante
+    return huegel + wall + (rausch(x * .05, z * .05) - .5) * .25 * Math.min(1, d / 40);
+  }
+  const k = Math.floor(u / g.Z);
+  if (k >= STUFEN) { let y = SOHLE + (rausch(x * .05, z * .05) - .5) * .5; for (const t of TEICHE) { const e = teichE(t, x, z); if (e < 1.8) y -= 1.6 * (1 - Math.min(1, Math.max(0, (e - .5) / 1.3))); } return y; }
+  const f = (u - k * g.Z) / W_WAND, s = f >= 1 ? 1 : f * f * (3 - 2 * f);
+  const rau = f < 1.25 ? (rausch(x * .23, z * .23) - .5) * 1.8 + (rausch(x * .9, z * .9) - .5) * .5 : (rausch(x * .09, z * .09) - .5) * .5;
+  return -(k * H_STUFE + H_STUFE * s) + rau;
+}
+// Rampe: vom Plateau an der Bruchkante entlang (Nord- und Westwand), 10 % Gefälle bis zur Sohle
 const RAMPE = []; // Mittellinie: {x, z, y}
 (function rampeBauen() {
-  RAMPE.push({ x: 8, z: 196, y: 0 }, { x: 4, z: 178, y: 0 });
-  const t0 = Math.PI / 2, T = 3.25, N = 60;
-  for (let i = 0; i <= N; i++) { const t = i / N, th = t0 + t * T, r = 158 - 72 * t; RAMPE.push({ x: r * Math.cos(th), z: r * Math.sin(th), y: SOHLE * (t < .03 ? 0 : (t - .03) / .97) }); }
-  const e = RAMPE[RAMPE.length - 1]; RAMPE.push({ x: e.x - 6, z: e.z + 14, y: SOHLE }, { x: e.x - 20, z: e.z + 34, y: SOHLE });
+  const P0 = { x: 182, z: -138 }, P1 = { x: 172, z: -160 };
+  RAMPE.push({ ...P0, y: 0 }, { ...P1, y: 0 });
+  let th = Math.atan2(P1.z, P1.x), s = 0, prev = P1, tiefe = 0;
+  for (let n = 0; n < 4000 && tiefe < -SOHLE; n++) {
+    th -= .004;
+    const u = Math.max(3, tiefe / H_STUFE * stufeZ(th) + 3), r = randR(th) - u, p = { x: r * Math.cos(th), z: r * Math.sin(th) };
+    s += Math.hypot(p.x - prev.x, p.z - prev.z); prev = p;
+    tiefe = Math.min(-SOHLE, Math.max(0, (s - 20) * GEFAELLE));
+    if (n % 15 === 0 || tiefe >= -SOHLE) RAMPE.push({ x: p.x, z: p.z, y: -tiefe });
+  }
+  const e = RAMPE[RAMPE.length - 1], l = Math.hypot(e.x, e.z), rx = -e.x / l, rz = -e.z / l;
+  RAMPE.push({ x: e.x + rx * 18, z: e.z + rz * 18, y: SOHLE }, { x: e.x + rx * 36, z: e.z + rz * 36, y: SOHLE });
 })();
 function naechsterRampenpunkt(x, z) {
   let best = { d: 1e9, y: 0, t: 0, i: 0 };
   for (let i = 0; i < RAMPE.length - 1; i++) { const a = RAMPE[i], b = RAMPE[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz; let t = ((x - a.x) * dx + (z - a.z) * dz) / l2; t = Math.max(0, Math.min(1, t)); const px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz); if (d < best.d) best = { d, y: a.y + (b.y - a.y) * t, i, t }; }
   return best;
 }
-function schuessel(x, z) {
-  const r = Math.hypot(x, z); if (r <= FUSS) return SOHLE; if (r >= RAND) return 0;
-  const h = (r - FUSS) / (RAND - FUSS) * -SOHLE; // 0..32 m über Sohle
-  const stufe = 8, n = Math.floor(h / stufe), f = (h - n * stufe) / stufe; // Bermen: Wand steil, Berme flach
-  const ter = n * stufe + stufe * Math.min(1, Math.pow(Math.max(0, (f - .55) / .45), .6));
-  return SOHLE + ter + (rausch(x * .08, z * .08) - .5) * 1.2;
+const LOECHER = []; // Schlaglöcher und Querrinnen auf der Rampe
+for (let i = 0; i < 22; i++) { const k = RAMPE[3 + Math.floor(i * (RAMPE.length - 6) / 22)]; if (k) LOECHER.push({ x: k.x + (hash(i, 9) - .5) * 9, z: k.z + (hash(i, 8) - .5) * 9, r: 1.3 + hash(i, 7) * 1.2, t: .14 + hash(i, 6) * .14 }); }
+function plateauRand(x, z) { // Sicherheitswall am Plateaurand, wo es in die Grube runtergeht
+  const e = Math.min(x - PLATEAU.x0, PLATEAU.z1 - z, z - PLATEAU.z0, PLATEAU.x1 - x); if (e > 3.6) return 0;
+  const ox = x - PLATEAU.x0 < 3.6 ? PLATEAU.x0 - 3 : PLATEAU.x1 - x < 3.6 ? PLATEAU.x1 + 3 : x, oz = PLATEAU.z1 - z < 3.6 ? PLATEAU.z1 + 3 : z - PLATEAU.z0 < 3.6 ? PLATEAU.z0 - 3 : z;
+  return grube(ox, oz) < -1.5 ? Math.max(0, 1 - Math.abs(e - 1.8) / 1.8) * 1.5 : 0;
 }
-// Freie Flächen: Plateau am Brecher und Bruchsohle
-const PLATEAU = { x0: -70, x1: 70, z0: 160, z1: 250 };
-const imPlateau = (x, z) => x > PLATEAU.x0 && x < PLATEAU.x1 && z > PLATEAU.z0 && z < PLATEAU.z1;
-const aufSohle = (x, z) => Math.hypot(x, z) < FUSS - 3;
-function bodenwelle(x, z) { return (rausch(x * .21, z * .21) - .5) * .16 + (rausch(x * .055 + 9, z * .055) - .5) * .35 + Math.max(0, .5 - rausch(x * .6, z * .6)) * -.09; }
-// Schlaglöcher und Querrinnen auf der Rampe
-const LOECHER = [];
 function hoehe(x, z) {
-  const rp = naechsterRampenpunkt(x, z);
-  let y = schuessel(x, z);
-  if (imPlateau(x, z)) y = 0 + bodenwelle(x, z) * .6;
+  const rp = naechsterRampenpunkt(x, z), pl = imPlateau(x, z);
+  let y = pl ? bodenwelle(x, z) * .6 + plateauRand(x, z) : grube(x, z);
   if (rp.d < BAHN) y = rp.y + bodenwelle(x, z);
-  else if (rp.d < BAHN + 3.4) { const b = 1 - Math.abs(rp.d - (BAHN + 1.7)) / 1.7; y = Math.max(rp.y, Math.min(y, rp.y + 6)) * 0 + rp.y + Math.max(0, b) * 1.7 + (imPlateau(x, z) || aufSohle(x, z) ? -1.7 * Math.max(0, b) : 0); }
-  else if (rp.d < BAHN + 22 && !imPlateau(x, z)) { const k = (rp.d - BAHN - 3.4) / 18.6, s = k * k * (3 - 2 * k); y = rp.y + (y - rp.y) * s; }
+  else if (rp.d < BAHN + 3.4) { const b = Math.max(0, 1 - Math.abs(rp.d - (BAHN + 1.7)) / 1.7); y = rp.y + (pl || aufSohle(x, z) ? 0 : b * 1.7); }
+  else if (rp.d < BAHN + 22 && !pl) { const k = (rp.d - BAHN - 3.4) / 18.6, s = k * k * (3 - 2 * k); y = rp.y + (y - rp.y) * s; }
   if (Math.abs(x - KIPPSTELLE.x) < 7.5 && z > KIPPSTELLE.z && z < KIPPSTELLE.z + 9.5) return -5.1;
   for (const l of LOECHER) { const d = Math.hypot(x - l.x, z - l.z); if (d < l.r) y -= l.t * (1 + Math.cos(d / l.r * Math.PI)) / 2; }
   return y;
 }
-function befahrbar(x, z) { return naechsterRampenpunkt(x, z).d < BAHN + .6 || imPlateau(x, z) || aufSohle(x, z); }
+const plateauFahrbar = (x, z) => x > PLATEAU.x0 + 3.2 && x < PLATEAU.x1 - 3.2 && z > PLATEAU.z0 + 3.2 && z < PLATEAU.z1 - 3.2;
+function befahrbar(x, z) { return naechsterRampenpunkt(x, z).d < BAHN + .6 || plateauFahrbar(x, z) || aufSohle(x, z); }
 
-/* ---------- Gelände-Mesh ---------- */
-const kalkTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3000; i++) { const v = 200 + Math.random() * 55 | 0; g.fillStyle = `rgb(${v},${v - 4},${v - 12})`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2); } }, [1, 1]);
-function gelaende() {
-  const S = 2.5, X0 = -260, X1 = 260, Z0 = -230, Z1 = 330, nx = (X1 - X0) / S + 1, nz = (Z1 - Z0) / S + 1;
-  const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), idx = [];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = X0 + i * S, z = Z0 + j * S, y = hoehe(x, z), k = j * nx + i; pos.set([x, y, z], k * 3); uv.set([x / 7, z / 7], k * 2);
-    const rp = naechsterRampenpunkt(x, z), r = Math.hypot(x, z); let c;
-    if (rp.d < BAHN || imPlateau(x, z) || aufSohle(x, z)) c = [.72, .68, .6]; // Fahrbahn: Schotter
-    else if (rp.d < BAHN + 3.4) c = [.66, .62, .54]; // Sicherheitswall
-    else if (r < RAND + 4) c = [.92, .9, .84]; // Kalkwand
-    else { const gr = rausch(x * .03, z * .03); c = [.45 + gr * .1, .56 + gr * .1, .32]; } // Wiese
-    const n = (rausch(x * .4, z * .4) - .5) * .06; col.set([c[0] + n, c[1] + n, c[2] + n], k * 3);
-  }
-  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: kalkTex, vertexColors: true })));
+/* ---------- Bodentextur: Luftbild-Layout gemalt (Felder, Wald, Straßen, Werk) ---------- */
+const WELT = { x0: -1100, z0: -1050, g: 2200 }, BT = 2048, BK = BT / WELT.g;
+const zuBT = p => [(p.x - WELT.x0) * BK, (p.z - WELT.z0) * BK];
+const bpx = (px, py) => zuBT(bild(px, py));
+function polyPx(g, pts, farbe) { g.beginPath(); pts.forEach((p, i) => { const [a, b] = bpx(p[0], p[1]); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath(); g.fillStyle = farbe; g.fill(); }
+function linePx(g, pts, farbe, breiteM) { g.beginPath(); pts.forEach((p, i) => { const [a, b] = bpx(p[0], p[1]); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.strokeStyle = farbe; g.lineWidth = breiteM * BK; g.lineJoin = g.lineCap = 'round'; g.stroke(); }
+const WALD_PX = [
+  [[700, 235], [748, 235], [752, 560], [770, 760], [800, 880], [850, 950], [800, 1000], [742, 900], [716, 620]],
+  [[805, 1000], [900, 1005], [1000, 1030], [1150, 1040], [1300, 1020], [1420, 960], [1470, 990], [1560, 1040], [1700, 1060], [1800, 1110], [1780, 1190], [1600, 1175], [1440, 1150], [1300, 1180], [1215, 1250], [1180, 1160], [1040, 1130], [930, 1150], [860, 1110]],
+  [[1215, 1250], [1300, 1190], [1450, 1170], [1640, 1200], [1820, 1230], [2050, 1310], [2000, 1420], [1900, 1596], [1760, 1596], [1760, 1330], [1340, 1320], [1260, 1400], [1225, 1520], [1180, 1596], [1150, 1596], [1180, 1430]],
+  [[1540, 40], [1630, 40], [1720, 220], [1880, 420], [1990, 520], [1960, 560], [1840, 470], [1660, 300], [1580, 180]],
+  [[1690, 860], [1800, 830], [1960, 960], [1920, 1060], [1760, 1010]],
+  [[2080, 980], [2297, 1080], [2297, 1300], [2150, 1240]],
+  [[0, 1180], [60, 1170], [70, 1596], [0, 1596]]
+];
+const FELDER_PX = [
+  [[0, 300], [115, 285], [120, 800], [0, 805], '#c3c65c'], [[118, 235], [320, 215], [322, 455], [120, 460], '#cfd062'], [[120, 462], [320, 458], [326, 700], [122, 705], '#bcc75a'],
+  [[325, 212], [500, 205], [505, 800], [330, 800], '#2f4c2b'], [[505, 205], [700, 200], [705, 600], [508, 605], '#a9bb63'], [[508, 608], [705, 605], [712, 958], [515, 955], '#b4b06c'],
+  [[100, 805], [330, 805], [332, 975], [96, 978], '#d4cf62'], [[333, 805], [505, 805], [512, 965], [335, 968], '#c8b388'], [[90, 982], [322, 980], [320, 1205], [88, 1210], '#d0cc58'],
+  [[325, 980], [462, 975], [466, 1200], [328, 1202], '#2e4a2c'], [[466, 975], [545, 972], [548, 1198], [470, 1200], '#c9b68d'], [[548, 965], [712, 962], [722, 1200], [552, 1198], '#c8b68e'],
+  [[40, 1225], [250, 1222], [250, 1596], [40, 1596], '#2f4b2c'], [[252, 1222], [340, 1222], [342, 1596], [252, 1596], '#b6c45e'], [[342, 1290], [462, 1288], [465, 1596], [345, 1596], '#cbc95a'], [[465, 1225], [740, 1222], [745, 1596], [468, 1596], '#335030'],
+  [[792, 1002], [890, 1005], [905, 1385], [800, 1390], '#cdb58e'], [[742, 0], [1000, 0], [1000, 200], [745, 190], '#33502f'], [[1002, 0], [1400, 0], [1410, 225], [1005, 200], '#d3cd4f'],
+  [[1400, 0], [1550, 0], [1560, 200], [1412, 225], '#5d8c3f'], [[1700, 220], [2297, 260], [2297, 470], [1900, 420], '#48723a'], [[1800, 460], [2100, 470], [2297, 520], [2297, 760], [1950, 700], '#6d9a46'],
+  [[1900, 760], [2297, 800], [2297, 1000], [2080, 970], '#5f8c40'], [[2100, 30], [2297, 30], [2297, 240], [2150, 230], '#2f4a2c'], [[1900, 0], [2100, 0], [2090, 230], [1750, 210], '#7ea04a'],
+  [[0, 0], [740, 0], [740, 180], [330, 195], [0, 290], '#86a650']
+];
+const AARSTRASSE_PX = [[0, 318], [330, 192], [700, 185], [1000, 203], [1300, 225], [1460, 262], [1620, 320], [1770, 440], [1850, 600], [1900, 760], [2020, 880], [2297, 1010]];
+const STRASSEN_PX = [AARSTRASSE_PX, [[705, 190], [722, 600], [752, 1000], [780, 1596]], [[2297, 1040], [2060, 1240], [1950, 1596]], [[1680, 360], [1700, 120], [1760, 0]]];
+const WERKSWEGE_PX = [[[748, 300], [758, 600], [780, 860], [880, 1060], [1000, 1110], [1100, 1135], [1160, 1150]], [[1160, 1150], [1350, 1110], [1520, 1070], [1680, 1000], [1730, 900]], [[1480, 340], [1500, 600], [1480, 860], [1430, 1000]]];
+const SOLAR = { a: bild(1350, 1335), b: bild(1755, 1596) };
+function bodenMalen(g) {
+  const W = BT;
+  // Umland: zufällige Felderstreifen
+  g.fillStyle = '#7d9c52'; g.fillRect(0, 0, W, W);
+  const pal = ['#cfcb5a', '#6f9a45', '#3f5f33', '#c9b48a', '#a9bf6a', '#88a84f', '#b9b96a'];
+  for (let i = 0; i < 900; i++) { const x = hash(i, 1) * W, y = hash(i, 2) * W, w = (60 + hash(i, 3) * 140) * BK, h = (90 + hash(i, 4) * 220) * BK; g.save(); g.translate(x, y); g.rotate((hash(i, 5) - .5) * .5); g.fillStyle = pal[i % pal.length]; g.fillRect(-w / 2, -h / 2, w, h); g.restore(); }
+  // Luftbild-Bereich: Grundfläche, Felder, Wald
+  polyPx(g, [[0, 0], [2297, 0], [2297, 1596], [0, 1596]], '#78984c');
+  for (const f of FELDER_PX) polyPx(g, f.slice(0, -1), f[f.length - 1]);
+  // Feldspuren (Fahrgassen)
+  g.globalAlpha = .12; g.strokeStyle = '#000'; for (let i = 0; i < 400; i++) { const [a, b] = bpx(hash(i, 11) * 2297, hash(i, 12) * 1596); g.lineWidth = 1; g.beginPath(); g.moveTo(a, b); g.lineTo(a + 4, b + 70 * BK); g.stroke(); } g.globalAlpha = 1;
+  for (const w of WALD_PX) polyPx(g, w, '#2c4527');
+  // Kalkwerk-Gelände, Halden, Werkswege
+  polyPx(g, [[1478, 330], [1560, 300], [1640, 440], [1760, 690], [1760, 860], [1700, 1000], [1600, 1030], [1480, 1000], [1440, 860], [1470, 600]], '#cfcdc4');
+  polyPx(g, [[1700, 985], [1800, 1010], [1830, 1100], [1740, 1110]], '#dcd8cc');
+  for (const w of WERKSWEGE_PX) linePx(g, w, '#e8e5dc', 9);
+  // Grube: helle Grundfarbe (Bermen/Wände färbt das Gelände selbst)
+  polyPx(g, RAND_PX, '#e6e2d8');
+  linePx(g, [...RAND_PX, RAND_PX[0]], '#e9e6dd', 16);
+  // Straßen mit Mittellinie
+  for (const s of STRASSEN_PX) { linePx(g, s, '#5a5c5e', 8); g.setLineDash([3 * BK, 6 * BK]); linePx(g, s, '#e8e8e0', .25); g.setLineDash([]); }
+  // Teiche außen
+  for (const t of TEICHE_AUSSEN) { const [a, b] = zuBT(t); g.beginPath(); g.ellipse(a, b, (t.rx + 3) * BK, (t.rz + 3) * BK, 0, 0, 7); g.fillStyle = '#eeeee6'; g.fill(); }
+  // Solarpark-Fläche
+  { const [a, b] = zuBT(SOLAR.a), [c, d] = zuBT(SOLAR.b); g.fillStyle = '#6e8a52'; g.fillRect(a, b, c - a, d - b); }
+  // Dorf im Nordwesten
+  polyPx(g, [[140, 20], [500, 30], [510, 190], [330, 200], [150, 250]], '#a7a79c');
+  // Reifenspuren auf Rampe und Plateau
+  g.globalAlpha = .55; for (const off of [-6.6, -2.4, 2.4, 6.6]) { g.beginPath(); for (let i = 0; i < RAMPE.length; i++) { const a = RAMPE[Math.max(0, i - 1)], b = RAMPE[Math.min(RAMPE.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; const [u, v] = zuBT({ x: RAMPE[i].x - dz / l * off, z: RAMPE[i].z + dx / l * off }); i ? g.lineTo(u, v) : g.moveTo(u, v); } g.strokeStyle = '#bdb6a6'; g.lineWidth = 1.1 * BK; g.stroke(); } g.globalAlpha = 1;
+  // Körnung
+  for (let i = 0; i < 60000; i++) { const v = Math.random(); g.fillStyle = v < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.07)'; g.fillRect(Math.random() * W, Math.random() * W, 1.5, 1.5); }
+}
+const bodenTex = (() => { const c = document.createElement('canvas'); c.width = c.height = BT; bodenMalen(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; })();
+const detailTex = canvasTex(256, 256, (g, w, h) => {
+  const rp = (x, y, P) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, sm = t => t * t * (3 - 2 * t), H = (a, b) => hash(((a % P) + P) % P, ((b % P) + P) % P); const a = H(xi, yi), b = H(xi + 1, yi), c = H(xi, yi + 1), d = H(xi + 1, yi + 1); return a + (b - a) * sm(xf) + (c - a) * sm(yf) + (a - b - c + d) * sm(xf) * sm(yf); };
+  const d = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = .5 * rp(x / 32, y / 32, 8) + .3 * rp(x / 8, y / 8, 32) + .2 * rp(x / 2, y / 2, 128); const v = Math.max(0, Math.min(255, n * 255)); const i = (y * w + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0);
+}, [1, 1]);
+detailTex.colorSpace = THREE.NoColorSpace;
+function bodenMaterial() {
+  const m = new THREE.MeshLambertMaterial({ map: bodenTex, vertexColors: true });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.detailMap = { value: detailTex };
+    sh.vertexShader = 'varying vec3 vWelt; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'uniform sampler2D detailMap; varying vec3 vWelt; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float dn = texture2D(detailMap, vWelt.xz * .31).r, dn2 = texture2D(detailMap, vWelt.xz * .037).r, dn3 = texture2D(detailMap, vWelt.xz * 1.7).r;
+      float steil = 1.0 - smoothstep(.5, .82, vWN.y);
+      float schicht = .84 + .16 * sin(vWelt.y * 4.2 + dn2 * 7.0) * (0.6 + 0.4 * dn);
+      float fern = smoothstep(60.0, 260.0, length(vWelt.xz - cameraPosition.xz));
+      vec3 nah = mix(vec3(.8 + .38 * dn) * (.92 + .16 * dn3), vec3((.72 + .5 * dn) * schicht), steil);
+      diffuseColor.rgb *= mix(nah, vec3(.92 + .16 * dn2), fern) * (.9 + .2 * dn2);`);
+  };
+  return m;
 }
 
-/* ---------- Brecher, Bagger, Umgebung ---------- */
-const KIPPSTELLE = { x: -30, z: 207, breite: 12 }; // Bunkerkante bei z = 207, LKW steht südlich davon, Heck nach Norden
-const LADESTELLE = { x: -36, z: -30, r: 6 };
+/* ---------- Gelände-Mesh: fein in der Grube, grob drumherum, Hügel am Horizont ---------- */
+const FEIN = { x0: -240, x1: 280, z0: -240, z1: 240, s: 2.5 };
+const bodenUV = (x, z) => [(x - WELT.x0) / WELT.g, (z - WELT.z0) / WELT.g];
+function gelaende(qualitaet) {
+  const BM = bodenMaterial();
+  // Feines Netz
+  { const S = FEIN.s, nx = Math.round((FEIN.x1 - FEIN.x0) / S) + 1, nz = Math.round((FEIN.z1 - FEIN.z0) / S) + 1, N = nx * nz;
+    const pos = new Float32Array((N + (nx + nz) * 4) * 3), col = new Float32Array(pos.length), uv = new Float32Array(pos.length / 3 * 2), idx = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = FEIN.x0 + i * S, z = FEIN.z0 + j * S, y = hoehe(x, z), k = j * nx + i; pos.set([x, y, z], k * 3); uv.set(bodenUV(x, z), k * 2);
+      const rp = naechsterRampenpunkt(x, z), g = grubenU(x, z); let c;
+      if (rp.d < BAHN) c = [.83, .81, .76];
+      else if (imPlateau(x, z)) c = [.84, .82, .78];
+      else if (rp.d < BAHN + 3.4) c = [.76, .74, .69];
+      else if (g.u > 0) { const kk = Math.floor(g.u / g.Z), f = (g.u - kk * g.Z) / W_WAND;
+        if (kk >= STUFEN) { const gr = rausch(x * .03, z * .03); c = gr > .62 ? [.78, .8, .62] : [.86, .84, .78]; if (imTeich(x, z, 2)) c = [.55, .6, .48]; }
+        else if (f < 1.15) c = [.84, .82, .76]; else { const gr = rausch(x * .05 + 7, z * .05); c = gr > .7 ? [.72, .76, .6] : [.9, .88, .83]; } }
+      else c = [1, 1, 1];
+      const n = (rausch(x * .4, z * .4) - .5) * .05; col.set([c[0] + n, c[1] + n, c[2] + n], k * 3);
+    }
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
+    // Schürze am Rand gegen Lücken zum groben Netz
+    let k = N; const rand = []; for (let i = 0; i < nx; i++) rand.push(i); for (let j = 1; j < nz; j++) rand.push(j * nx + nx - 1); for (let i = nx - 2; i >= 0; i--) rand.push((nz - 1) * nx + i); for (let j = nz - 2; j >= 0; j--) rand.push(j * nx);
+    const unten = []; for (const r of rand) { pos.set([pos[r * 3], pos[r * 3 + 1] - 4, pos[r * 3 + 2]], k * 3); col.set([col[r * 3], col[r * 3 + 1], col[r * 3 + 2]], k * 3); uv.set([uv[r * 2], uv[r * 2 + 1]], k * 2); unten.push(k++); }
+    for (let i = 0; i < rand.length - 1; i++) { const a = rand[i], b = rand[i + 1], c = unten[i], d = unten[i + 1]; idx.push(a, b, c, b, d, c, a, c, b, b, c, d); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, k * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, k * 3), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv.subarray(0, k * 2), 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, BM); m.receiveShadow = true; scene.add(m); }
+  // Grobes Netz (Umland), ohne den Bereich des feinen Netzes
+  { const S = 20, n = WELT.g / S + 1, pos = [], col = [], uv = [], idx = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = WELT.x0 + i * S, z = WELT.z0 + j * S; pos.push(x, hoehe(x, z) - .02, z); col.push(1, 1, 1); uv.push(...bodenUV(x, z)); }
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const x = WELT.x0 + i * S, z = WELT.z0 + j * S; if (x >= FEIN.x0 && x + S <= FEIN.x1 && z >= FEIN.z0 && z + S <= FEIN.z1) continue; const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    scene.add(new THREE.Mesh(geo, BM)); }
+  // Hügelkette am Horizont (Taunus/Westerwald)
+  { const ringe = 14, seg = 160, pos = [], col = [], idx = [];
+    for (let j = 0; j <= ringe; j++) for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, r = 1050 + j * 90, t = j / ringe, h = -8 + Math.pow(t, .8) * (40 + rausch(i * .18, 3) * 90 + rausch(i * .6, 9) * 25); pos.push(Math.cos(a) * r, h, Math.sin(a) * r + 50); const w = rausch(i * .3, j * .5); col.push(.32 + w * .12, .45 + w * .1, .28); }
+    for (let j = 0; j < ringe; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + 1, c = a + seg + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }))); }
+  // Wasserflächen
+  const wasser = (farbe, op) => new THREE.MeshPhongMaterial({ color: farbe, emissive: new THREE.Color(farbe).multiplyScalar(.18), specular: 0xcfe8f0, shininess: 120, transparent: true, opacity: op, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  for (const t of TEICHE) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40), wasser(0x3f9e86, .9)); m.scale.set(t.rx * 1.05, t.rz * 1.05, 1); m.rotation.x = -Math.PI / 2; m.position.set(t.x, SOHLE - .55, t.z); scene.add(m); }
+  for (const t of TEICHE_AUSSEN) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48), wasser(t.farbe, .95)); m.scale.set(t.rx, t.rz, 1); m.rotation.x = -Math.PI / 2; m.position.set(t.x, hoehe(t.x, t.z) + .12, t.z); scene.add(m); }
+}
+
+/* ---------- Himmel, Wolken, Sonne ---------- */
+const HIMMEL_HORIZONT = new THREE.Color(0xd7e6ef), HIMMEL_ZENIT = new THREE.Color(0x5f9fd6);
+const SONNE_RICHT = new THREE.Vector3(-.35, .62, .7).normalize();
+const himmel = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { hor: { value: HIMMEL_HORIZONT }, zen: { value: HIMMEL_ZENIT }, sonne: { value: SONNE_RICHT } },
+  vertexShader: 'varying vec3 vR; void main(){ vR = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 hor; uniform vec3 zen; uniform vec3 sonne; varying vec3 vR; void main(){ float h = max(vR.y, 0.0); vec3 c = mix(hor, zen, pow(h, .55)); if (vR.y < 0.0) c = hor * .95; float s = max(dot(normalize(vR), sonne), 0.0); c += vec3(1.0,.93,.8) * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * .25); gl_FragColor = vec4(c, 1.0); }'
+})); himmel.renderOrder = -10; himmel.frustumCulled = false; scene.add(himmel);
+const wolkenTex = canvasTex(256, 128, (g, w, h) => { for (let i = 0; i < 26; i++) { const x = 40 + hash(i, 1) * 176, y = 50 + hash(i, 2) * 30, r = 18 + hash(i, 3) * 30; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
+const wolken = []; for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: wolkenTex, transparent: true, depthWrite: false, fog: false, opacity: .9 })); const s = 260 + hash(i, 5) * 300; m.scale.set(s, s * .5, 1); m.rotation.x = Math.PI / 2; m.position.set((hash(i, 6) - .5) * 2600, 420 + hash(i, 7) * 220, (hash(i, 8) - .5) * 2600); m.renderOrder = -5; scene.add(m); wolken.push(m); }
+
+/* ---------- Bäume, Häuser, Kalkwerk, Solarpark, Autos ---------- */
+function imPoly(px, py, poly) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) r = !r; } return r; }
+let baumKronen = null, baumStaemme = null;
+function baeumePflanzen() {
+  const MAX = 3600, kr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), MAX), st = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .26, 1, 5, 1, true), mat(0x5a4632), MAX);
+  const o = new THREE.Object3D(), c = new THREE.Color(); let n = 0;
+  const pruefen = (px, py) => { const p = bild(px, py), g = grubenU(p.x, p.z); if (g.u > -7 || imPlateau(p.x, p.z) || TEICHE_AUSSEN.some(t => teichE(t, p.x, p.z, 4) < 1)) return null; if (p.x > SOLAR.a.x - 4 && p.x < SOLAR.b.x + 4 && p.z > SOLAR.a.z - 4 && p.z < SOLAR.b.z + 4) return null; return p; };
+  for (let w = 0; w < WALD_PX.length && n < MAX; w++) { const poly = WALD_PX[w]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const flaeche = (x1 - x0) * (y1 - y0) * MPX * MPX, versuche = Math.min(7000, flaeche / 26);
+    for (let i = 0; i < versuche && n < MAX; i++) { const px = x0 + hash(i, w * 7 + 1) * (x1 - x0), py = y0 + hash(i, w * 7 + 2) * (y1 - y0); if (!imPoly(px, py, poly)) continue; const p = pruefen(px, py); if (!p) continue;
+      const hgt = 9 + hash(i, w + 40) * 9, br = 2.6 + hash(i, w + 41) * 2.2, y = hoehe(p.x, p.z);
+      o.position.set(p.x, y + hgt * .62, p.z); o.scale.set(br, hgt * .42, br); o.rotation.set(0, hash(i, 3) * 6, 0); o.updateMatrix(); kr.setMatrixAt(n, o.matrix); c.setHSL(.24 + hash(i, 4) * .07, .42 + hash(i, 6) * .15, .2 + hash(i, 5) * .1); kr.setColorAt(n, c);
+      o.position.set(p.x, y + hgt * .2, p.z); o.scale.set(1, hgt * .4, 1); o.updateMatrix(); st.setMatrixAt(n, o.matrix); n++; } }
+  // Allee an der Aarstraße
+  for (let k = 0; k < AARSTRASSE_PX.length - 1 && n < MAX; k++) { const [ax, ay] = AARSTRASSE_PX[k], [bx, by] = AARSTRASSE_PX[k + 1], l = Math.hypot(bx - ax, by - ay); for (let t = 0; t < l && n < MAX; t += 26) { const f = t / l, px = ax + (bx - ax) * f, py = ay + (by - ay) * f + 14; const p = pruefen(px, py); if (!p) continue; const y = hoehe(p.x, p.z); o.position.set(p.x, y + 7, p.z); o.scale.set(3.4, 4.2, 3.4); o.rotation.set(0, t, 0); o.updateMatrix(); kr.setMatrixAt(n, o.matrix); c.setHSL(.25, .45, .24); kr.setColorAt(n, c); o.position.set(p.x, y + 2, p.z); o.scale.set(1, 4, 1); o.updateMatrix(); st.setMatrixAt(n, o.matrix); n++; } }
+  kr.count = st.count = n; kr.instanceMatrix.needsUpdate = st.instanceMatrix.needsUpdate = true; kr.castShadow = true; scene.add(kr, st); baumKronen = kr; baumStaemme = st; baumKronen.userData.max = n;
+}
+function haus(x, z, b, t, h, dreh, wand, dach, p = scene) { const g = gruppe(x, hoehe(x, z), z, p); g.rotation.y = dreh; box(b, h, t, wand, 0, h / 2, 0, g); const r = b * .62, geo = new THREE.CylinderGeometry(r, r, t * 1.06, 3); geo.rotateX(-Math.PI / 2); const d = new THREE.Mesh(geo, mat(dach, { flatShading: true })); d.scale.y = .45; d.position.y = h + .5 * r * .45; g.add(d); box(.9, 2.2, .9, 0x8a5a44, b * .25, h + r * .5, 0, g); return g; }
+function halle(px, py, b, t, h, dreh = 0, farbe = 0xd9dad6, dach = 0x9aa0a4) { const p = bild(px, py), g = gruppe(p.x, hoehe(p.x, p.z), p.z, scene); g.rotation.y = dreh; box(b, h, t, farbe, 0, h / 2, 0, g); box(b + .4, .5, t + .4, dach, 0, h + .25, 0, g); for (let i = 0; i < Math.floor(b / 7); i++) box(1.2, h * .25, .1, 0x6d7d8a, -b / 2 + 3.5 + i * 7, h * .7, t / 2 + .06, g); return g; }
+let autos = [];
+function umgebungBauen() {
+  // Dorf im Nordwesten (Hahnstätten-Rand) und Gewerbe
+  for (let i = 0; i < 26; i++) { const p = bild(170 + hash(i, 1) * 320, 40 + hash(i, 2) * 140); if (hash(i, 9) < .25) continue; haus(p.x, p.z, 8 + hash(i, 3) * 5, 9 + hash(i, 4) * 6, 5 + hash(i, 5) * 3, hash(i, 6) * .4 - .2, [0xeee7dc, 0xe7ddc8, 0xf2efe8][i % 3], [0xa0412d, 0x7b3a2a, 0x4a4a4a][i % 3]); }
+  halle(400, 120, 40, 22, 9, .1, 0xd8d8d0, 0x6a7a8a); halle(440, 90, 22, 14, 7, .1);
+  // Kalkwerk im Osten: Schachtöfen, Silos, Hallen, Schornstein, Bänder
+  const werk = [[1560, 560, 34, 22, 30, -.5], [1520, 800, 44, 26, 15, -.2], [1610, 960, 64, 42, 18, -.15], [1700, 530, 30, 14, 10, -.95], [1650, 860, 22, 22, 24, -.3]];
+  for (const w of werk) halle(w[0], w[1], w[2], w[3], w[4], w[5]);
+  for (const [px, py, l] of [[1800, 760, 46], [1830, 860, 46], [1880, 940, 46], [2060, 960, 44]]) halle(px, py, l, 13, 6, -.52, 0xc9c9c0, 0x8a8e90);
+  const ofen = [[1535, 600], [1570, 615], [1605, 640], [1585, 690]];
+  for (const [px, py] of ofen) { const p = bild(px, py), y = hoehe(p.x, p.z); zyl(4.2, 46, 0xd2d0c8, p.x, y + 23, p.z, scene, 14); zyl(5.2, 2, 0x7a8288, p.x, y + 30, p.z, scene, 14); zyl(5.2, 1.4, 0x7a8288, p.x, y + 46.5, p.z, scene, 14); box(3, 10, 3, 0x9aa0a4, p.x + 5, y + 51, p.z, scene); dampfQuellen.push(new THREE.Vector3(p.x, y + 48, p.z)); }
+  for (const [px, py] of [[1640, 720], [1662, 742], [1684, 764], [1706, 786]]) { const p = bild(px, py), y = hoehe(p.x, p.z); zyl(5, 30, 0xeceae4, p.x, y + 15, p.z, scene, 18); zyl(5.1, 1.5, 0xb9bcbe, p.x, y + 30.5, p.z, scene, 18, 1.5); }
+  { const p = bild(1590, 575), y = hoehe(p.x, p.z); zyl(1.9, 62, 0xc8c6c0, p.x, y + 31, p.z, scene, 12, 2.6); zyl(2, 2, 0xd23a30, p.x, y + 58, p.z, scene, 12); dampfQuellen.push(new THREE.Vector3(p.x, y + 62, p.z)); }
+  const band = (a, b, h0, h1, breite = 2.4) => { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), ya = hoehe(a.x, a.z) + h0, yb = hoehe(b.x, b.z) + h1; const m = box(breite, 1.3, l, 0x50585e, (a.x + b.x) / 2, (ya + yb) / 2, (a.z + b.z) / 2, scene); m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(dx, dz); m.rotation.x = -Math.atan2(yb - ya, l); for (let t = 12; t < l - 6; t += 18) { const px = a.x + dx * t / l, pz = a.z + dz * t / l, py = ya + (yb - ya) * t / l; box(.5, py - hoehe(px, pz), .5, 0x6a7278, px, (py + hoehe(px, pz)) / 2, pz, scene); } };
+  band(bild(1700, 820), bild(2150, 1250), 8, 6); band({ x: KIPPSTELLE.x + 6, z: KIPPSTELLE.z + 22 }, bild(1560, 560), 10, 22, 2.2); band(bild(1610, 960), bild(1765, 1050), 12, 8);
+  // Halden (Schotter-Kegel)
+  for (const [px, py, r, h] of [[1765, 1050, 24, 13], [1800, 1095, 14, 8], [1452, 1005, 12, 7]]) { const p = bild(px, py), m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 18, 1), mat(0xd9d4c6, { flatShading: true })); m.position.set(p.x, hoehe(p.x, p.z) + h / 2 - .3, p.z); scene.add(m); }
+  // Solarpark
+  { const a = SOLAR.a, b = SOLAR.b, reihen = Math.floor((b.z - a.z) / 9), proReihe = Math.floor((b.x - a.x) / 21), im = new THREE.InstancedMesh(new THREE.BoxGeometry(20, .12, 4.4), new THREE.MeshPhongMaterial({ color: 0x1e2c4a, specular: 0x9ab8e0, shininess: 90 }), reihen * proReihe), o = new THREE.Object3D(); let n = 0;
+    for (let r = 0; r < reihen; r++) for (let k = 0; k < proReihe; k++) { const x = a.x + 11 + k * 21, z = a.z + 5 + r * 9; o.position.set(x, hoehe(x, z) + 1.7, z); o.rotation.set(-.5, 0, 0); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); } im.count = n; scene.add(im); }
+  // Autos auf der Aarstraße
+  const farben = [0xb8c2cc, 0x2a2d33, 0xa02a24, 0xf0f0f0, 0x2b4f8a, 0x6a6e70, 0xd8d2c0, 0x1f6040];
+  const pfad = AARSTRASSE_PX.map(p => bild(p[0], p[1])); let lang = 0; const seg = []; for (let i = 0; i < pfad.length - 1; i++) { const l = Math.hypot(pfad[i + 1].x - pfad[i].x, pfad[i + 1].z - pfad[i].z); seg.push({ a: pfad[i], b: pfad[i + 1], s: lang, l }); lang += l; }
+  for (let i = 0; i < 9; i++) { const g = gruppe(0, 0, 0, scene); box(1.8, .75, 4.3, farben[i % farben.length], 0, .7, 0, g); box(1.6, .6, 2.2, 0x2d3a44, 0, 1.3, .2, g); if (i === 4) { g.scale.set(1.4, 2.2, 2.6); } autos.push({ g, s: hash(i, 2) * lang, v: (12 + hash(i, 3) * 6) * (i % 2 ? 1 : -1), spur: i % 2 ? 2 : -2 }); }
+  autos.seg = seg; autos.lang = lang;
+}
+function autosTick(dt) { if (!autos.seg) return; for (const a of autos) { a.s = ((a.s + a.v * dt) % autos.lang + autos.lang) % autos.lang; const sg = autos.seg.find(q => a.s >= q.s && a.s < q.s + q.l) || autos.seg[0], t = (a.s - sg.s) / sg.l, dx = sg.b.x - sg.a.x, dz = sg.b.z - sg.a.z, l = sg.l; const x = sg.a.x + dx * t - dz / l * a.spur, z = sg.a.z + dz * t + dx / l * a.spur; a.g.position.set(x, hoehe(x, z), z); a.g.rotation.y = Math.atan2(dx, dz) + (a.v < 0 ? Math.PI : 0); } }
+
+/* ---------- Brecher, Werkstatt, Bagger, Radlader ---------- */
+const KIPPSTELLE = { x: 225, z: -98, breite: 12 }; // Bunkerkante, LKW steht nördlich davon (Blick nach Norden), Heck nach Süden
+const BAGGER_POS = { x: -70, z: -34 }, LADESTELLE = { x: -52, z: -22, r: 6 };
+const START = { x: 204, z: -120, psi: .88 };
+const RADLADER_C = { x: 2, z: 12 };
 const HINDERNISSE = []; // Kreise {x,z,r}
 let brecherTeile = {};
 function brecher() {
   const g = gruppe(KIPPSTELLE.x, 0, KIPPSTELLE.z, scene);
   // Bunker: Grube mit Betonwänden, Anschlagbalken an der Kante
   box(16, 6, 1, 0x9a9890, 0, -2.5, 0, g); box(1, 6, 10, 0x9a9890, -8, -2.5, 5, g); box(1, 6, 10, 0x9a9890, 8, -2.5, 5, g);
-  box(16, .5, 10, 0x4a4844, 0, -5.4, 5, g);
+  box(16, .5, 10, 0x4a4844, 0, -5.4, 5, g); for (let i = 0; i < 8; i++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.7 + hash(i, 2) * .6, 0), mat(0xd8d2c2)); st.position.set(-6 + hash(i, 3) * 12, -4.6, 2 + hash(i, 4) * 6); g.add(st); }
   const anschlag = box(14, .9, .9, 0xffd21f, 0, .45, -.6, g); for (let i = 0; i < 7; i++) box(1, .92, .92, 0x1d1d1b, -6 + i * 2, .45, -.6, g);
   box(18, 1, 1, 0x9a9890, 0, .5, 10.5, g);
-  // Brechergebäude
+  // Brechergebäude mit Stahlbühne
   box(14, 16, 12, 0xd4d7da, 0, 8, 17, g); box(14.4, .8, 12.4, 0x0460ad, 0, 16.4, 17, g); box(6, 5, .3, 0x3a4048, 0, 5, 10.9, g);
-  const band = box(3, 1, 60, 0x3a4048, 20, 12, 30, g); band.rotation.x = -.25; band.rotation.y = .5;
+  for (const s of [-1, 1]) { box(.3, 9, .3, 0x6a7278, s * 7.6, 4.5, 11.6, g); } box(15.6, .25, 1.6, 0x6a7278, 0, 9, 11.2, g); box(15.6, .9, .06, 0xffd21f, 0, 9.6, 10.45, g);
   const schild = panel(5, 1.3, 600); schild.g.fillStyle = '#0460ad'; schild.g.fillRect(0, 0, schild.w, schild.h); schild.g.fillStyle = '#fff'; schild.g.font = `52px ${PIXEL}`; schild.g.textAlign = 'center'; schild.g.fillText('VORBRECHER', schild.w / 2, 100); schild.auf(); schild.m.position.set(0, 13, 10.95); schild.m.rotation.y = Math.PI; g.add(schild.m);
   // Ampel
   const ampel = gruppe(9.5, 0, -1, g); box(.3, 4, .3, 0x3a4048, 0, 2, 0, ampel); box(.6, 1.4, .5, 0x1d1d1b, 0, 4.4, 0, ampel);
@@ -115,32 +349,36 @@ function brecher() {
   const gruen = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8), new THREE.MeshBasicMaterial({ color: 0x114411 })); gruen.position.set(0, 4.1, -.28); ampel.add(gruen);
   brecherTeile = { anschlag, rot, gruen };
   HINDERNISSE.push({ x: KIPPSTELLE.x, z: KIPPSTELLE.z + 17, r: 9 });
-  // Werkstatt und Kalkwerk im Hintergrund
-  const ws = gruppe(42, 0, 222, scene); box(24, 9, 16, 0xe6e8e4, 0, 4.5, 0, ws); box(24.4, .6, 16.4, 0x0460ad, 0, 9.3, 0, ws); for (let i = 0; i < 2; i++) box(6, 7, .3, 0x5a6066, -6 + i * 12, 3.5, -8.1, ws); HINDERNISSE.push({ x: 42, z: 222, r: 13 });
-  for (let i = 0; i < 3; i++) { const o = zyl(3, 36, 0x9a9488, -40 + i * 14, 18, 300, scene, 14, 3.6); zyl(3.1, 1, 0x0460ad, o.position.x, 30, 300, scene, 14); dampfQuellen.push(new THREE.Vector3(o.position.x, 37, 300)); }
-  for (let i = 0; i < 4; i++) zyl(4, 26, 0xeceae4, 30 + i * 10, 13, 280, scene, 18);
+  // Werkstatt mit Toren und Tankstelle
+  const ws = gruppe(234, 0, -160, scene); ws.rotation.y = Math.PI / 2; box(24, 9, 16, 0xe6e8e4, 0, 4.5, 0, ws); box(24.4, .6, 16.4, 0x0460ad, 0, 9.3, 0, ws); for (let i = 0; i < 2; i++) box(6, 7, .3, 0x5a6066, -6 + i * 12, 3.5, -8.1, ws); HINDERNISSE.push({ x: 234, z: -160, r: 12.5 });
+  const wsS = panel(6, 1.2, 600); wsS.g.fillStyle = '#fff'; wsS.g.fillRect(0, 0, wsS.w, wsS.h); wsS.g.fillStyle = '#0460ad'; wsS.g.font = `50px ${PIXEL}`; wsS.g.textAlign = 'center'; wsS.g.fillText('WERKSTATT', wsS.w / 2, 85); wsS.auf(); wsS.m.position.set(0, 8, -8.2); wsS.m.rotation.y = Math.PI; ws.add(wsS.m);
   // Tempo-30-Schild an der Rampe
-  const t30 = gruppe(14, 0, 182, scene); box(.15, 2.6, .15, 0x9aa4aa, 0, 1.3, 0, t30); const sp = panel(1.1, 1.1, 256); sp.g.beginPath(); sp.g.arc(128, 128, 120, 0, 7); sp.g.fillStyle = '#e2453b'; sp.g.fill(); sp.g.beginPath(); sp.g.arc(128, 128, 92, 0, 7); sp.g.fillStyle = '#fff'; sp.g.fill(); sp.g.fillStyle = '#000'; sp.g.font = `bold 120px Arial`; sp.g.textAlign = 'center'; sp.g.fillText('30', 128, 170); sp.auf(); sp.m.position.y = 2.9; t30.add(sp.m); t30.rotation.y = Math.PI;
+  const t30 = gruppe(194, 0, -150, scene); t30.position.y = hoehe(194, -150); box(.15, 2.6, .15, 0x9aa4aa, 0, 1.3, 0, t30); const sp = panel(1.1, 1.1, 256); sp.g.beginPath(); sp.g.arc(128, 128, 120, 0, 7); sp.g.fillStyle = '#e2453b'; sp.g.fill(); sp.g.beginPath(); sp.g.arc(128, 128, 92, 0, 7); sp.g.fillStyle = '#fff'; sp.g.fill(); sp.g.fillStyle = '#000'; sp.g.font = `bold 120px Arial`; sp.g.textAlign = 'center'; sp.g.fillText('30', 128, 170); sp.auf(); sp.m.position.y = 2.9; t30.add(sp.m); t30.rotation.y = Math.PI * .85;
+  // Leitpfosten an der Rampe (alle 24 m, beidseitig)
+  { const N = Math.ceil(RAMPE.length / 2) * 2, pf = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, 1.1, .16), mat(0xffffff), N), kp = new THREE.InstancedMesh(new THREE.BoxGeometry(.17, .22, .17), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x331100 }), N), o = new THREE.Object3D(); let n = 0;
+    for (let i = 2; i < RAMPE.length - 2; i += 2) { const a = RAMPE[i - 1], b = RAMPE[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); for (const s of [-1, 1]) { if (n >= N) break; const x = RAMPE[i].x - dz / l * s * (BAHN + 1.2), z = RAMPE[i].z + dx / l * s * (BAHN + 1.2), y = hoehe(x, z); o.position.set(x, y + .9, z); o.updateMatrix(); pf.setMatrixAt(n, o.matrix); o.position.y = y + 1.35; o.updateMatrix(); kp.setMatrixAt(n, o.matrix); kp.setColorAt(n, new THREE.Color(s > 0 ? 0xe2453b : 0xffd21f)); n++; } }
+    pf.count = kp.count = n; scene.add(pf, kp); }
 }
 const dampfQuellen = [];
 let bagger = null;
 function baggerBauen() {
-  const b = gruppe(-52, SOHLE, -50, scene); b.rotation.y = .8;
-  for (const s of [-1, 1]) { box(1.4, 1.6, 7, 0x1d1d1b, s * 2.4, .8, 0, b); }
+  const b = gruppe(BAGGER_POS.x, SOHLE, BAGGER_POS.z, scene); const l = Math.hypot(BAGGER_POS.x, BAGGER_POS.z); b.rotation.y = Math.atan2(-BAGGER_POS.x / l, -BAGGER_POS.z / l) + Math.PI;
+  for (const s of [-1, 1]) { box(1.4, 1.6, 7, 0x1d1d1b, s * 2.4, .8, 0, b); for (let i = 0; i < 9; i++) box(1.45, .12, .3, 0x3a3a3a, s * 2.4, 1.62, -3.2 + i * .8, b); }
   box(4, .8, 4, 0x3a3a3a, 0, 1.9, 0, b);
-  const oben = gruppe(0, 2.3, 0, b); box(5.2, 3, 7, 0xffd21f, 0, 1.6, 1, oben); box(2, 2.4, 2.4, 0xffd21f, -1.6, 4.2, -1.6, oben); box(1.8, 1.4, .1, new THREE.MeshLambertMaterial({ color: 0x7fb8d8, transparent: true, opacity: .7 }), -1.6, 4.5, -2.85, oben); box(5, 1.8, 1.4, 0x3a3a3a, 0, 1.4, 4.4, oben);
-  const ausleger = gruppe(.8, 2.5, -2, oben); const a1 = box(1, 1.2, 9, 0xffd21f, 0, 0, -4.5, ausleger); ausleger.rotation.x = .55;
+  const oben = gruppe(0, 2.3, 0, b); box(5.2, 3, 7, 0xffd21f, 0, 1.6, 1, oben); box(2, 2.4, 2.4, 0xffd21f, -1.6, 4.2, -1.6, oben); box(1.8, 1.4, .1, new THREE.MeshLambertMaterial({ color: 0x7fb8d8, transparent: true, opacity: .7 }), -1.6, 4.5, -2.85, oben); box(5, 1.8, 1.4, 0x3a3a3a, 0, 1.4, 4.4, oben); zyl(.15, 1.2, 0x2a2a2a, 1.6, 3.6, 2.5, oben, 8);
+  const ausleger = gruppe(.8, 2.5, -2, oben); box(1, 1.2, 9, 0xffd21f, 0, 0, -4.5, ausleger); ausleger.rotation.x = .55; zyl(.18, 5, 0xb8bcbe, -.7, .6, -3.5, ausleger, 8).rotation.x = Math.PI / 2;
   const stiel = gruppe(0, 0, -9, ausleger); box(.8, .9, 6, 0xffd21f, 0, 0, -3, stiel); stiel.rotation.x = -1.2;
   const loeffel = gruppe(0, 0, -6, stiel); box(3, 2, 2.2, 0x5a6066, 0, -.6, -.6, loeffel); const inhalt = box(2.6, .8, 1.8, 0xd8d0c0, 0, .3, -.6, loeffel); inhalt.visible = false;
   for (let i = 0; i < 5; i++) box(.2, .4, .2, 0x2a2c30, -1.2 + i * .6, -1.7, -1.4, loeffel);
   bagger = { b, oben, ausleger, stiel, loeffel, inhalt, t: 0, phase: 'warten', drehRuhe: 0, drehLkw: 0 };
-  HINDERNISSE.push({ x: -52, z: -50, r: 6.5 });
+  HINDERNISSE.push({ x: BAGGER_POS.x, z: BAGGER_POS.z, r: 6.5 });
   // Abbauwand mit Haufwerk
-  for (let i = 0; i < 18; i++) { const a = 3.7 + (i / 18) * .9, r = 74 + hash(i, 3) * 8; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + hash(i, 1) * 2.2, 0), mat(0xd8d2c2)); st.position.set(Math.cos(a) * r, SOHLE + .8, Math.sin(a) * r); st.rotation.set(i, i * 2, 0); scene.add(st); }
+  const th0 = Math.atan2(BAGGER_POS.z, BAGGER_POS.x);
+  for (let i = 0; i < 26; i++) { const a = th0 + (i / 26 - .5) * .55, r = randR(a) * .42 - 1 - hash(i, 3) * 4; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(1.3 + hash(i, 1) * 2.2, 0), mat(0xd8d2c2, { flatShading: true })); st.position.set(Math.cos(a) * r, SOHLE + .6, Math.sin(a) * r); st.rotation.set(i, i * 2, 0); scene.add(st); }
 }
 /* Radlader, der auf der Sohle hin und her fährt (Verkehr!) */
 let radlader = null;
-function radladerBauen() { const g = gruppe(20, SOHLE, 20, scene); box(2.6, 1.6, 5, 0xffd21f, 0, 1.6, 0, g); box(1.8, 1.8, 1.8, 0xffd21f, 0, 3.2, .6, g); box(3.2, 1.2, .8, 0x5a6066, 0, 1, -3.2, g); for (const [x, z] of [[-1.4, -1.5], [1.4, -1.5], [-1.4, 1.6], [1.4, 1.6]]) { const r = zyl(.85, .6, 0x1d1d1b, x, .85, z, g, 14); r.rotation.z = Math.PI / 2; } radlader = { g, t: 0 }; }
+function radladerBauen() { const g = gruppe(RADLADER_C.x, SOHLE, RADLADER_C.z, scene); box(2.6, 1.6, 5, 0xffd21f, 0, 1.6, 0, g); box(1.8, 1.8, 1.8, 0xffd21f, 0, 3.2, .6, g); box(3.2, 1.2, .8, 0x5a6066, 0, 1, -3.2, g); for (const [x, z] of [[-1.4, -1.5], [1.4, -1.5], [-1.4, 1.6], [1.4, 1.6]]) { const r = zyl(.85, .6, 0x1d1d1b, x, .85, z, g, 14); r.rotation.z = Math.PI / 2; } radlader = { g, t: 0 }; }
 
 /* =========================================================================
    DER SKW (Muldenkipper, ca. 60 t leer, 90 t Nutzlast)
@@ -150,11 +388,12 @@ const AUFBAU = gruppe(0, 0, 0, LKW); // gefedert: Hub, Nicken, Wanken
 const GELB = mat(0xf2b818), SCHWARZ = mat(0x1d1d1b), STAHL = mat(0x5a6066);
 const ACHSE_V = -2.6, ACHSE_H = 2.0, SPUR = 2.25, RADR = 1.35, RADSTAND = ACHSE_H - ACHSE_V;
 const reifen = [];
+const profilTex = canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#1b1b1b'; g.fillRect(0, 0, w, h); g.fillStyle = '#2e2e2e'; for (let i = 0; i < 24; i++) { const x = i / 24 * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 12, 0); g.lineTo(x + 26, h / 2); g.lineTo(x + 12, h); g.lineTo(x, h); g.lineTo(x + 14, h / 2); g.closePath(); g.fill(); } g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, h / 2 - 3, w, 6); });
+const REIFEN_MAT = [new THREE.MeshLambertMaterial({ map: profilTex }), mat(0x202020), mat(0x202020)];
 function reifenMesh(x, z, doppelt) {
   const g = gruppe(x, RADR, z, LKW);
-  const n = doppelt ? 2 : 1; for (let k = 0; k < n; k++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(RADR, RADR, .95, 22), SCHWARZ); t.rotation.z = Math.PI / 2; t.position.x = (k ? 1 : 0) * Math.sign(x) * 1.0; g.add(t);
-    for (let i = 0; i < 12; i++) { const s = box(.98, .14, .3, 0x2a2a2a, t.position.x, 0, 0, g); s.position.y = Math.cos(i / 12 * Math.PI * 2) * (RADR - .02); s.position.z = Math.sin(i / 12 * Math.PI * 2) * (RADR - .02); s.rotation.x = -i / 12 * Math.PI * 2; s.userData.dreh = true; }
-    const felge = zyl(.75, 1.0, 0xc8a020, t.position.x, 0, 0, g, 12); felge.rotation.z = Math.PI / 2; }
+  const n = doppelt ? 2 : 1; for (let k = 0; k < n; k++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(RADR, RADR, .95, 28), REIFEN_MAT); t.rotation.z = Math.PI / 2; t.position.x = (k ? 1 : 0) * Math.sign(x) * 1.0; g.add(t);
+    const felge = zyl(.75, 1.0, 0xc8a020, t.position.x, 0, 0, g, 12); felge.rotation.z = Math.PI / 2; const nabe = zyl(.3, 1.06, 0x5a6066, t.position.x, 0, 0, g, 8); nabe.rotation.z = Math.PI / 2; }
   reifen.push({ g, x, z }); return g;
 }
 const vorneL = reifenMesh(-SPUR, ACHSE_V), vorneR = reifenMesh(SPUR, ACHSE_V); reifenMesh(-SPUR - .1, ACHSE_H, true); reifenMesh(SPUR + .1, ACHSE_H, true);
@@ -167,6 +406,11 @@ for (const s of [-1, 1]) { box(.12, 1, .12, 0xffd21f, s * 3.1, 4.15, -4.7, AUFBA
 box(6.3, .08, .08, 0xffd21f, 0, 4.6, -4.75, AUFBAU);
 const scheinw = []; for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, .1), new THREE.MeshBasicMaterial({ color: 0xfff6d0 })); l.position.set(s * .9, 3.3, -4.75); AUFBAU.add(l); scheinw.push(l); }
 box(.9, 2.2, .3, 0x5a6066, -2.9, 2.4, -4.6, AUFBAU); // Aufstiegsleiter
+for (let i = 0; i < 5; i++) box(.85, .05, .3, 0x9aa4aa, -2.9, 1.5 + i * .42, -4.78, AUFBAU);
+for (const x of [.95, 1.45]) { zyl(.16, 2.2, 0x2a2a2a, x, 4.6, -2.6, AUFBAU, 10); zyl(.19, .25, 0x5a6066, x, 5.75, -2.6, AUFBAU, 10); } // Auspuff
+for (const s of [-1, 1]) { box(.4, .2, .08, 0xb01818, s * 2.7, 2.3, 5.55, AUFBAU); box(1.3, 1.1, .05, 0x1d1d1b, s * 2.25, 1.2, 3.55, AUFBAU); } // Rücklichter, Schmutzfänger
+box(1.2, .5, .5, 0x3a3a3a, 0, 1.3, 4.2, AUFBAU); // Hinterachsgehäuse
+zyl(.18, 1.6, 0x8a9096, -1.1, 2.6, 2.2, AUFBAU, 8).rotation.x = .9; zyl(.18, 1.6, 0x8a9096, 1.1, 2.6, 2.2, AUFBAU, 8).rotation.x = .9; // Kipphydraulik
 // Kabine links auf dem Deck
 const KABINE = gruppe(-1.75, 3.68, -3.15, AUFBAU);
 const glas = new THREE.MeshLambertMaterial({ color: 0x9cc8e0, transparent: true, opacity: .18, depthWrite: false });
@@ -184,8 +428,8 @@ const ARMATUR = gruppe(0, .85, -.68, KABINE); box(2.0, .5, .45, 0x464a50, 0, 0, 
 const anzeige = panel(.56, .21, 840); anzeige.m.position.set(0, .2, .02); anzeige.m.rotation.x = -.35; ARMATUR.add(anzeige.m); anzeige.m.position.set(0, .33, -.05); anzeige.m.rotation.x = -1.0;
 const funk = panel(.62, .12, 900); funk.m.position.set(0, 1.98, -1.05); funk.m.rotation.x = .25; KABINE.add(funk.m);
 // Rückfahrkamera-Monitor
-const rueckZiel = new THREE.WebGLRenderTarget(320, 200); rueckZiel.texture.colorSpace = THREE.SRGBColorSpace;
-const monitor = new THREE.Mesh(new THREE.PlaneGeometry(.26, .16), new THREE.MeshBasicMaterial({ map: rueckZiel.texture, toneMapped: false })); monitor.position.set(.62, 1.35, -.78); monitor.rotation.set(-.15, -.35, 0); KABINE.add(monitor);
+const rueckZiel = new THREE.WebGLRenderTarget(320, 200);
+const monitor = new THREE.Mesh(new THREE.PlaneGeometry(.26, .16), new THREE.MeshBasicMaterial({ map: rueckZiel.texture })); monitor.position.set(.62, 1.35, -.78); monitor.rotation.set(-.15, -.35, 0); KABINE.add(monitor);
 const monitorRahmen = box(.29, .19, .03, 0x111111, .62, 1.35, -.8, KABINE); monitorRahmen.rotation.set(-.15, -.35, 0);
 const rueckKamera = new THREE.PerspectiveCamera(80, 1.6, .5, 200); rueckKamera.position.set(0, 4.2, 5.6); rueckKamera.rotation.set(-.55, Math.PI, 0); AUFBAU.add(rueckKamera);
 // Lenkrad an der Lenksäule
@@ -201,9 +445,9 @@ const HEBEL_DREH = gruppe(.43, .72, -.02, KABINE); box(.14, .18, .3, 0x2a2c30, 0
 const HEBEL = gruppe(0, 0, 0, HEBEL_DREH); zyl(.015, .26, 0x9aa4aa, 0, .13, 0, HEBEL, 8); const hebelKnauf = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), mat(0x1d1d1b)); hebelKnauf.position.y = .28; HEBEL.add(hebelKnauf);
 // Taster auf der Armatur (antippen mit dem Zeigefinger)
 const TASTER = [];
-const KONSOLE = [-1, 1].map(s => { const g = gruppe(s * .5, .98, -.3, KABINE); g.rotation.set(.55, -s * .35, 0); box(.46, .06, .2, 0x464a50, 0, -.04, 0, g); box(.06, .5, .06, 0x2a2c30, 0, -.3, .02, g); return g; });
-function taster(name, text, farbe, x, y, z) { const t = gruppe(x, y, z, KONSOLE[['V', 'N', 'R'].includes(name) ? 0 : 1]); const k = box(.12, .04, .14, farbe, 0, 0, 0, t); const p = panel(.12, .14, 200); p.g.fillStyle = '#1d1d1b'; p.g.font = `${text.length > 2 ? 36 : 80}px ${PIXEL}`; p.g.textAlign = 'center'; p.g.textBaseline = 'middle'; p.g.fillText(text, 100, 117); p.auf(); p.m.rotation.x = -Math.PI / 2; p.m.position.set(0, .0205, 0); k.add(p.m); TASTER.push({ name, k, t, an: false, farbe }); return k; }
-taster('V', 'V', 0x3cc46a, -.14, 0, 0); taster('N', 'N', 0x9aa4aa, 0, 0, 0); taster('R', 'R', 0xe2453b, .14, 0, 0);
+const KONSOLE = [-1, 1].map(s => { const g = gruppe(s * .5 + (s < 0 ? -.06 : 0), .98, -.3, KABINE); g.rotation.set(.55, -s * .35, 0); box(s < 0 ? .6 : .46, .06, .2, 0x464a50, 0, -.04, 0, g); box(.06, .5, .06, 0x2a2c30, 0, -.3, .02, g); return g; });
+function taster(name, text, farbe, x, y, z) { const t = gruppe(x, y, z, KONSOLE[['GURT', 'V', 'N', 'R'].includes(name) ? 0 : 1]); const k = box(.12, .04, .14, farbe, 0, 0, 0, t); const p = panel(.12, .14, 200); p.g.fillStyle = '#1d1d1b'; p.g.font = `${text.length > 2 ? 36 : 80}px ${PIXEL}`; p.g.textAlign = 'center'; p.g.textBaseline = 'middle'; p.g.fillText(text, 100, 117); p.auf(); p.m.rotation.x = -Math.PI / 2; p.m.position.set(0, .0205, 0); k.add(p.m); TASTER.push({ name, k, t, an: false, farbe }); return k; }
+taster('GURT', 'GURT', 0xe07020, -.21, 0, 0); taster('V', 'V', 0x3cc46a, -.07, 0, 0); taster('N', 'N', 0x9aa4aa, .07, 0, 0); taster('R', 'R', 0xe2453b, .21, 0, 0);
 taster('KIPPEN', 'KIPP', 0xffd21f, -.14, 0, 0); taster('HUPE', 'HUPE', 0x70ceec, 0, 0, 0); taster('SITZ', 'SITZ', 0x5a6066, .14, 0, 0);
 // Mulde (kippbar um die Hinterkante)
 const MULDE_DREH = gruppe(0, 3.25, 5.4, AUFBAU);
@@ -211,6 +455,8 @@ const MULDE = gruppe(0, 0, -5.4, MULDE_DREH);
 box(6.0, .25, 7.1, GELB, 0, .1, 1.85, MULDE); for (const s of [-1, 1]) box(.25, 2.6, 7.1, GELB, s * 3, 1.4, 1.85, MULDE); box(6.0, 3.1, .25, GELB, 0, 1.65, -1.7, MULDE);
 box(6.2, .25, 3.7, GELB, -.1, 3.2, -3.5, MULDE); // Schutzdach über der Kabine
 for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(.2, 2.5, .2, mat(0xd8a010), s * 3.12, 1.4, -.6 + i * 1.8, MULDE);
+for (const s of [-1, 1]) { const nr = panel(1.4, 1.1, 256); nr.g.fillStyle = '#1d1d1b'; nr.g.fillRect(0, 0, nr.w, nr.h); nr.g.fillStyle = '#ffd21f'; nr.g.font = `150px ${PIXEL}`; nr.g.textAlign = 'center'; nr.g.fillText('3', nr.w / 2, 175); nr.auf(); nr.m.material = new THREE.MeshLambertMaterial({ map: nr.t }); nr.m.position.set(s * 3.24, 1.7, 3.6); nr.m.rotation.y = s * Math.PI / 2; MULDE.add(nr.m); }
+box(6.2, .12, .12, 0xd8a010, 0, 2.72, 1.85, MULDE); for (let i = 0; i < 5; i++) box(6.0, .15, .15, 0xd8a010, 0, -.08, -1 + i * 1.6, MULDE); // Kantenprofil, Bodenrippen
 // Ladung: Gesteinsbrocken in der Mulde
 const LADUNG_N = 70, ladungMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.55, 0), mat(0xdcd4c2), LADUNG_N); MULDE.add(ladungMesh);
 const ladungPos = []; for (let i = 0; i < LADUNG_N; i++) ladungPos.push([(hash(i, 1) - .5) * 5, .5 + Math.floor(i / 18) * .55 + hash(i, 2) * .3, -1.1 + hash(i, 3) * 6.0, hash(i, 4) * 6, .7 + hash(i, 5) * .7]);
@@ -235,9 +481,9 @@ function handPunkt(H) { const a = gelenk(H, 'index-finger-metacarpal'), b = gele
 /* =========================================================================
    FAHRPHYSIK + FEDERUNG
    ========================================================================= */
-const F = { x: 6, z: 214, psi: Math.PI * 1.0, v: 0, lenk: 0, gas: 0, brems: 0, richtung: 1, gang: 'N', ladung: 0, drehzahl: 700, gangNr: 1,
+const F = { x: START.x, z: START.z, psi: START.psi, v: 0, lenk: 0, gas: 0, brems: 0, richtung: 1, gang: 'N', ladung: 0, drehzahl: 700, gangNr: 1,
   hub: 0, hubV: 0, nick: 0, nickV: 0, wank: 0, wankV: 0, kippen: 0, kippZiel: 0, wackel: 0, letzteHupe: -99, hupe: 0 };
-const MASSE_LEER = 62000, P_MAX = 740000, F_ZUG = 300000;
+const MASSE_LEER = 62000, P_MAX = 860000, F_ZUG = 300000;
 const vorn = () => new THREE.Vector3(-Math.sin(F.psi), 0, -Math.cos(F.psi));
 function radPos(lx, lz) { const s = Math.sin(F.psi), c = Math.cos(F.psi); return [F.x + lx * c + lz * s, F.z - lx * s + lz * c]; }
 let lenkradWinkel = 0; // rad, ±3π
@@ -288,9 +534,9 @@ function federung(dt, t) {
   F.wankV += (-k * (F.wank - zielWank) - c * F.wankV - F.v * F.v * Math.tan(F.lenk) / RADSTAND * .004) * dt; F.wank += F.wankV * dt;
   // Stöße aus Bodenwellen: Höhenänderung pro Zeit an jedem Rad
   F.radAlt = F.radAlt || h.slice();
-  let anreg = 0; for (let i = 0; i < 4; i++) { anreg += (h[i] - F.radAlt[i]); } F.radAlt = h;
+  let anreg = 0; for (let i = 0; i < 4; i++) { anreg += (h[i] - F.radAlt[i]); } F.radAlt = h; anreg = Math.max(-.6, Math.min(.6, anreg)); F.hub = Math.max(-1.2, Math.min(1.2, F.hub)); F.hubV = Math.max(-8, Math.min(8, F.hubV));
   F.hubV += anreg / Math.max(dt, .008) * .09 - (h[0] + h[1] - h[2] - h[3]) * 0;
-  F.nickV += ((h[0] + h[1]) - (F.radAltV || (h[0] + h[1]))) * 2.2; F.radAltV = h[0] + h[1];
+  F.nickV += Math.max(-.6, Math.min(.6, (h[0] + h[1]) - (F.radAltV ?? (h[0] + h[1])))) * 2.2; F.nickV = Math.max(-3, Math.min(3, F.nickV)); F.wankV = Math.max(-3, Math.min(3, F.wankV)); F.radAltV = h[0] + h[1];
   F.hub = Math.max(-.25, Math.min(.25, F.hub));
   // Schütteln: Fahrbahnrauheit + Motorvibration
   const s = SCHUETTELN, rau = Math.min(1, Math.abs(F.v) / 9) * (befahrbar(F.x, F.z) ? .5 : 1) * (.6 + F.ladung / 150);
@@ -314,7 +560,7 @@ const SP = { phase: 'start', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, punkte: 
 let SCHUETTELN = 1;
 function funkSpruch(text, farbe = '#ffd21f') {
   const { g, w, h } = funk; g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(6,34,63,.88)'; g.fillRect(0, 0, w, h); g.fillStyle = '#70ceec'; g.font = `20px ${PIXEL}`; g.fillText('📻 FUNK', 16, 34);
-  g.fillStyle = farbe; g.font = `38px ${TEXT}`; zeilen(g, text, w - 30).slice(0, 2).forEach((z, i) => g.fillText(z, 16, 80 + i * 40)); funk.auf(); SP.meldT = 7; ton(1200, .05, 'square', .03); setTimeout(() => ton(900, .05, 'square', .03), 70);
+  g.fillStyle = farbe; g.font = `34px ${TEXT}`; zeilen(g, text, w - 30).slice(0, 3).forEach((z, i) => g.fillText(z, 16, 74 + i * 35)); funk.auf(); SP.meldT = 7; ton(1200, .05, 'square', .03); setTimeout(() => ton(900, .05, 'square', .03), 70);
   if ($('#pcInfo')) $('#pcInfo').textContent = text;
 }
 function zeilen(g, t, max) { const o = []; let z = ''; for (const w of t.split(' ')) { const n = z ? z + ' ' + w : w; if (g.measureText(n).width > max && z) { o.push(z); z = w; } else z = n; } if (z) o.push(z); return o; }
@@ -324,10 +570,10 @@ const markierung = new THREE.Group(); scene.add(markierung);
 { const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6, 40), new THREE.MeshBasicMaterial({ color: 0x70ceec, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .2; markierung.add(ring);
   const pfeil = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.6, 4), new THREE.MeshBasicMaterial({ color: 0x70ceec })); pfeil.rotation.x = Math.PI; pfeil.position.y = 12; markierung.add(pfeil); markierung.userData.pfeil = pfeil; }
 function schichtStart() {
-  Object.assign(SP, { phase: 'zumBagger', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, aktiv: true, schaufeln: 0 });
-  Object.assign(F, { x: 6, z: 214, psi: 0, v: 0, ladung: 0, gang: 'N', richtung: 1, kippen: 0, kippZiel: 0 }); lenkradWinkel = 0; ladungZeigen(0); gangSetzen('N');
+  Object.assign(SP, { phase: 'zumBagger', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, aktiv: true, schaufeln: 0, gurt: false, gurtT: 0 }); gurtZeigen();
+  Object.assign(F, { x: START.x, z: START.z, psi: START.psi, v: 0, ladung: 0, gang: 'N', richtung: 1, kippen: 0, kippZiel: 0 }); lenkradWinkel = 0; ladungZeigen(0); gangSetzen('N');
   zielSetzen({ x: LADESTELLE.x, z: LADESTELLE.z, r: LADESTELLE.r });
-  funkSpruch('Moin SKW 3! Motor läuft. Fahr runter zum Bagger auf der Sohle: Gang V, Tempo 30, auf der Rampe rechts fahren, SKW 7 kommt Dir entgegen!');
+  funkSpruch('Herr Ax (Leitstand): Moin SKW 3! Erst anschnallen (GURT), dann Gang V. Die Rampe geht links runter zur Sohle, Bagger steht im Westen. Tempo 30, rechts fahren, SKW 7 kommt Dir entgegen!');
   // Anlasser + Motor hochlaufen
   if (AC) { rauschStoss(1.1, .35, 180); ton(55, 1.1, 'sawtooth', .16, 90); setTimeout(() => ton(90, .5, 'sawtooth', .12, 45), 1050); }
   F.wackel = .9;
@@ -348,6 +594,7 @@ function kippenUmschalten() {
 function schichtLogik(dt) {
   if (!SP.aktiv) return;
   SP.zeit += dt;
+  if (!SP.gurt && Math.abs(F.v) > 1.5) { SP.gurtT += dt; if (SP.gurtT > 3) { SP.gurtT = -6; strafe('Nicht angeschnallt! GURT-Taster drücken.', 20); } } else if (SP.gurt) SP.gurtT = 0;
   // Tempolimit 30 km/h (Rampe und Sohle)
   if (Math.abs(F.v) * 3.6 > 31 && !imPlateau(F.x, F.z)) { SP.tempoT += dt; if (SP.tempoT > 1.5) { strafe(`Zu schnell: ${Math.round(Math.abs(F.v) * 3.6)} km/h, erlaubt sind 30!`, 15); SP.tempoT = 0; } } else SP.tempoT = 0;
   const [hx, hz] = radPos(0, 4.6);
@@ -375,7 +622,7 @@ function schichtLogik(dt) {
 }
 function baggerTick(dt, t) {
   const b = bagger; if (!b) return; b.t += dt;
-  const zumLkw = Math.atan2(F.x - (-52), F.z - (-50)) - b.b.rotation.y + Math.PI;
+  const zumLkw = Math.atan2(F.x - BAGGER_POS.x, F.z - BAGGER_POS.z) - b.b.rotation.y + Math.PI;
   const ruhe = .2; // Richtung Abbauwand
   const setze = (dreh, ausl, stiel, loeff) => { b.oben.rotation.y += (dreh - b.oben.rotation.y) * Math.min(1, dt * 1.6); b.ausleger.rotation.x += (ausl - b.ausleger.rotation.x) * Math.min(1, dt * 2); b.stiel.rotation.x += (stiel - b.stiel.rotation.x) * Math.min(1, dt * 2); b.loeffel.rotation.x += (loeff - b.loeffel.rotation.x) * Math.min(1, dt * 2.5); };
   if (b.phase === 'warten') setze(ruhe, .55, -1.2, 0);
@@ -383,7 +630,7 @@ function baggerTick(dt, t) {
   if (b.phase === 'schwenken') { setze(zumLkw, .7, -1.0, -1.0); if (b.t > 2.6) { b.phase = 'auskippen'; b.t = 0; } }
   if (b.phase === 'auskippen') { setze(zumLkw, .7, -1.0, 1.2); if (b.t > .5 && b.inhalt.visible) { b.inhalt.visible = false; const t1 = 20 + Math.random() * 4; F.ladung = Math.min(95, F.ladung + t1); SP.aktuelleLadung = F.ladung; ladungZeigen(F.ladung); SP.schaufeln++; F.wackel = 1.1; F.hubV -= .9; tonRumpeln(1.2); staubWolke(new THREE.Vector3(F.x, LKW.position.y + 5, F.z), 6); funkSpruch(`Schaufel ${SP.schaufeln}/4 · ${Math.round(F.ladung)} t geladen`); } if (b.t > 1.4) { b.t = 0; b.phase = SP.schaufeln >= 4 || SP.phase !== 'laden' ? 'warten' : 'graben'; } }
 }
-function radladerTick(dt) { if (!radlader) return; radlader.t += dt * .12; const a = radlader.t; radlader.g.position.set(10 + Math.sin(a) * 30, SOHLE + .1, 10 + Math.cos(a * .7) * 22); radlader.g.rotation.y = Math.atan2(Math.cos(a), -.7 * Math.sin(a * .7)) + Math.PI; const p = radlader.g.position; HINDERNISSE[3] = { x: p.x, z: p.z, r: 3.5 }; }
+function radladerTick(dt) { if (!radlader) return; radlader.t += dt * .12; const a = radlader.t; radlader.g.position.set(RADLADER_C.x + Math.sin(a) * 24, SOHLE + .1, RADLADER_C.z + Math.cos(a * .7) * 13); radlader.g.rotation.y = Math.atan2(Math.cos(a), -.7 * Math.sin(a * .7)) + Math.PI; const p = radlader.g.position; HINDERNISSE[3] = { x: p.x, z: p.z, r: 3.5 }; }
 
 /* ---------- Staub ---------- */
 const STAUB_N = 500, staubPos = new Float32Array(STAUB_N * 3), staubVel = new Float32Array(STAUB_N * 3), staubLeb = new Float32Array(STAUB_N); let staubI = 0;
@@ -451,12 +698,12 @@ function anzeigeMalen() {
    EINGABE: Handtracking (Lenkrad, Fahrhebel, Taster) + Tastatur/Maus
    ========================================================================= */
 const tasten = {}; addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!tasten[k]) einmal(k); tasten[k] = true; }); addEventListener('keyup', e => { tasten[e.key.toLowerCase()] = false; });
-function einmal(k) { if (!SP.aktiv) return; if (k === 'v' || k === 'f') gangSetzen('V'); if (k === 'n') gangSetzen('N'); if (k === 'r') gangSetzen('R'); if (k === 'k') kippenUmschalten(); if (k === 'h' || k === ' ') hupen(); }
+function einmal(k) { if (!SP.aktiv) return; if (k === 'v' || k === 'f') gangSetzen('V'); if (k === 'n') gangSetzen('N'); if (k === 'r') gangSetzen('R'); if (k === 'k') kippenUmschalten(); if (k === 'h' || k === ' ') hupen(); if (k === 'g') gurtUmschalten(); }
 let blick = { yaw: 0, pitch: -.12 }, ziehen = null;
 renderer.domElement.addEventListener('pointerdown', e => { ziehen = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { ziehen = null; });
 addEventListener('pointermove', e => { if (!ziehen || renderer.xr.isPresenting) return; blick.yaw -= (e.clientX - ziehen.x) * .004; blick.pitch = Math.max(-1.1, Math.min(.6, blick.pitch - (e.clientY - ziehen.y) * .004)); ziehen = { x: e.clientX, y: e.clientY }; });
-const touchKnopf = {}; document.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t; b.addEventListener('pointerdown', e => { e.stopPropagation(); touchKnopf[k] = true; if (['v', 'n', 'k', 'h'].includes(k)) einmal(k); if (k === 'r2') einmal('r'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touchKnopf[k] = false; }); });
+const touchKnopf = {}; document.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t; b.addEventListener('pointerdown', e => { e.stopPropagation(); touchKnopf[k] = true; if (['v', 'n', 'k', 'h', 'g'].includes(k)) einmal(k); if (k === 'r2') einmal('r'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touchKnopf[k] = false; }); });
 const hebelZiel = { gas: 0 };
 function eingabe(dt) {
   if (window.__auto) { const a = window.__auto(F); lenkradWinkel = a.lenk; F.gas = a.gas; F.brems = a.brems; return; }
@@ -495,7 +742,7 @@ function haendeTick(dt) {
   hebelZiel.gas = gasHand ?? hebelZiel.gas * Math.pow(.02, dt); // losgelassen: federt in die Mitte zurück
   F.gas = Math.max(0, hebelZiel.gas); F.brems = Math.max(0, -hebelZiel.gas);
 }
-function tasterDruck(n) { const t = TASTER.find(x => x.name === n); if (t) { t.k.position.y = -.012; setTimeout(() => t.k.position.y = 0, 160); } ton(700, .04); if (n === 'V' || n === 'N' || n === 'R') gangSetzen(n); if (n === 'KIPPEN') kippenUmschalten(); if (n === 'HUPE') hupen(); if (n === 'SITZ') { sitzEinstellen(); funkSpruch('Sitz eingestellt.'); } }
+function tasterDruck(n) { const t = TASTER.find(x => x.name === n); if (t) { t.k.position.y = -.012; setTimeout(() => t.k.position.y = 0, 160); } ton(700, .04); if (n === 'V' || n === 'N' || n === 'R') gangSetzen(n); if (n === 'KIPPEN') kippenUmschalten(); if (n === 'HUPE') hupen(); if (n === 'SITZ') { sitzEinstellen(); funkSpruch('Sitz eingestellt.'); } if (n === 'GURT') gurtUmschalten(); }
 function haendeMalen() {
   const o = new THREE.Object3D(); let i = 0;
   if (renderer.xr.isPresenting) for (const H of haende) for (const n of GELENKE) { const p = gelenk(H, n); if (!p || i >= 50) continue; o.position.copy(p); o.scale.setScalar(n.endsWith('tip') ? .9 : 1.1); o.updateMatrix(); handMesh.setMatrixAt(i, o.matrix); handMesh.setColorAt(i, H.greift ? handHandschuh : handHaut); i++; }
@@ -532,7 +779,7 @@ function blickTick(dt) {
    GEGENVERKEHR: SKW 7 pendelt zwischen Sohle und Brecher (Rechtsverkehr)
    ========================================================================= */
 const KI_PFAD = (() => {
-  const P = [], SP_ = 4.3, n = RAMPE.length;
+  const P = [], SP_ = 4.9, n = RAMPE.length;
   const richt = i => { const a = RAMPE[Math.max(0, i - 1)], b = RAMPE[Math.min(n - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); return { fx: dx / l, fz: dz / l, rx: -dz / l, rz: dx / l }; };
   for (let i = 0; i < n; i++) { const r = richt(i); P.push({ x: RAMPE[i].x + r.rx * SP_, z: RAMPE[i].z + r.rz * SP_ }); }
   { const r = richt(n - 1), c = RAMPE[n - 1]; for (let k = 1; k < 12; k++) { const a = k / 12 * Math.PI; P.push({ x: c.x + r.rx * SP_ * Math.cos(a) + r.fx * SP_ * 1.6 * Math.sin(a), z: c.z + r.rz * SP_ * Math.cos(a) + r.fz * SP_ * 1.6 * Math.sin(a), halt: k === 6 ? 9 : 0, kurve: true, voll: true }); } }
@@ -543,7 +790,7 @@ const KI_PFAD = (() => {
 const KI = { s: KI_PFAD.laenge * .52, v: 0, i: 0, warte: 0, hupT: 0, gehalten: -1, g: null, raeder: [], ladung: null, staubT: 0, x: 0, z: 0 };
 (function kiBauen() {
   const g = gruppe(0, 0, 0, scene), a = gruppe(0, 0, 0, g); KI.g = g; KI.a = a;
-  for (const [x, z, d] of [[-2.25, -2.6, 0], [2.25, -2.6, 0], [-2.35, 2, 1], [2.35, 2, 1], [-3.35, 2, 1], [3.35, 2, 1]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, .95, 16), SCHWARZ); r.rotation.z = Math.PI / 2; r.position.set(x, 1.35, z); g.add(r); KI.raeder.push(r); const f = zyl(.75, 1.0, 0xc8a020, x, 1.35, z, g, 10); f.rotation.z = Math.PI / 2; }
+  for (const [x, z, d] of [[-2.25, -2.6, 0], [2.25, -2.6, 0], [-2.35, 2, 1], [2.35, 2, 1], [-3.35, 2, 1], [3.35, 2, 1]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, .95, 20), REIFEN_MAT); r.rotation.z = Math.PI / 2; r.position.set(x, 1.35, z); g.add(r); KI.raeder.push(r); const f = zyl(.75, 1.0, 0xc8a020, x, 1.35, z, g, 10); f.rotation.z = Math.PI / 2; }
   box(2.4, 1.2, 9, STAHL, 0, 1.9, -.2, a); box(6.4, .25, 2.8, GELB, 0, 3.55, -3.4, a); box(2.6, 1.8, 2.6, GELB, 0, 2.6, -4.3, a); box(2.6, 1.6, .2, 0x2a2c30, 0, 2.5, -5.62, a);
   const k = gruppe(-1.75, 3.68, -3.15, a); box(2.2, 2.35, 2.3, GELB, 0, 1.18, 0, k); box(2.25, 1.1, 2.0, 0x1e2a33, 0, 1.6, -.2, k); box(2.0, 1.1, 2.35, 0x1e2a33, 0, 1.6, .02, k);
   const m = gruppe(0, 3.25, 0, a); box(6.0, .25, 7.1, GELB, 0, .1, 1.85, m); for (const sx of [-1, 1]) box(.25, 2.6, 7.1, GELB, sx * 3, 1.4, 1.85, m); box(6.0, 3.1, .25, GELB, 0, 1.65, -1.7, m); box(6.2, .25, 3.7, GELB, -.1, 3.2, -3.5, m);
@@ -564,7 +811,7 @@ function kiTick(dt, t) {
   const dx = F.x - hier.x, dz = F.z - hier.z, d = Math.hypot(dx, dz), vorAus = (dx * fx + dz * fz) / fl;
   KI.dSpieler = d;
   let blockiert = false;
-  if (vorAus > 0 && vorAus < 30 && Math.abs((dx * -fz + dz * fx) / fl) < 7.5) { blockiert = true; soll = Math.min(soll, Math.max(0, (vorAus - 13) * .4)); }
+  if (vorAus > 0 && vorAus < 30 && Math.abs((dx * -fz + dz * fx) / fl) < 5.6) { blockiert = true; soll = Math.min(soll, Math.max(0, (vorAus - 13) * .4)); }
   if (blockiert && KI.v < .3) { KI.hupT += dt; if (KI.hupT > 5) { KI.hupT = -4; kiHupen(); if (SP.aktiv) funkSpruch('SKW 7: Kollege, Du stehst auf meiner Spur! Rechts halten.', '#ffb36b'); } } else if (!blockiert) KI.hupT = 0;
   KI.v += Math.max(-2.2 * dt, Math.min(.7 * dt, soll - KI.v)); KI.s += KI.v * dt;
   const y = hoehe(hier.x, hier.z), yv = hoehe(vorne.x, vorne.z), yh = hoehe(hinten.x, hinten.z);
@@ -572,7 +819,7 @@ function kiTick(dt, t) {
   KI.a.rotation.set(Math.sin(t * 2.1) * .012 * Math.min(1, KI.v / 3), 0, Math.sin(t * 1.7 + 1) * .015 * Math.min(1, KI.v / 3));
   for (const r of KI.raeder) r.rotation.x -= KI.v / 1.35 * dt;
   KI.ladung.visible = !!p.voll; KI.rund.material.color.setHex(Math.sin(t * 8) > 0 ? 0xff9a1f : 0x552200); KI.x = hier.x; KI.z = hier.z;
-  HINDERNISSE[4] = { x: hier.x + fx / fl * 3.2, z: hier.z + fz / fl * 3.2, r: 3.6 }; HINDERNISSE[5] = { x: hier.x - fx / fl * 3.4, z: hier.z - fz / fl * 3.4, r: 3.6 };
+  HINDERNISSE[4] = { x: hier.x + fx / fl * 3.4, z: hier.z + fz / fl * 3.4, r: 3.2 }; HINDERNISSE[5] = { x: hier.x - fx / fl * 3.4, z: hier.z - fz / fl * 3.4, r: 3.2 };
   KI.staubT -= dt; if (KI.v > 3 && KI.staubT <= 0 && d < 160) { KI.staubT = .12; staubWolke(new THREE.Vector3(hier.x - fx / fl * 5 + (Math.random() - .5) * 5, y + .6, hier.z - fz / fl * 5), 1); }
   // Rechtsverkehr auf der Rampe prüfen, wenn SKW 7 entgegenkommt
   if (SP.aktiv && Math.abs(F.v) > 2 && d < 70) {
@@ -639,24 +886,124 @@ async function listeZeigen(el, ich) {
 }
 function schichtEnde() {
   SP.aktiv = false; F.gas = 0; F.brems = 1; const punkte = Math.max(0, Math.round(SP.tonnen * 10 - SP.strafen * 5)), best = +localStorage.getItem('skw-best') || 0, rekord = punkte > best; if (rekord) localStorage.setItem('skw-best', punkte);
+  const sterne = SP.tonnen > 0 ? 1 + (SP.fuhren >= 2 ? 1 : 0) + (SP.strafen <= 20 ? 1 : 0) : 0, sternTxt = '★'.repeat(sterne) + '☆'.repeat(3 - sterne);
   const sicher = SP.strafen === 0 ? 'Vorbildlich sicher!' : SP.strafen < 60 ? 'Meistens sicher.' : 'Da musst Du noch an der Sicherheit arbeiten.';
-  if (renderer.xr.isPresenting) vrMenu('SCHICHTENDE', [`${Math.round(SP.tonnen)} t in ${SP.fuhren} Fuhren`, `Strafpunkte: ${SP.strafen} · ${sicher}`, `Punkte: ${punkte}${rekord ? ' · NEUER REKORD!' : ` · Rekord: ${best}`}`, 'Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'NEUE SCHICHT', aktion: schichtStart }]);
-  else { $('#ergebnisBox').innerHTML = `<p class="unter">SCHICHTENDE</p><h1>${Math.round(SP.tonnen)} <span>TONNEN</span></h1><div class="stat"><div>FUHREN<b>${SP.fuhren}</b></div><div>STRAFPUNKTE<b>${SP.strafen}</b></div><div>PUNKTE<b>${punkte}</b></div><div>REKORD<b>${Math.max(best, punkte)}</b></div></div><p class="fein">${sicher} Echte SKW-Fahrer/-innen lernen den Beruf z. B. als Baugeräteführer/-in (3 Jahre).</p>${ONLINE.an ? `<div id="eintrag" class="reihe" style="display:flex;gap:8px"><input id="name" maxlength="12" placeholder="DEIN NAME" value="${localStorage.getItem('skw-name') || ''}" style="flex:1;font:inherit;font-size:20px;padding:8px;background:#000;color:#fff;border:0;box-shadow:0 0 0 3px #70ceec"><button class="k" id="senden">EINTRAGEN</button></div>` : ''}<div id="liste"></div><button class="k gelb" id="nochmal">NEUE SCHICHT</button><p class="fein"><a href="../">← Alle Spiele</a></p>`; $('#ergebnis').hidden = false; $('#nochmal').onclick = () => { $('#ergebnis').hidden = true; schichtStart(); };
+  if (renderer.xr.isPresenting) vrMenu('SCHICHTENDE ' + sternTxt, [`${Math.round(SP.tonnen)} t in ${SP.fuhren} Fuhren`, `Strafpunkte: ${SP.strafen} · ${sicher}`, `Punkte: ${punkte}${rekord ? ' · NEUER REKORD!' : ` · Rekord: ${best}`}`, 'Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'NEUE SCHICHT', aktion: schichtStart }]);
+  else { $('#ergebnisBox').innerHTML = `<p class="unter">SCHICHTENDE</p><p style="font-size:44px;color:#ffd21f;margin:0;letter-spacing:6px">${sternTxt}</p><h1>${Math.round(SP.tonnen)} <span>TONNEN</span></h1><div class="stat"><div>FUHREN<b>${SP.fuhren}</b></div><div>STRAFPUNKTE<b>${SP.strafen}</b></div><div>PUNKTE<b>${punkte}</b></div><div>REKORD<b>${Math.max(best, punkte)}</b></div></div><p class="fein">${sicher} Echte SKW-Fahrer/-innen lernen den Beruf z. B. als Baugeräteführer/-in (3 Jahre).</p>${ONLINE.an ? `<div id="eintrag" class="reihe" style="display:flex;gap:8px"><input id="name" maxlength="12" placeholder="DEIN NAME" value="${localStorage.getItem('skw-name') || ''}" style="flex:1;font:inherit;font-size:20px;padding:8px;background:#000;color:#fff;border:0;box-shadow:0 0 0 3px #70ceec"><button class="k" id="senden">EINTRAGEN</button></div>` : ''}<div id="liste"></div><button class="k gelb" id="nochmal">NEUE SCHICHT</button><p class="fein"><a href="../">← Alle Spiele</a></p>`; $('#ergebnis').hidden = false; $('#nochmal').onclick = () => { $('#ergebnis').hidden = true; schichtStart(); };
     listeZeigen($('#liste'));
     const sb = $('#senden'); if (sb) sb.onclick = async () => { const n = ONLINE.sauber($('#name').value); localStorage.setItem('skw-name', n); sb.disabled = true; sb.textContent = '…';
       try { await ONLINE.eintragen({ name: n, punkte, fuhren: SP.fuhren, tonnen: SP.tonnen, strafen: SP.strafen }); $('#eintrag').innerHTML = '<p class="fein" style="color:#c9e04a">✔ Eingetragen!</p>'; listeZeigen($('#liste'), { name: n, punkte }); }
       catch (e) { $('#eintrag').innerHTML = '<p class="fein">Eintragen gerade nicht möglich. Dein Rekord ist im Browser gespeichert.</p>'; } }; }
 }
 
+
+/* =========================================================================
+   GURT, SPIEGEL, NAVI, KOMFORT-TUNNEL, HÄNDE, GRAFIKSTUFE
+   ========================================================================= */
+const gurtBand = box(.07, .78, .012, 0x1d1d1b, .02, 1.18, .07, KABINE); gurtBand.rotation.z = .62; const gurtSchloss = box(.06, .04, .03, 0xb8bcbe, -.2, .86, .1, KABINE); gurtBand.visible = gurtSchloss.visible = false;
+function gurtZeigen() { gurtBand.visible = gurtSchloss.visible = !!SP.gurt; const t = TASTER.find(x => x.name === 'GURT'); if (t) t.k.material.emissive = new THREE.Color(SP.gurt ? 0x553300 : 0); }
+function gurtUmschalten() { if (!SP.aktiv) return; if (SP.gurt && Math.abs(F.v) > .5) { funkSpruch('Während der Fahrt bleibt der Gurt dran!', '#ff8a7a'); return; } SP.gurt = !SP.gurt; gurtZeigen(); rauschStoss(.12, .25, 2500); ton(SP.gurt ? 1800 : 900, .05, 'square', .04); funkSpruch(SP.gurt ? 'Klick! Angeschnallt. Gang V einlegen und los.' : 'Gurt gelöst.'); }
+
+// Rückspiegel (links an der Kabine, rechts vorn am Deck) mit echtem Spiegelbild
+const SPIEGEL = [];
+function spiegel(eltern, pos, normY, groesse, camPos, camY) {
+  const rt = new THREE.WebGLRenderTarget(160, 256); const geo = new THREE.PlaneGeometry(groesse[0], groesse[1]); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  const g = gruppe(...pos, eltern); g.rotation.y = normY; box(groesse[0] + .05, groesse[1] + .05, .05, 0x1d1d1b, 0, 0, -.03, g);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8e4ea })); m.position.z = .002; g.add(m);
+  const cam = new THREE.PerspectiveCamera(26, groesse[0] / groesse[1], .5, 900); cam.position.set(...camPos); cam.rotation.set(-.06, camY, 0, 'YXZ'); eltern.add(cam);
+  SPIEGEL.push({ rt, cam, m }); return g;
+}
+spiegel(KABINE, [-1.52, 1.68, -.98], .9, [.26, .42], [-1.6, 1.7, -.95], Math.PI - .2);
+box(.4, .025, .025, 0x1d1d1b, -1.32, 1.9, -1.08, KABINE).rotation.y = .3; box(.025, .22, .025, 0x1d1d1b, -1.5, 1.8, -1.0, KABINE);
+spiegel(AUFBAU, [3.3, 5.0, -4.72], -1.22, [.42, .66], [3.38, 5.0, -4.7], Math.PI + .22);
+box(.05, .8, .05, 0x1d1d1b, 3.22, 4.6, -4.72, AUFBAU);
+let spiegelI = 0;
+function spiegelRendern() {
+  if (QUALI === 'schnell') return; spiegelI++;
+  const welche = QUALI === 'hoch' ? [SPIEGEL[spiegelI % 2]] : (spiegelI % 3 === 0 ? [SPIEGEL[(spiegelI / 3) % 2 | 0]] : []);
+  if (!welche.length) return; const xr = renderer.xr.enabled, ziel = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+  for (const S of welche) { renderer.setRenderTarget(S.rt); renderer.render(scene, S.cam); }
+  renderer.setRenderTarget(ziel); renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh;
+}
+
+// Navi auf dem Monitor (wenn nicht rückwärts gefahren wird)
+const naviC = document.createElement('canvas'); naviC.width = 416; naviC.height = 256; const ng = naviC.getContext('2d'); const naviTex = new THREE.CanvasTexture(naviC); naviTex.colorSpace = THREE.SRGBColorSpace;
+const naviMat = new THREE.MeshBasicMaterial({ map: naviTex, toneMapped: false }), kameraMat = monitor.material;
+const NK = .5, nw = (x, z) => [208 + (x - 20) * NK, 128 + z * NK];
+const naviBG = document.createElement('canvas'); naviBG.width = 416; naviBG.height = 256;
+(function naviHintergrund() {
+  const g = naviBG.getContext('2d'); g.fillStyle = '#0d1b24'; g.fillRect(0, 0, 416, 256);
+  const kontur = u => { g.beginPath(); for (let i = 0; i <= 180; i++) { const th = i / 180 * Math.PI * 2 - Math.PI, rr = randR(th) - u; const [x, y] = nw(Math.cos(th) * rr, Math.sin(th) * rr); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); };
+  g.fillStyle = '#20303a'; kontur(0); g.fill();
+  for (let k = 1; k <= STUFEN; k++) { g.beginPath(); for (let i = 0; i <= 180; i++) { const th = i / 180 * Math.PI * 2 - Math.PI, rr = randR(th) - k * stufeZ(th); const [x, y] = nw(Math.cos(th) * rr, Math.sin(th) * rr); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.strokeStyle = `rgba(160,190,200,${.18 + k * .05})`; g.lineWidth = 1; g.stroke(); if (k === STUFEN) { g.fillStyle = '#2a3c44'; g.fill(); } }
+  for (const t of TEICHE) { const [x, y] = nw(t.x, t.z); g.beginPath(); g.ellipse(x, y, t.rx * NK, t.rz * NK, 0, 0, 7); g.fillStyle = '#2f8f80'; g.fill(); }
+  { const [a, b] = nw(PLATEAU.x0, PLATEAU.z0), [c, d] = nw(PLATEAU.x1, PLATEAU.z1); g.fillStyle = '#34444c'; g.fillRect(a, b, c - a, d - b); }
+  g.beginPath(); RAMPE.forEach((p, i) => { const [x, y] = nw(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = '#c9bf94'; g.lineWidth = BAHN * 2 * NK; g.lineJoin = g.lineCap = 'round'; g.stroke();
+  const punkt = (p, farbe, txt) => { const [x, y] = nw(p.x, p.z); g.fillStyle = farbe; g.fillRect(x - 4, y - 4, 8, 8); g.font = '11px monospace'; g.fillText(txt, x + 6, y + 4); };
+  punkt({ x: KIPPSTELLE.x, z: KIPPSTELLE.z + 8 }, '#ffd21f', 'BRECHER'); punkt(BAGGER_POS, '#ff9a3a', 'BAGGER'); punkt({ x: 234, z: -160 }, '#8fb0c0', 'WERKST.');
+  g.fillStyle = '#70ceec'; g.font = 'bold 13px monospace'; g.fillText('N', 8, 18); g.beginPath(); g.moveTo(12, 22); g.lineTo(8, 32); g.lineTo(16, 32); g.fill();
+})();
+function naviMalen() {
+  ng.drawImage(naviBG, 0, 0);
+  if (SP.ziel) { const [x, y] = nw(SP.ziel.x, SP.ziel.z), r = 6 + (performance.now() / 120 % 6); ng.strokeStyle = '#70ceec'; ng.lineWidth = 2; ng.beginPath(); ng.arc(x, y, r, 0, 7); ng.stroke(); }
+  if (KI.x || KI.z) { const [x, y] = nw(KI.x, KI.z); ng.fillStyle = '#ff9a1f'; ng.beginPath(); ng.arc(x, y, 3.5, 0, 7); ng.fill(); }
+  if (radlader) { const p = radlader.g.position, [x, y] = nw(p.x, p.z); ng.fillStyle = '#ffd21f'; ng.fillRect(x - 2, y - 2, 4, 4); }
+  const [x, y] = nw(F.x, F.z); ng.save(); ng.translate(x, y); ng.rotate(-F.psi); ng.fillStyle = '#ffffff'; ng.strokeStyle = '#000'; ng.lineWidth = 1.5; ng.beginPath(); ng.moveTo(0, -9); ng.lineTo(6, 7); ng.lineTo(0, 3); ng.lineTo(-6, 7); ng.closePath(); ng.fill(); ng.stroke(); ng.restore();
+  ng.fillStyle = 'rgba(0,0,0,.55)'; ng.fillRect(0, 226, 416, 30); ng.fillStyle = '#ffd21f'; ng.font = 'bold 15px monospace';
+  const ziel = { zumBagger: 'ZUM BAGGER', laden: 'BELADEN – GANG N', zumBrecher: 'ZUM BRECHER', kippen: 'KIPPEN!', start: '' }[SP.phase] || '';
+  const d = SP.ziel ? Math.round(Math.hypot(SP.ziel.x - F.x, SP.ziel.z - F.z)) + ' m' : ''; ng.fillText(`${ziel}  ${d}`, 10, 246);
+  naviTex.needsUpdate = true;
+}
+
+// Komfort-Tunnel: dunkelt beim Kurvenfahren und Bremsen den Rand ab (gegen Übelkeit in VR)
+const tunnelTex = canvasTex(256, 256, (g, w, h) => { const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.42, 'rgba(0,0,0,0)'); gr.addColorStop(.85, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const tunnel = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: tunnelTex, transparent: true, depthTest: false, depthWrite: false, opacity: 0, toneMapped: false })); tunnel.position.z = -.2; tunnel.renderOrder = 1000; tunnel.visible = false; kamera.add(tunnel);
+let TUNNEL = false, vVorher = 0;
+function tunnelTick(dt) { if (!TUNNEL || !renderer.xr.isPresenting) { tunnel.visible = false; return; } const gier = Math.abs(F.v * Math.tan(F.lenk) / RADSTAND), a = Math.abs(F.v - vVorher) / Math.max(dt, 1e-3); vVorher = F.v; const ziel = Math.max(0, Math.min(.85, (gier - .06) * 1.8 + Math.max(0, a - .6) * .1)); tunnel.material.opacity += (ziel - tunnel.material.opacity) * Math.min(1, dt * 4); tunnel.visible = tunnel.material.opacity > .02; }
+
+// Hände: Fingerknochen als Röhren zwischen den Gelenken
+const KNOCHEN = []; for (const f of ['thumb', 'index-finger', 'middle-finger', 'ring-finger', 'pinky-finger']) { const kette = f === 'thumb' ? ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'] : ['wrist', `${f}-metacarpal`, `${f}-phalanx-proximal`, `${f}-phalanx-intermediate`, `${f}-phalanx-distal`, `${f}-tip`]; for (let i = 0; i < kette.length - 1; i++) KNOCHEN.push([kette[i], kette[i + 1]]); }
+KNOCHEN.push(['index-finger-phalanx-proximal', 'middle-finger-phalanx-proximal'], ['middle-finger-phalanx-proximal', 'ring-finger-phalanx-proximal'], ['ring-finger-phalanx-proximal', 'pinky-finger-phalanx-proximal'], ['index-finger-metacarpal', 'pinky-finger-metacarpal']);
+const knochenGeo = new THREE.CylinderGeometry(1, 1, 1, 7, 1, true); knochenGeo.translate(0, .5, 0);
+const knochenMesh = new THREE.InstancedMesh(knochenGeo, mat(0xe8b894), KNOCHEN.length * 2); knochenMesh.frustumCulled = false; scene.add(knochenMesh);
+const kQ = new THREE.Quaternion(), kY = new THREE.Vector3(0, 1, 0), kD = new THREE.Vector3(), kO = new THREE.Object3D();
+function knochenMalen() {
+  let i = 0;
+  if (renderer.xr.isPresenting) for (const H of haende) for (const [a, b] of KNOCHEN) { const p = gelenk(H, a), q = gelenk(H, b); if (!p || !q) continue; kD.subVectors(q, p); const l = kD.length(); if (l < 1e-4) continue; kQ.setFromUnitVectors(kY, kD.divideScalar(l)); kO.position.copy(p); kO.quaternion.copy(kQ); const dick = a === 'wrist' || a.endsWith('metacarpal') && b.endsWith('metacarpal') ? .011 : .0085; kO.scale.set(dick, l, dick); kO.updateMatrix(); knochenMesh.setMatrixAt(i, kO.matrix); knochenMesh.setColorAt(i, H.greift ? handHandschuh : handHaut); i++; }
+  knochenMesh.count = i; knochenMesh.instanceMatrix.needsUpdate = true; if (knochenMesh.instanceColor) knochenMesh.instanceColor.needsUpdate = true;
+}
+
+// Grafikstufe
+let QUALI = 'normal';
+function qualitaetSetzen(q, vr) {
+  if (q === 'auto') q = vr ? 'normal' : 'hoch'; QUALI = q;
+  sonne.castShadow = q === 'hoch';
+  if (baumKronen) { const n = baumKronen.userData.max, k = q === 'schnell' ? Math.floor(n * .45) : n; baumKronen.count = baumStaemme.count = k; }
+  renderer.setPixelRatio(q === 'schnell' ? 1 : Math.min(2, devicePixelRatio));
+  try { renderer.xr.setFramebufferScaleFactor(q === 'schnell' ? .85 : q === 'hoch' ? 1.15 : 1); } catch (e) {}
+  scene.fog.near = q === 'schnell' ? 240 : 320; scene.fog.far = q === 'schnell' ? 1400 : 2100;
+}
+zusammenfassen(AUFBAU, new Set([KABINE, MULDE_DREH])); zusammenfassen(MULDE); zusammenfassen(KABINE, new Set([LENKRAD, HEBEL, ...KONSOLE, monitorRahmen, gurtBand, gurtSchloss, rig]));
+for (const r of reifen) zusammenfassen(r.g);
+LKW.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) { o.castShadow = true; o.receiveShadow = true; } }); KABINE.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
+const kamW = new THREE.Vector3();
+function weltTick(dt) {
+  kamera.getWorldPosition(kamW); himmel.position.copy(kamW);
+  sonne.position.set(LKW.position.x + SONNE_RICHT.x * 260, LKW.position.y + SONNE_RICHT.y * 260, LKW.position.z + SONNE_RICHT.z * 260); sonne.target.position.copy(LKW.position);
+  for (const w of wolken) { w.position.x += dt * 4; if (w.position.x > 1400) w.position.x -= 2800; }
+  autosTick(dt); tunnelTick(dt); knochenMalen();
+}
+
 /* =========================================================================
    HAUPTSCHLEIFE
    ========================================================================= */
-const uhr = new THREE.Clock(); let anzeigeT = 0, rueckT = 0;
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(.04, uhr.getDelta()), t = uhr.elapsedTime;
+const uhr = new THREE.Clock(); let anzeigeT = 0, rueckT = 0, naviT = 0;
+let simZeit = 0;
+function schritt(dtFest, ohneBild) {
+  const dt = dtFest || Math.min(.04, uhr.getDelta()); simZeit += dt; const t = simZeit;
   eingabe(dt);
   if (SP.aktiv || Math.abs(F.v) > .01) physik(dt);
-  federung(dt, t); schichtLogik(dt); baggerTick(dt, t); radladerTick(dt); kiTick(dt, t); staubTick(dt); tonTick(dt);
+  federung(dt, t); schichtLogik(dt); baggerTick(dt, t); radladerTick(dt); kiTick(dt, t); staubTick(dt); weltTick(dt); tonTick(dt);
   // Mulde kippen (Hydraulik)
   F.kippen += Math.sign(F.kippZiel - F.kippen) * Math.min(Math.abs(F.kippZiel - F.kippen), dt * .12); MULDE_DREH.rotation.x = F.kippen * .95;
   // Staub hinter den Hinterrädern
@@ -673,22 +1020,27 @@ renderer.setAnimationLoop(() => {
   if (SP.meldT > 0) { SP.meldT -= dt; funk.m.visible = true; } else funk.m.visible = SP.aktiv && false;
   // Rückfahrkamera mit 12 Bildern pro Sekunde
   const menuOffen = !!menuGruppe; monitor.visible = monitorRahmen.visible = !menuOffen;
-  rueckT -= dt; if (rueckT <= 0 && !menuOffen) { rueckT = (F.gang === 'R' || SP.phase === 'zumBrecher' || SP.phase === 'kippen') ? 1 / 12 : 1 / 3; const xr = renderer.xr.enabled, ziel = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(rueckZiel); renderer.render(scene, rueckKamera); renderer.setRenderTarget(ziel); renderer.xr.enabled = xr; }
+  const rueckSicht = F.gang === 'R' || SP.phase === 'kippen' || (SP.phase === 'zumBrecher' && Math.hypot(F.x - KIPPSTELLE.x, F.z - KIPPSTELLE.z) < 45);
+  monitor.material = rueckSicht ? kameraMat : naviMat; naviT -= dt; if (!rueckSicht && naviT <= 0 && !menuOffen) { naviT = .2; naviMalen(); }
+  if (ohneBild) return;
+  if (!menuOffen) spiegelRendern();
+  rueckT -= dt; if (rueckSicht && rueckT <= 0 && !menuOffen) { rueckT = 1 / 12; const xr = renderer.xr.enabled, ziel = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(rueckZiel); renderer.render(scene, rueckKamera); renderer.setRenderTarget(ziel); renderer.xr.enabled = xr; }
   renderer.render(scene, kamera);
-});
+}
+renderer.setAnimationLoop(() => schritt());
 
 /* ---------- Start ---------- */
-gelaende(); brecher(); baggerBauen(); radladerBauen(); dampfBauen();
-for (let i = 0; i < 14; i++) { const k = RAMPE[8 + i * 4]; if (k) LOECHER.push({ x: k.x + (hash(i, 9) - .5) * 8, z: k.z + (hash(i, 8) - .5) * 8, r: 1.4 + hash(i, 7), t: .14 + hash(i, 6) * .12 }); }
+gelaende(); brecher(); baggerBauen(); radladerBauen(); umgebungBauen(); baeumePflanzen(); dampfBauen();
+zusammenfassen(scene, new Set([LKW, KI.g, bagger.b, radlader.g, markierung, ...autos.map(a => a.g)])); zusammenfassen(bagger.b, new Set([bagger.oben])); zusammenfassen(KI.a, new Set([KI.ladung])); zusammenfassen(radlader.g);
 federung(.016, 0);
 async function vrLos(sitzung) {
-  try { tonStart(); SCHUETTELN = +$('#schuetteln').value;
+  try { tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, true); TUNNEL = $('#tunnel').checked;
     const s = sitzung || await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
     let raum = 'local-floor'; try { await s.requestReferenceSpace('local-floor'); } catch (e) { raum = 'local'; }
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
     s.addEventListener('end', () => { $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
     $('#start').hidden = true;
-    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: einfach mit der Hand draufhauen.', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }]); }, 900);
+    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: draufhauen. Zuerst GURT!', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }]); }, 900);
   } catch (e) { $('#vrInfo').textContent = 'VR konnte nicht starten: ' + e.message; }
 }
 window.__vrStart = () => vrLos(null);
@@ -696,5 +1048,5 @@ window.__vrSessionDa = () => vrLos(window.__xrSession);
 if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
-$('#pcBtn').onclick = () => { tonStart(); SCHUETTELN = +$('#schuetteln').value; $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(); };
-window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI };
+$('#pcBtn').onclick = () => { tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(); };
+window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt } };

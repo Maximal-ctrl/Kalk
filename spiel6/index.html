@@ -46,12 +46,14 @@ a{color:#b4e8f7}
   <button class="k gross" id="vrBtn">In VR starten</button>
   <button class="k zweit" id="pcBtn">Am Bildschirm fahren</button>
   <label>Schütteln: <select id="schuetteln"><option value="1.6">stark</option><option value="1" selected>normal</option><option value="0.4">wenig</option><option value="0">aus</option></select></label>
-  <p class="fein"><b>VR (ohne Controller):</b> am besten im Sitzen. Lenkrad mit der Hand greifen (Faust machen oder Daumen und Zeigefinger zusammen) und drehen. Rechts der Fahrhebel: nach vorn drücken = Gas, zurückziehen = Bremse. Die Taster V/N/R, KIPP, HUPE und SITZ neben dem Lenkrad einfach mit der Hand draufhauen. Menüknöpfe: antippen, anschauen oder mit dem Strahl aus der Hand drauf zeigen und Daumen und Zeigefinger zusammendrücken. Auf der Rampe rechts fahren, SKW 7 kommt Dir entgegen!<br><b>PC:</b> W Gas, S Bremse, A/D lenken, V/N/R Fahrtrichtung, K kippen, H oder Leertaste hupen, Maus ziehen zum Umsehen.</p>
+  <label>Grafik: <select id="grafik"><option value="auto" selected>automatisch</option><option value="hoch">hoch (Schatten, beide Spiegel)</option><option value="normal">normal</option><option value="schnell">schnell (für ältere Brillen)</option></select></label>
+  <label><input type="checkbox" id="tunnel"> Komfort-Tunnel in VR (Rand wird in Kurven dunkler, hilft gegen Übelkeit)</label>
+  <p class="fein"><b>VR (ohne Controller):</b> am besten im Sitzen. Lenkrad mit der Hand greifen (Faust machen oder Daumen und Zeigefinger zusammen) und drehen. Rechts der Fahrhebel: nach vorn drücken = Gas, zurückziehen = Bremse. Die Taster GURT, V/N/R, KIPP, HUPE und SITZ neben dem Lenkrad einfach mit der Hand draufhauen. Menüknöpfe: antippen, anschauen oder mit dem Strahl aus der Hand drauf zeigen und Daumen und Zeigefinger zusammendrücken. Auf der Rampe rechts fahren, SKW 7 kommt Dir entgegen!<br><b>PC:</b> G anschnallen, W Gas, S Bremse, A/D lenken, V/N/R Fahrtrichtung, K kippen, H oder Leertaste hupen, Maus ziehen zum Umsehen.</p>
   <p class="fein"><a href="../">← Alle Spiele</a></p>
 </div></div>
 <div class="ov" id="ergebnis" hidden><div class="karte" id="ergebnisBox"></div></div>
-<div id="pcHud" hidden><div id="pcInfo">Gang V einlegen und losfahren!</div><div id="pcTasten">W Gas · S Bremse · A/D lenken · V/N/R Gang · K kippen · H hupen · Maus ziehen = umsehen</div></div>
-<div id="touch" hidden><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="v">V</button><button data-t="n">N</button><button data-t="r2" onclick="">R</button><button data-t="k">KIPP</button><button data-t="h">📯</button></div><div><button class="b" data-t="b">BREMS</button><button class="g" data-t="g">GAS</button></div></div>
+<div id="pcHud" hidden><div id="pcInfo">Gang V einlegen und losfahren!</div><div id="pcTasten">G Gurt · W Gas · S Bremse · A/D lenken · V/N/R Gang · K kippen · H hupen · Maus ziehen = umsehen</div></div>
+<div id="touch" hidden><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="g">GURT</button><button data-t="v">V</button><button data-t="n">N</button><button data-t="r2" onclick="">R</button><button data-t="k">KIPP</button><button data-t="h">📯</button></div><div><button class="b" data-t="b">BREMS</button><button class="g" data-t="g">GAS</button></div></div>
 <script src="../config.js?v=1796930750"></script>
 <script>
 window.onerror = (m, q, z) => { const i = document.getElementById('vrInfo'); if (i) i.textContent = 'Fehler beim Laden: ' + m + ' (Zeile ' + z + ')'; };
@@ -63,6 +65,6 @@ document.getElementById('vrBtn').onclick = async () => {
   catch (e) { info.textContent = 'VR konnte nicht starten: ' + e.message; }
 };
 </script>
-<script type="module" src="skw.js?v=7"></script>
+<script type="module" src="skw.js?v=9"></script>
 </body>
 </html>
