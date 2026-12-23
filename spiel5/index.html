@@ -117,7 +117,7 @@ const ONLINE = (() => {
 })();
 
 /* ---------- Speicher ---------- */
-function neuSpeicher() { return { muenzen: 0, shop: {}, berufe: { mech: true }, beruf: 'mech', name: '', besten: [], tag: '', tagBest: 0, laeufe: 0, ton: true }; }
+function neuSpeicher() { return { muenzen: 0, shop: {}, berufe: { mech: true }, beruf: 'mech', name: '', besten: [], tag: '', tagBest: 0, laeufe: 0, ton: true, karte: 'bruch', karten: { bruch: true }, gefahrFrei: {}, gefahrWahl: 0, erfolge: {}, evos: {}, siegBeruf: {} }; }
 let SP = neuSpeicher();
 try { const g = JSON.parse(localStorage.getItem(SPEICHER)); if (g) SP = Object.assign(neuSpeicher(), g); } catch (e) {}
 const sichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(SP)); } catch (e) {} };
@@ -173,6 +173,187 @@ const GEGNER = {
   boss: { name: 'DER GROSSE AUSFALL', hp: 2600, tempo: 40, r: 44, dmg: 30, xp: 60, farbe: '#e2453b', boss: true }
 };
 
+
+/* =====================================================================
+   ERWEITERUNG (Recherche: Vampire Survivors → Entwicklung nur mit
+   passendem Passiv-Item + Truhen von Elite-Gegnern; Brotato → Gefahren-
+   stufen, Schadensstatistik; Halls of Torment / 20 Minutes Till Dawn →
+   Fernkämpfer, Rammer, Karten-Gefahren; Holocure → Würfeln/Überspringen/
+   Verbannen; alle → Erfolge mit Belohnung, Überstunden/Endlos)
+   ===================================================================== */
+Object.assign(BERUFE, {
+  kauf: { name: 'Industriekaufmann/-frau', ic: '💼', farbe: '#70ceec', waffe: 'niet', bonus: '+25 % Münzen, +10 % Glück', preis: 1500, jahre: '3 Jahre', text: 'Plant Aufträge, Einkauf und Versand.' },
+  aufb: { name: 'Aufbereitungsmechaniker/-in', ic: '⛏', farbe: '#c9e04a', waffe: 'spreng', bonus: '+15 % Fläche', preis: 2000, jahre: '3 Jahre', text: 'Steuert Brech- und Siebanlagen.' }
+});
+Object.assign(WAFFEN, {
+  niet: { name: 'Nietpistole', ic: '🔩', text: 'Schießt schnell Nieten auf die nächste Störung.', stufen: ['+1 Niete', '+40 % Schaden', 'schneller', 'Durchschlag +2', 'ENTWICKELT: Niet-Gatling'] },
+  spreng: { name: 'Sprengladung', ic: '🧨', text: 'Wirft Ladungen, die kurz danach explodieren.', stufen: ['+1 Ladung', 'größere Explosion', '+50 % Schaden', '+1 Ladung', 'ENTWICKELT: Großsprengung'] },
+  laser: { name: 'Laser-Messgerät', ic: '📏', text: 'Ein Laserstrahl durchbohrt alles in Laufrichtung.', stufen: ['länger', '+40 % Schaden', 'öfter', '+1 Strahl', 'ENTWICKELT: Vermessungs-Laser'] },
+  kran: { name: 'Kranhaken', ic: '🪝', text: 'Ein schwerer Haken schwingt um Dich herum.', stufen: ['+30 % Schaden', 'größerer Schwung', 'schneller', '+1 Haken', 'ENTWICKELT: Abriss-Kran'] }
+});
+Object.assign(PASSIV, {
+  weste: { name: 'Warnweste', ic: '🦺', text: '−8 % Schaden durch Störungen' },
+  gehoer: { name: 'Gehörschutz', ic: '🎧', text: '+10 % Fläche aller Werkzeuge' },
+  heft: { name: 'Berichtsheft', ic: '📒', text: '+12 % Erfahrung' },
+  glueck: { name: 'Glücksbringer', ic: '🍀', text: '+4 % kritische Treffer, mehr Funde' }
+});
+const PAAR = { schluessel: 'handschuhe', blitz: 'kaffee', hammer: 'helm', flamme: 'gehoer', druck: 'weste', fett: 'koffer', niet: 'schuhe', spreng: 'glueck', laser: 'heft', kran: 'magnet' };
+SHOP.splice(SHOP.findIndex(s => s.id === 'leben'), 0,
+  { id: 'ruestung', name: 'Schutzkleidung', ic: '🦺', text: '−4 % Schaden je Stufe', max: 5, preis: [90, 180, 320, 520, 800] },
+  { id: 'flaeche', name: 'Großes Werkzeug', ic: '📐', text: '+5 % Fläche je Stufe', max: 3, preis: [150, 330, 600] },
+  { id: 'krit', name: 'Präzision', ic: '🎯', text: '+3 % kritische Treffer je Stufe', max: 3, preis: [140, 300, 560] },
+  { id: 'wachstum', name: 'Lernbereitschaft', ic: '📚', text: '+8 % Erfahrung je Stufe', max: 4, preis: [120, 250, 450, 700] },
+  { id: 'glueck', name: 'Hufeisen', ic: '🍀', text: '+6 % Glück je Stufe (Truhen, Funde)', max: 3, preis: [130, 280, 520] },
+  { id: 'reroll', name: 'Neu würfeln', ic: '🎲', text: '+1 Mal neue Karten ziehen je Schicht', max: 3, preis: [120, 260, 480] },
+  { id: 'skip', name: 'Überspringen', ic: '⏭', text: '+1 Mal Level-Karten überspringen', max: 3, preis: [80, 180, 340] },
+  { id: 'bann', name: 'Verbannen', ic: '🚫', text: '+1 Mal ein Werkzeug für die Schicht verbannen', max: 3, preis: [150, 320, 600] });
+Object.assign(GEGNER, {
+  drohne: { name: 'Messdrohne', hp: 22, tempo: 72, r: 12, dmg: 8, xp: 2, farbe: '#70ceec', schuetze: true },
+  stapler: { name: 'Amok-Stapler', hp: 60, tempo: 40, r: 17, dmg: 16, xp: 4, farbe: '#ff8a3c', ramme: true },
+  kiste: { name: 'Werkzeugkiste', hp: 18, tempo: 0, r: 14, dmg: 0, xp: 0, farbe: '#a8743a', deko: true },
+  golem: { name: 'DER OFEN-GOLEM', hp: 4200, tempo: 34, r: 50, dmg: 34, xp: 80, farbe: '#ff6a20', boss: true, feuer: true },
+  kranboss: { name: 'DER AMOK-KRAN', hp: 5200, tempo: 38, r: 46, dmg: 36, xp: 100, farbe: '#ffd21f', boss: true, ramme: true }
+});
+const KARTEN = {
+  bruch: { name: 'Steinbruch', ic: '⛰', text: 'Sprengungen! Raus aus den gelben Warnkreisen.', boss: 'boss', boden: ['#c8c1ac', '#d4cdb9', '#cfc8b4'], extra: [] },
+  ofen: { name: 'Kalkofen-Halle', ic: '🔥', text: 'Heiße Bodenplatten brennen – Dich und die Störungen. Funken und Drohnen!', boss: 'golem', boden: ['#6a5a50', '#74635a', '#5e5048'], extra: ['funke', 'drohne'] },
+  lager: { name: 'Verladung', ic: '🚚', text: 'Förderbänder schieben Dich und die Störungen. Vorsicht, Amok-Stapler!', boss: 'kranboss', boden: ['#8a96a2', '#96a2ae', '#7e8a96'], extra: ['stapler', 'drohne'] }
+};
+const KARTE_REIHE = ['bruch', 'ofen', 'lager'];
+const ERFOLGE = [
+  { id: 'boss', name: 'Einen Boss besiegt', lohn: 100, test: L => L.bossTot },
+  { id: 'k500', name: '500 Störungen in einer Schicht', lohn: 100, test: L => L.kills >= 500 },
+  { id: 'k2000', name: '2.000 Störungen in einer Schicht', lohn: 300, test: L => L.kills >= 2000 },
+  { id: 'sieg_bruch', name: 'Steinbruch überlebt', lohn: 150, test: L => L.gewonnen && L.karte === 'bruch' },
+  { id: 'sieg_ofen', name: 'Kalkofen-Halle überlebt', lohn: 250, test: L => L.gewonnen && L.karte === 'ofen' },
+  { id: 'sieg_lager', name: 'Verladung überlebt', lohn: 400, test: L => L.gewonnen && L.karte === 'lager' },
+  { id: 'gefahr3', name: 'Gefahrenstufe 3 überlebt', lohn: 300, test: L => L.gewonnen && L.gefahr >= 3 },
+  { id: 'gefahr5', name: 'Gefahrenstufe 5 überlebt', lohn: 800, test: L => L.gewonnen && L.gefahr >= 5 },
+  { id: 'evo1', name: 'Erstes Werkzeug entwickelt', lohn: 80, test: L => Object.values(L.waffen).some(w => w.lv >= 6) },
+  { id: 'evo3', name: '3 Entwicklungen in einer Schicht', lohn: 300, test: L => Object.values(L.waffen).filter(w => w.lv >= 6).length >= 3 },
+  { id: 'lv40', name: 'Level 40 erreicht', lohn: 200, test: L => L.lv >= 40 },
+  { id: 'ueber3', name: '3 Minuten Überstunden', lohn: 300, test: L => L.ueber && L.t >= SCHICHT + 180 },
+  { id: 'elite5', name: '5 Elite-Störungen in einer Schicht', lohn: 150, test: L => L.elites >= 5 },
+  { id: 'berufe4', name: 'Mit 4 Berufen gewonnen', lohn: 500, test: () => Object.keys(SP.siegBeruf || {}).length >= 4 },
+  { id: 'sammler', name: 'Alle 10 Werkzeuge entwickelt', lohn: 1000, test: () => Object.keys(SP.evos || {}).length >= 10 }
+];
+let aktQ = null;
+const flaeche = () => L.flaeche * (1 + .1 * (L.passiv.gehoer || 0));
+const glueckWert = () => L.glueck + .05 * (L.passiv.glueck || 0);
+function schadenNehmen(d) { return d * (1 + .15 * L.gefahr) * L.ruestung * Math.pow(.92, L.passiv.weste || 0); }
+function laufExtras(berufId, karte, gefahr) {
+  Object.assign(L, { karte, gefahr, kugeln: [], ladungen: [], laser: [], hz: [], hzT: 12, elitT: 35, kisteT: 4, schaden: {}, elites: 0, ueber: false, naechsterBoss: SCHICHT + 120, bann: new Set(), bannModus: false,
+    flaeche: (1 + shopStufe('flaeche') * .05) * (berufId === 'aufb' ? 1.15 : 1), krit: .05 + shopStufe('krit') * .03, xpF: 1 + shopStufe('wachstum') * .08, glueck: shopStufe('glueck') * .06 + (berufId === 'kauf' ? .1 : 0), ruestung: 1 - shopStufe('ruestung') * .04,
+    reroll: 1 + shopStufe('reroll'), skip: 1 + shopStufe('skip'), bannN: shopStufe('bann') });
+}
+function ladungExplodiert(c) {
+  aktQ = 'spreng'; for (const e of L.gegner) { const dx = e.x - c.x, dy = e.y - c.y, d = Math.hypot(dx, dy) || 1; if (d < c.r + e.r) treffen(e, c.dmg, dx / d * 30, dy / d * 30, '#ffb060'); }
+  L.partikel.push({ ring: true, x: c.x, y: c.y, r: 8, rmax: c.r, l: .35, c: '#ffb060' }); for (let k = 0; k < 14; k++) L.partikel.push({ x: c.x, y: c.y, vx: (R() - .5) * 320, vy: (R() - .5) * 320, l: .45, c: k % 2 ? '#ffd21f' : '#ff6a20', s: 5 });
+  L.shake = Math.max(L.shake, .25); tonEinmal('bumm', 70, () => ton(90, .25, 'sawtooth', .06, 40));
+}
+function waffenTickNeu(dt, cdF) {
+  const A = flaeche();
+  for (const [id, w] of Object.entries(L.waffen)) {
+    const lv = w.lv, evo = lv >= 6; aktQ = id;
+    if (id === 'niet' && w.t <= 0) {
+      w.t = (lv >= 4 ? .33 : .48) * cdF * (evo ? .55 : 1); const n = 1 + (lv >= 2) + L.extra + (evo ? 3 : 0), z = naechster(L.x, L.y, 460), a0 = z ? Math.atan2(z.y - L.y, z.x - L.x) : L.blick;
+      for (let k = 0; k < n; k++) { const a = a0 + (k - (n - 1) / 2) * .13; L.schuesse.push({ art: 'niet', x: L.x, y: L.y, vx: Math.cos(a) * 540, vy: Math.sin(a) * 540, t: 0, dmg: 8 * (lv >= 3 ? 1.4 : 1) * (evo ? 1.3 : 1), durch: (lv >= 5 ? 2 : 0) + (evo ? 2 : 0), getroffen: new Set(), r: 5, rot: a }); }
+      tonEinmal('niet', 90, () => ton(1100, .03, 'square', .015));
+    }
+    if (id === 'spreng' && w.t <= 0) {
+      w.t = 2.2 * cdF * (evo ? .7 : 1); const n = 1 + (lv >= 2) + (lv >= 5) + L.extra + (evo ? 2 : 0), r = (lv >= 3 ? 88 : 66) * A * (evo ? 1.4 : 1), dmg = 30 * (lv >= 4 ? 1.5 : 1) * (evo ? 1.5 : 1);
+      const ziele = L.gegner.filter(e => !GEGNER[e.art].deko && (e.x - L.x) ** 2 + (e.y - L.y) ** 2 < 380 * 380);
+      for (let k = 0; k < n; k++) { const z = ziele.length ? ziele[R() * ziele.length | 0] : { x: L.x + (R() - .5) * 300, y: L.y + (R() - .5) * 300 }; L.ladungen.push({ x: L.x, y: L.y, sx: L.x, sy: L.y, zx: z.x + (R() - .5) * 30, zy: z.y + (R() - .5) * 30, t: 0, r, dmg }); }
+      ton(500, .08, 'triangle', .03, 300);
+    }
+    if (id === 'laser' && w.t <= 0) {
+      w.t = (lv >= 4 ? 1.6 : 2.3) * cdF * (evo ? .75 : 1); const len = (lv >= 2 ? 430 : 310) * A * (evo ? 1.35 : 1), dmg = 22 * (lv >= 3 ? 1.4 : 1) * (evo ? 1.6 : 1), n = 1 + (lv >= 5) + L.extra + (evo ? 2 : 0), breit = evo ? 22 : 13;
+      for (let k = 0; k < n; k++) { const a = L.blick + k / n * Math.PI * 2, cx = Math.cos(a), cy = Math.sin(a);
+        for (const e of L.gegner) { const dx = e.x - L.x, dy = e.y - L.y, p = dx * cx + dy * cy; if (p < 0 || p > len) continue; if (Math.abs(dx * cy - dy * cx) < breit + e.r) treffen(e, dmg, cx * 10, cy * 10, '#ff5a7a'); }
+        L.laser.push({ x: L.x, y: L.y, a, len, l: .28, b: breit, evo }); }
+      ton(1800, .12, 'sine', .03, 900);
+    }
+    if (id === 'kran') {
+      const n = 1 + (lv >= 5) + (evo ? 1 : 0), rad = (lv >= 3 ? 125 : 96) * A * (evo ? 1.25 : 1), dmg = 26 * (lv >= 2 ? 1.3 : 1) * (evo ? 1.8 : 1); w.winkel = (w.winkel || 0) + dt * (lv >= 4 ? 2.5 : 1.8) * (evo ? 1.3 : 1); w.pos = [];
+      for (let k = 0; k < n; k++) { const a = w.winkel + k / n * Math.PI * 2, hx = L.x + Math.cos(a) * rad, hy = L.y + Math.sin(a) * rad; w.pos.push([hx, hy]);
+        for (const e of L.gegner) if ((e.x - hx) ** 2 + (e.y - hy) ** 2 < (e.r + (evo ? 26 : 18)) ** 2 && !(e.kranT > 0)) { e.kranT = .6; treffen(e, dmg, Math.cos(a + 1.57) * 40, Math.sin(a + 1.57) * 40, '#ffd21f'); } }
+    }
+  }
+  for (let i = L.ladungen.length - 1; i >= 0; i--) { const c = L.ladungen[i]; c.t += dt; const f = Math.min(1, c.t / .4); c.x = c.sx + (c.zx - c.sx) * f; c.y = c.sy + (c.zy - c.sy) * f; if (c.t > 1.1) { L.ladungen.splice(i, 1); ladungExplodiert(c); } }
+  for (const l of L.laser) l.l -= dt; L.laser = L.laser.filter(l => l.l > 0);
+  aktQ = null;
+}
+function gegnerSpezial(e, G, dt, d, dx, dy) {
+  if (G.schuetze) { e.schussT = (e.schussT ?? 1 + R() * 2) - dt; if (d < 210) { e.x -= dx / d * e.tempo * 1.6 * dt; e.y -= dy / d * e.tempo * 1.6 * dt; } if (e.schussT <= 0 && d < 430) { e.schussT = 2.6; L.kugeln.push({ x: e.x, y: e.y, vx: dx / d * 175, vy: dy / d * 175, l: 4, dmg: 8, r: 6, c: '#70ceec' }); tonEinmal('pew', 120, () => ton(900, .06, 'square', .015, 500)); } }
+  if (G.ramme) { e.rammT = (e.rammT ?? 2 + R() * 3) - dt; if (e.dash > 0) { e.dash -= dt; e.x += e.dx * dt; e.y += e.dy * dt; if (R() < .5) L.partikel.push({ x: e.x, y: e.y, vx: 0, vy: 0, l: .3, c: '#8a8a8a', s: 6 }); }
+    else if (e.rammT <= 0 && d < 400) { e.rammT = G.boss ? 3 : 4.5; e.dash = G.boss ? .9 : .6; const v = G.boss ? 430 : 360; e.dx = dx / d * v; e.dy = dy / d * v; tonEinmal('ramm', 200, () => ton(160, .2, 'sawtooth', .04, 300)); if (G.boss) for (let k = 0; k < 2; k++) spawn('stapler', e.x + (R() - .5) * 80, e.y + (R() - .5) * 80); } }
+  if (G.feuer) { e.feuerT = (e.feuerT ?? 3) - dt; if (e.feuerT <= 0) { e.feuerT = 3.4; const n = 14; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + L.t; L.kugeln.push({ x: e.x, y: e.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, l: 5, dmg: 14, r: 9, c: '#ff6a20' }); } ton(120, .4, 'sawtooth', .05, 60); } }
+}
+function kugelnTick(dt) {
+  for (let i = L.kugeln.length - 1; i >= 0; i--) { const k = L.kugeln[i]; k.x += k.vx * dt; k.y += k.vy * dt; k.l -= dt; if (k.l <= 0) { L.kugeln.splice(i, 1); continue; }
+    if ((k.x - L.x) ** 2 + (k.y - L.y) ** 2 < (k.r + 11) ** 2) { L.kugeln.splice(i, 1); if (L.unverwundbar <= 0) { L.hp -= schadenNehmen(k.dmg); L.unverwundbar = .4; L.shake = Math.max(L.shake, .25); ton(110, .12, 'sawtooth', .06, 70); } } }
+}
+function gefahrenTick(dt) {
+  const K = L.karte; L.hzT -= dt;
+  if (K === 'bruch' && L.hzT <= 0 && L.t > 20) { L.hzT = Math.max(9, 18 - L.t / 40); for (let k = 0; k < 3; k++) L.hz.push({ art: 'spreng', x: L.x + (R() - .5) * 360, y: L.y + (R() - .5) * 360, r: 78, t: 1.9 }); ton(880, .1, 'square', .03); }
+  if (K === 'ofen' && L.hzT <= 0 && L.t > 15) { L.hzT = 11; for (let k = 0; k < 2; k++) L.hz.push({ art: 'hitze', x: L.x + (R() - .5) * 420, y: L.y + (R() - .5) * 420, r: 64, l: 9, tick: 0 }); }
+  for (let i = L.hz.length - 1; i >= 0; i--) { const h = L.hz[i];
+    if (h.art === 'spreng') { h.t -= dt; if (h.t <= 0) { L.hz.splice(i, 1); aktQ = 'gefahr'; for (const e of L.gegner) if ((e.x - h.x) ** 2 + (e.y - h.y) ** 2 < (h.r + e.r) ** 2) treffen(e, 70); aktQ = null; if ((L.x - h.x) ** 2 + (L.y - h.y) ** 2 < h.r * h.r) { L.hp -= schadenNehmen(22); L.unverwundbar = .5; ton(110, .2, 'sawtooth', .06, 70); } L.partikel.push({ ring: true, x: h.x, y: h.y, r: 10, rmax: h.r, l: .35, c: '#ffd21f' }); for (let k = 0; k < 18; k++) L.partikel.push({ x: h.x, y: h.y, vx: (R() - .5) * 380, vy: (R() - .5) * 380, l: .6, c: ['#e8e4d8', '#c8c2b0', '#ffd21f'][k % 3], s: 5 }); L.shake = Math.max(L.shake, .5); ton(70, .4, 'sawtooth', .07, 35); } }
+    else if (h.art === 'hitze') { h.l -= dt; h.tick -= dt; if (h.l <= 0) { L.hz.splice(i, 1); continue; } if ((L.x - h.x) ** 2 + (L.y - h.y) ** 2 < h.r * h.r) L.hp -= schadenNehmen(11) * dt; if (h.tick <= 0) { h.tick = .5; aktQ = 'gefahr'; for (const e of L.gegner) if ((e.x - h.x) ** 2 + (e.y - h.y) ** 2 < h.r * h.r) treffen(e, 12); aktQ = null; } }
+  }
+  if (K === 'lager') { const band = y => { const m = ((y % 420) + 420) % 420; return m < 70 ? (Math.floor(y / 420) % 2 ? 1 : -1) * 105 : 0; }; L.x += band(L.y) * dt; for (const e of L.gegner) if (!GEGNER[e.art].boss) e.x += band(e.y) * dt; }
+}
+function spawnerNeu(dt) {
+  const t = L.t; L.elitT -= dt; L.kisteT -= dt;
+  if (L.elitT <= 0 && (t < 285 || L.ueber)) { L.elitT = 48; const pool = ['rost', 'kabel', 'leck', ...KARTEN[L.karte].extra].filter(a => t > 40 || a === 'rost'); spawn(pool[R() * pool.length | 0]); const e = L.gegner[L.gegner.length - 1]; e.elite = true; e.hp *= 14; e.maxHp = e.hp; e.r *= 1.6; e.tempo *= .85; banner('⚠ ELITE-STÖRUNG!\nTruhe!'); ton(300, .3, 'square', .05, 600); }
+  if (L.kisteT <= 0) { L.kisteT = 8; if (L.gegner.filter(e => e.art === 'kiste').length < 5) { const a = R() * 7, d = 230 + R() * 260; spawn('kiste', L.x + Math.cos(a) * d, L.y + Math.sin(a) * d); } }
+  if (L.ueber && t > L.naechsterBoss) { L.naechsterBoss += 120; spawn(KARTEN[L.karte].boss); banner('⚠ ÜBERSTUNDEN-BOSS ⚠'); L.shake = .8; }
+}
+function truheOeffnen() {
+  const n = R() < .06 + glueckWert() * .5 ? 5 : R() < .28 + glueckWert() ? 3 : 1, got = [];
+  for (let i = 0; i < n; i++) { const o = optionen(); if (!o.length) break; const ev = o.find(k => k.typ === 'w' && k.lv === 6), k = ev || o[R() * o.length | 0]; anwenden(k); got.push(k); }
+  const m = 20 * n * (1 + L.gefahr * .25); L.muenzen += Math.round(m); zustand = 'levelup'; fanfare(); if (n >= 3) setTimeout(fanfare, 350);
+  $('#lvlBox').innerHTML = `<h2>🧰 WERKZEUGKISTE${n > 1 ? ` x${n}!` : ''}</h2><div class="karten">${got.map(k => { const D = k.typ === 'w' ? WAFFEN[k.id] : PASSIV[k.id]; return `<div class="karte"><div class="ic">${D.ic}</div><div><b>${D.name} ${k.lv === 6 ? '<span class="neu">🌟 ENTWICKELT!</span>' : `<span class="sterne">${'★'.repeat(Math.min(5, k.lv))}</span>`}</b><small>${k.lv === 6 ? D.stufen[4].replace('ENTWICKELT: ', '') : k.typ === 'w' ? (k.lv === 1 ? D.text : D.stufen[k.lv - 2]) : D.text}</small></div></div>`; }).join('') || '<p class="mitte">Alles schon voll ausgebaut!</p>'}</div><p class="mitte">+${Math.round(m)} 🪙</p><button class="knopf" id="truheOk">WEITER ▶</button>`;
+  $('#lvl').classList.add('an'); $('#truheOk').onclick = () => { $('#lvl').classList.remove('an'); zustand = 'spiel'; waffenHud(); letzt = performance.now(); if (levelStapel > 0) { levelStapel--; setTimeout(() => levelAuswahl(), 150); } };
+}
+function ueberstundenFrage() {
+  zustand = 'pause'; fanfare(); setTimeout(fanfare, 400);
+  $('#pauseBox').innerHTML = `<h1>🎉 <span>FEIERABEND!</span></h1><p class="mitte">Du hast die Schicht überstanden! Jetzt Schluss machen oder <b>Überstunden</b>? Dort wird es immer härter, alle 2 Minuten kommt ein Boss, aber es gibt viel mehr Münzen und Punkte.</p><button class="knopf" id="uebJa">💪 ÜBERSTUNDEN!</button><button class="knopf grau" id="uebNein">FEIERABEND</button>`;
+  $('#pause').classList.add('an'); $('#uebJa').onclick = () => { L.ueber = true; L.gewonnen = true; $('#pause').classList.remove('an'); zustand = 'spiel'; letzt = performance.now(); banner('ÜBERSTUNDEN!'); }; $('#uebNein').onclick = () => { $('#pause').classList.remove('an'); spielEnde(true); };
+}
+function erfolgePruefen() { const neu = []; for (const e of ERFOLGE) if (!SP.erfolge[e.id] && e.test(L)) { SP.erfolge[e.id] = true; SP.muenzen += e.lohn; neu.push(e); } return neu; }
+function zeichnenNeu() {
+  // Gefahren
+  for (const h of L.hz) { if (h.art === 'spreng') { const f = 1 - h.t / 1.9; g.fillStyle = `rgba(255,210,31,${.15 + f * .25})`; g.beginPath(); g.arc(h.x, h.y, h.r, 0, 7); g.fill(); g.strokeStyle = Math.sin(L.t * 20) > 0 ? '#e2453b' : '#ffd21f'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#e2453b'; g.beginPath(); g.arc(h.x, h.y, h.r * f, 0, 7); g.globalAlpha = .35; g.fill(); g.globalAlpha = 1; }
+    else { const p = .5 + Math.sin(L.t * 6 + h.x) * .15; g.fillStyle = `rgba(255,${90 + p * 60 | 0},20,${Math.min(1, h.l) * .55})`; g.beginPath(); g.arc(h.x, h.y, h.r, 0, 7); g.fill(); g.strokeStyle = `rgba(255,220,120,${Math.min(1, h.l) * .7})`; g.lineWidth = 3; g.stroke(); } }
+  // Sprengladungen
+  for (const c of L.ladungen) { const f = Math.min(1, c.t / .4), hb = Math.sin(f * Math.PI) * 30; g.fillStyle = '#b02a20'; g.fillRect(c.x - 5, c.y - 8 - hb, 10, 14); g.fillStyle = '#ffd21f'; g.fillRect(c.x - 5, c.y - 3 - hb, 10, 3); if (f >= 1) { g.strokeStyle = 'rgba(255,90,40,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(c.x, c.y, c.r * (c.t - .4) / .7, 0, 7); g.stroke(); if (Math.sin(L.t * 30) > 0) { g.fillStyle = '#fff'; g.fillRect(c.x - 1, c.y - 12, 3, 3); } } }
+  // Kranhaken
+  if (L.waffen.kran && L.waffen.kran.pos) for (const [hx, hy] of L.waffen.kran.pos) { g.strokeStyle = '#3a3f44'; g.lineWidth = 3; g.beginPath(); g.moveTo(L.x, L.y - 10); g.lineTo(hx, hy); g.stroke(); g.fillStyle = '#ffd21f'; g.fillRect(hx - 11, hy - 14, 22, 8); g.strokeStyle = '#5a6066'; g.lineWidth = 6; g.beginPath(); g.arc(hx, hy + 4, 9, -.3, Math.PI + .9); g.stroke(); }
+  // Laser
+  for (const l of L.laser) { g.save(); g.globalAlpha = l.l / .28; g.strokeStyle = l.evo ? '#9be7ff' : '#ff3a5a'; g.lineWidth = l.b * 1.2; g.shadowColor = g.strokeStyle; g.shadowBlur = 16; g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(l.x + Math.cos(l.a) * l.len, l.y + Math.sin(l.a) * l.len); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.restore(); }
+  // Gegnerkugeln
+  for (const k of L.kugeln) { g.fillStyle = '#000'; g.beginPath(); g.arc(k.x, k.y, k.r + 2, 0, 7); g.fill(); g.fillStyle = k.c; g.beginPath(); g.arc(k.x, k.y, k.r, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(k.x - 2, k.y - 2, 3, 3); }
+}
+function bandMalen(kx, ky, vw, vh) { if (L.karte !== 'lager') return; for (let b = Math.floor(ky / 420) - 1; b <= Math.floor((ky + vh) / 420) + 1; b++) { const y = b * 420, dir = b % 2 ? 1 : -1; g.fillStyle = '#2a2c30'; g.fillRect(kx - 10, y - 4, vw + 20, 78); g.fillStyle = '#3e4248'; g.fillRect(kx - 10, y, vw + 20, 70); g.fillStyle = '#ffd21f'; for (let x = Math.floor(kx / 60) * 60 - 60; x < kx + vw + 60; x += 60) { const o = ((L.t * 105 * dir) % 60 + 60) % 60; g.beginPath(); const xx = x + o; if (dir > 0) { g.moveTo(xx, y + 22); g.lineTo(xx + 16, y + 35); g.lineTo(xx, y + 48); } else { g.moveTo(xx + 16, y + 22); g.lineTo(xx, y + 35); g.lineTo(xx + 16, y + 48); } g.fill(); } } }
+function gegnerNeuMalen(e, farbe) {
+  const x = e.x, y = e.y, r = e.r;
+  if (e.art === 'drohne') { g.fillStyle = '#000'; g.fillRect(x - r - 1, y - 4, r * 2 + 2, 8); g.fillStyle = farbe; g.fillRect(x - r * .6, y - r * .5, r * 1.2, r); g.fillStyle = '#ddd'; const p = Math.sin(L.t * 40) * r * .5; g.fillRect(x - r - 2 - p * .2, y - r * .7, r * .8 + p * .3, 3); g.fillRect(x + r * .3, y - r * .7, r * .8 - p * .3, 3); g.fillStyle = '#e2453b'; g.fillRect(x - 2, y + 2, 4, 3); return true; }
+  if (e.art === 'stapler') { g.fillStyle = '#000'; g.fillRect(x - r - 1, y - r * .8 - 1, r * 2 + 2, r * 1.6 + 2); g.fillStyle = farbe; g.fillRect(x - r, y - r * .8, r * 2, r * 1.6); g.fillStyle = '#7fd4ff'; g.fillRect(x - r * .4, y - r * .7, r * .8, r * .5); g.fillStyle = '#9aa0a6'; const s = (e.dx || 1) > 0 ? 1 : -1; g.fillRect(x + s * r, y + r * .2, s * r * .7, 3); g.fillRect(x + s * r, y + r * .5, s * r * .7, 3); return true; }
+  if (e.art === 'kiste') { g.fillStyle = '#000'; g.fillRect(x - r - 1, y - r * .8 - 1, r * 2 + 2, r * 1.6 + 2); g.fillStyle = e.blink > 0 ? '#fff' : '#b07a3c'; g.fillRect(x - r, y - r * .8, r * 2, r * 1.6); g.fillStyle = '#7a4a1c'; g.fillRect(x - r, y - 2, r * 2, 4); g.fillStyle = '#ffd21f'; g.fillRect(x - 3, y - 4, 6, 7); return true; }
+  if (e.art === 'golem') { g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r + 3, 0, 7); g.fill(); g.fillStyle = e.blink > 0 ? '#fff' : '#5a4a40'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = `rgba(255,${120 + Math.sin(L.t * 8) * 60 | 0},20,.9)`; for (let i = 0; i < 7; i++) { const a = i * .9 + .3; g.fillRect(x + Math.cos(a) * r * .6 - 4, y + Math.sin(a) * r * .6 - 2, 12, 4); } g.fillStyle = '#ffd21f'; g.fillRect(x - 18, y - 12, 12, 9); g.fillRect(x + 6, y - 12, 12, 9); return true; }
+  if (e.art === 'kranboss') { g.fillStyle = '#000'; g.fillRect(x - r - 3, y - r * .7 - 3, r * 2 + 6, r * 1.4 + 6); g.fillStyle = e.blink > 0 ? '#fff' : '#ffd21f'; g.fillRect(x - r, y - r * .7, r * 2, r * 1.4); g.fillStyle = '#1d1d1b'; for (let i = 0; i < 6; i++) g.fillRect(x - r + i * r / 3, y - r * .7, r / 6, r * 1.4); g.save(); g.translate(x, y); g.rotate(L.t * 1.5); g.fillStyle = '#5a6066'; g.fillRect(-4, -r * 1.6, 8, r * 1.6); g.fillStyle = '#e2453b'; g.fillRect(-10, -r * 1.6 - 8, 20, 10); g.restore(); g.fillStyle = '#fff'; g.fillRect(x - 16, y - 10, 10, 8); g.fillRect(x + 6, y - 10, 10, 8); return true; }
+  return false;
+}
+function schadenTabelle() {
+  const E = Object.entries(L.schaden).filter(([k]) => WAFFEN[k]).sort((a, b) => b[1] - a[1]); if (!E.length) return ''; const max = E[0][1];
+  return `<h3>SCHADEN JE WERKZEUG</h3>${E.map(([k, v]) => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="width:26px">${WAFFEN[k].ic}</span><div style="flex:1;background:#000;height:14px"><i style="display:block;height:100%;width:${v / max * 100}%;background:${L.waffen[k] && L.waffen[k].lv >= 6 ? '#ffd21f' : '#70ceec'}"></i></div><span style="min-width:70px;text-align:right">${Math.round(v).toLocaleString('de-DE')}</span></div>`).join('')}`;
+}
+function erfolgeHtml() {
+  return `<h3>ERFOLGE ${Object.keys(SP.erfolge).length}/${ERFOLGE.length}</h3><div class="shop">${ERFOLGE.map(e => `<div class="ware"><div class="ic">${SP.erfolge[e.id] ? '🏅' : '🔒'}</div><div><b>${e.name}</b><small>${SP.erfolge[e.id] ? 'Geschafft!' : 'Belohnung: ' + e.lohn + ' 🪙'}</small></div><span></span></div>`).join('')}</div>
+  <h3>SAMMELBUCH: ENTWICKLUNGEN ${Object.keys(SP.evos).length}/${Object.keys(WAFFEN).length}</h3><p class="fein">Ein Werkzeug entwickelt sich ab Stufe 5, wenn Du das passende Zubehör hast. Am sichersten kommt die Entwicklung aus Truhen von Elite-Störungen.</p><div class="shop">${Object.entries(WAFFEN).map(([id, w]) => `<div class="ware"><div class="ic">${w.ic}</div><div><b>${w.name} ${SP.evos[id] ? '🌟' : ''}</b><small>Stufe 5 + ${PASSIV[PAAR[id]].ic} ${PASSIV[PAAR[id]].name} → ${SP.evos[id] ? w.stufen[4].replace('ENTWICKELT: ', '') : '???'}</small></div><span></span></div>`).join('')}</div>`;
+}
+
 /* ---------- Zufall (Tagesschicht = gleicher Ablauf für alle) ---------- */
 let zufallFn = Math.random;
 function seedZufall(seed) { let x = seed >>> 0 || 1; zufallFn = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
@@ -204,39 +385,41 @@ cv.addEventListener('pointerup', stickAus); cv.addEventListener('pointercancel',
 /* ---------- Spielzustand ---------- */
 let zustand = 'menu', L = null;
 function shopStufe(id) { return SP.shop[id] || 0; }
-function neuerLauf(berufId, tages) {
+function neuerLauf(berufId, tages, karte = 'bruch', gefahr = 0) {
   const B = BERUFE[berufId];
   const maxHp = 100 + shopStufe('lp') * 10 + (berufId === 'bau' ? 20 : 0);
   L = { beruf: berufId, tages, mods: tages ? TAGES_MODS[tages.mod].mod : {}, t: 0, x: 0, y: 0, hp: maxHp, maxHp, lv: 1, xp: 0, need: 5, kills: 0, muenzen: 0, blick: 0, bx: 1, by: 0,
     tempo: 120 * (1 + shopStufe('tempo') * .05) * (berufId === 'bau' ? 1.15 : 1), dmg: (1 + shopStufe('dmg') * .06) * (berufId === 'mech' ? 1.1 : 1), cd: berufId === 'elek' ? .9 : 1, extra: berufId === 'mtron' ? 1 : 0,
     magnet: 70 * (1 + shopStufe('magnet') * .15), regen: 0, waffen: {}, passiv: {}, gegner: [], schuesse: [], steine: [], items: [], pfuetzen: [], partikel: [], zahlen: [], blitze: [], spawnT: 0, bossDa: false, bossTot: false, unverwundbar: 0, leben: shopStufe('leben'), shake: 0, gewonnen: false, wellen: 0 };
-  L.waffen[B.waffe] = { lv: 1, t: 0 };
+  L.waffen[B.waffe] = { lv: 1, t: 0 }; laufExtras(berufId, karte, gefahr);
   L.startGruppe = true;
 }
 
 /* ---------- Waffen ---------- */
-function naechster(x, y, max = 1e9, ausser) { let b = null, bd = max * max; for (const e of L.gegner) { if (ausser && ausser.has(e)) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; b = e; } } return b; }
+function naechster(x, y, max = 1e9, ausser) { let b = null, bd = max * max; for (const e of L.gegner) { if (ausser && ausser.has(e)) continue; if (GEGNER[e.art].deko) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; b = e; } } return b; }
 function treffen(e, dmg, kx = 0, ky = 0, farbe) {
-  if (e.tot) return; const d = dmg * L.dmg * (.9 + R() * .2); e.hp -= d; e.blink = .1; e.x += kx; e.y += ky;
-  if (L.zahlen.length < 60) L.zahlen.push({ x: e.x, y: e.y - e.r, t: Math.round(d), l: .6, c: farbe || '#fff' });
+  if (e.tot) return; const krit = R() < L.krit + .04 * (L.passiv.glueck || 0), d = dmg * L.dmg * (.9 + R() * .2) * (krit ? 2 : 1); e.hp -= d; e.blink = .1; const kb = GEGNER[e.art].boss ? .2 : GEGNER[e.art].deko ? 0 : 1; e.x += kx * kb; e.y += ky * kb; if (aktQ) L.schaden[aktQ] = (L.schaden[aktQ] || 0) + d;
+  if (L.zahlen.length < 60) L.zahlen.push({ x: e.x, y: e.y - e.r, t: Math.round(d) + (krit ? '!' : ''), l: krit ? .8 : .6, c: krit ? '#ffd21f' : farbe || '#fff' });
   tonEinmal('hit', 45, () => ton(220 + R() * 60, .04, 'square', .025));
   if (e.hp <= 0) toetung(e);
 }
 function toetung(e) {
-  e.tot = true; L.kills++; const G = GEGNER[e.art];
+  e.tot = true; const G = GEGNER[e.art];
+  if (G.deko) { const r = R(); L.items.push({ x: e.x, y: e.y, art: r < .45 ? 'muenze' : r < .75 ? 'brotzeit' : r < .93 ? 'magnet' : 'notaus' }); for (let k = 0; k < 8; k++) L.partikel.push({ x: e.x, y: e.y, vx: (R() - .5) * 200, vy: (R() - .5) * 200, l: .5, c: '#b07a3c', s: 4 }); ton(400, .06, 'square', .03); return; }
+  L.kills++; if (e.elite) { L.elites++; L.items.push({ x: e.x, y: e.y, art: 'truhe' }); }
   for (let k = 0; k < (G.boss ? 60 : 7); k++) L.partikel.push({ x: e.x, y: e.y, vx: (R() - .5) * 220, vy: (R() - .5) * 220, l: .5 + R() * .3, c: G.farbe, s: G.boss ? 5 : 3 });
-  const xp = G.xp * (L.mods.xp || 1);
+  const xp = G.xp * (L.mods.xp || 1) * L.xpF * (1 + .12 * (L.passiv.heft || 0)) * (e.elite ? 5 : 1);
   if (G.boss) { L.bossTot = true; L.shake = 1.2; for (let k = 0; k < 30; k++) L.steine.push({ x: e.x + (R() - .5) * 120, y: e.y + (R() - .5) * 120, xp: 3, gross: true }); L.items.push({ x: e.x, y: e.y, art: 'truhe' }); banner('AUSFALL BEHOBEN!'); fanfare(); }
   else L.steine.push({ x: e.x, y: e.y, xp, gross: xp >= 3 });
   if (G.teilt && !e.klein) for (let k = 0; k < (L.mods.staub || 1) * 2; k++) spawn('staub', e.x + (R() - .5) * 20, e.y + (R() - .5) * 20, true);
-  if (R() < .012) L.items.push({ x: e.x, y: e.y, art: ['brotzeit', 'magnet', 'notaus'][R() * 3 | 0] });
+  if (R() < .012 * (1 + glueckWert() * 4)) L.items.push({ x: e.x, y: e.y, art: ['brotzeit', 'magnet', 'notaus'][R() * 3 | 0] });
   if (R() < .25) L.muenzen += G.boss ? 100 : 1;
   tonEinmal('tot', 60, () => ton(160, .07, 'square', .03, 60));
 }
 function waffenTick(dt) {
   const cdF = L.cd * Math.pow(.92, L.passiv.kaffee || 0);
   for (const [id, w] of Object.entries(L.waffen)) {
-    w.t -= dt; const lv = w.lv, evo = lv >= 6;
+    w.t -= dt; const lv = w.lv, evo = lv >= 6; aktQ = id;
     if (id === 'schluessel' && w.t <= 0) {
       w.t = (evo ? .7 : 1.25) * cdF; const n = 1 + (lv >= 2) + (lv >= 4) + L.extra + (evo ? 2 : 0);
       const ziel = naechster(L.x, L.y, 420); let wi = ziel ? Math.atan2(ziel.y - L.y, ziel.x - L.x) : L.blick;
@@ -250,32 +433,35 @@ function waffenTick(dt) {
       if (kette.length > 1) { L.blitze.push({ p: kette, l: .18 }); tonEinmal('blitz', 80, () => ton(1400, .06, 'sawtooth', .025, 300)); }
     }
     if (id === 'hammer') {
-      const n = 2 + (lv >= 2) + (lv >= 4) + L.extra + (evo ? 2 : 0), rad = (lv >= 3 ? 82 : 64) + (evo ? 30 : 0); w.winkel = (w.winkel || 0) + dt * (evo ? 4.4 : 3.2);
+      const n = 2 + (lv >= 2) + (lv >= 4) + L.extra + (evo ? 2 : 0), rad = ((lv >= 3 ? 82 : 64) + (evo ? 30 : 0)) * flaeche(); w.winkel = (w.winkel || 0) + dt * (evo ? 4.4 : 3.2);
       w.pos = []; for (let k = 0; k < n; k++) { const a = w.winkel + k / n * Math.PI * 2, hx = L.x + Math.cos(a) * rad, hy = L.y + Math.sin(a) * rad; w.pos.push([hx, hy]);
         for (const e of L.gegner) { if ((e.x - hx) ** 2 + (e.y - hy) ** 2 < (e.r + (evo ? 20 : 12)) ** 2 && !(e.hammerT > 0)) { e.hammerT = .35; treffen(e, 11 * (lv >= 5 ? 1.5 : 1) * (evo ? 1.6 : 1), Math.cos(a) * 14, Math.sin(a) * 14); } } }
     }
     if (id === 'flamme') {
-      const lang = (lv >= 2 ? 150 : 115) + (evo ? 60 : 0), breit = (lv >= 4 ? .62 : .45) + (evo ? .2 : 0), tick = (lv >= 5 ? .14 : .2) * cdF;
+      const lang = ((lv >= 2 ? 150 : 115) + (evo ? 60 : 0)) * flaeche(), breit = (lv >= 4 ? .62 : .45) + (evo ? .2 : 0), tick = (lv >= 5 ? .14 : .2) * cdF;
       w.an = true; if (w.t <= 0) { w.t = tick; for (const e of L.gegner) { const dx = e.x - L.x, dy = e.y - L.y, d = Math.hypot(dx, dy); if (d < lang + e.r && d > 0) { let da = Math.atan2(dy, dx) - L.blick; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < breit) treffen(e, 5.5 * (lv >= 3 ? 1.4 : 1) * (evo ? 1.8 : 1), dx / d * 4, dy / d * 4, '#ffb060'); } } }
       if (R() < .9) { const a = L.blick + (R() - .5) * breit * 2, v = 200 + R() * 200; L.partikel.push({ x: L.x + Math.cos(L.blick) * 14, y: L.y + Math.sin(L.blick) * 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: lang / v, c: evo ? '#9be7ff' : (R() < .5 ? '#ffb020' : '#ff5a20'), s: 4, flamme: true }); }
     }
     if (id === 'druck' && w.t <= 0) {
-      w.t = (lv >= 4 ? 1.7 : 2.4) * cdF * (evo ? .7 : 1); const rad = (lv >= 2 ? 150 : 115) + (lv >= 5 ? 40 : 0) + (evo ? 60 : 0);
+      w.t = (lv >= 4 ? 1.7 : 2.4) * cdF * (evo ? .7 : 1); const rad = ((lv >= 2 ? 150 : 115) + (lv >= 5 ? 40 : 0) + (evo ? 60 : 0)) * flaeche();
       for (const e of L.gegner) { const dx = e.x - L.x, dy = e.y - L.y, d = Math.hypot(dx, dy); if (d < rad + e.r && d > 0) treffen(e, 12 * (lv >= 3 ? 1.4 : 1) * (evo ? 1.6 : 1), dx / d * 60, dy / d * 60, '#bfefff'); }
       L.partikel.push({ ring: true, x: L.x, y: L.y, r: 10, rmax: rad, l: .35, c: '#bfefff' }); ton(140, .2, 'sine', .06, 60);
     }
     if (id === 'fett' && w.t <= 0) {
       w.t = (lv >= 4 ? 1.4 : 2) * cdF * (evo ? .6 : 1); const n = 1 + (lv >= 4) + (evo ? 2 : 0);
-      for (let k = 0; k < n; k++) { const z = naechster(L.x, L.y, 300) || { x: L.x + (R() - .5) * 200, y: L.y + (R() - .5) * 200 }; L.pfuetzen.push({ x: z.x + (R() - .5) * 40, y: z.y + (R() - .5) * 40, r: (lv >= 2 ? 52 : 40) + (evo ? 25 : 0), l: (lv >= 5 ? 5 : 3.5), dmg: 4 * (lv >= 3 ? 1.5 : 1) * (evo ? 1.7 : 1), t: 0 }); }
+      for (let k = 0; k < n; k++) { const z = naechster(L.x, L.y, 300) || { x: L.x + (R() - .5) * 200, y: L.y + (R() - .5) * 200 }; L.pfuetzen.push({ x: z.x + (R() - .5) * 40, y: z.y + (R() - .5) * 40, r: ((lv >= 2 ? 52 : 40) + (evo ? 25 : 0)) * flaeche(), l: (lv >= 5 ? 5 : 3.5), dmg: 4 * (lv >= 3 ? 1.5 : 1) * (evo ? 1.7 : 1), t: 0 }); }
       ton(260, .1, 'sine', .04, 120);
     }
   }
+  waffenTickNeu(dt, cdF);
   // Geschosse
   for (let i = L.schuesse.length - 1; i >= 0; i--) { const s = L.schuesse[i]; s.t += dt; s.rot += dt * 18;
-    if (s.art === 'schluessel') { if (s.t > .45) { const dx = L.x - s.x, dy = L.y - s.y, d = Math.hypot(dx, dy) || 1; s.vx += dx / d * 1400 * dt; s.vy += dy / d * 1400 * dt; if (d < 20 && s.t > .6) { L.schuesse.splice(i, 1); continue; } } s.x += s.vx * dt; s.y += s.vy * dt; const sp = Math.hypot(s.vx, s.vy); if (sp > 420) { s.vx *= 420 / sp; s.vy *= 420 / sp; }
+    if (s.art === 'schluessel') { aktQ = 'schluessel'; if (s.t > .45) { const dx = L.x - s.x, dy = L.y - s.y, d = Math.hypot(dx, dy) || 1; s.vx += dx / d * 1400 * dt; s.vy += dy / d * 1400 * dt; if (d < 20 && s.t > .6) { L.schuesse.splice(i, 1); continue; } } s.x += s.vx * dt; s.y += s.vy * dt; const sp = Math.hypot(s.vx, s.vy); if (sp > 420) { s.vx *= 420 / sp; s.vy *= 420 / sp; }
       for (const e of L.gegner) { if (s.getroffen.has(e) || e.tot) continue; if ((e.x - s.x) ** 2 + (e.y - s.y) ** 2 < (e.r + s.r) ** 2) { s.getroffen.add(e); treffen(e, s.dmg, s.vx * .02, s.vy * .02); if (--s.durch < 0) { s.vx *= -.4; s.vy *= -.4; s.t = Math.max(s.t, .45); s.durch = 99; } } }
       if (s.t > 3) L.schuesse.splice(i, 1); }
+    else if (s.art === 'niet') { aktQ = 'niet'; s.x += s.vx * dt; s.y += s.vy * dt; let weg = false; for (const e of L.gegner) { if (s.getroffen.has(e) || e.tot) continue; if ((e.x - s.x) ** 2 + (e.y - s.y) ** 2 < (e.r + s.r) ** 2) { s.getroffen.add(e); treffen(e, s.dmg, s.vx * .01, s.vy * .01, '#e0e0e0'); if (--s.durch < 0) { weg = true; break; } } } if (weg || s.t > 1.4) L.schuesse.splice(i, 1); }
   }
+  aktQ = 'fett';
   // Pfützen
   for (let i = L.pfuetzen.length - 1; i >= 0; i--) { const p = L.pfuetzen[i]; p.l -= dt; p.t -= dt; if (p.l <= 0) { L.pfuetzen.splice(i, 1); continue; } const tick = p.t <= 0; if (tick) p.t = .3;
     for (const e of L.gegner) if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (p.r + e.r * .5) ** 2) { e.langsam = .3; if (tick) treffen(e, p.dmg, 0, 0, '#c8a050'); } }
@@ -286,6 +472,7 @@ function spawn(art, x, y, klein) {
   const G = GEGNER[art], skal = 1 + L.t / 70 + (L.t > 200 ? (L.t - 200) / 40 : 0);
   if (x === undefined) { const a = R() * Math.PI * 2, d = Math.hypot(BW, BH) / ZOOM / 2 + 60; x = L.x + Math.cos(a) * d; y = L.y + Math.sin(a) * d; }
   L.gegner.push({ art, x, y, hp: G.hp * (G.boss ? 1 : skal) * (klein ? .4 : 1), maxHp: G.hp * (G.boss ? 1 : skal) * (klein ? .4 : 1), r: G.r * (klein ? .6 : 1), tempo: G.tempo * (L.mods.tempo || 1) * (klein ? 1.3 : 1) * (.9 + R() * .2), blink: 0, klein, phase: R() * 7 });
+  { const e = L.gegner[L.gegner.length - 1], f = (1 + .3 * (L.gefahr || 0)) * (L.ueber ? 1 + (L.t - SCHICHT) / 50 : 1); e.hp *= f; e.maxHp *= f; }
 }
 function spawner(dt) {
   const t = L.t; L.spawnT -= dt;
@@ -296,18 +483,20 @@ function spawner(dt) {
     const pool = ['rost', 'rost', 'rost'];
     if (t > 25) pool.push('funke', 'funke'); if (t > 70) pool.push('staub'); if (t > 110) pool.push('kabel'); if (t > 160) pool.push('leck', 'kabel'); if (t > 220) pool.push('funke', 'leck');
     for (const [k, n] of Object.entries(L.mods)) if (GEGNER[k] && t > 15) for (let i = 1; i < n; i++) pool.push(k, k);
+    for (const a of KARTEN[L.karte].extra) if (t > 45) pool.push(a, a);
     spawn(pool[R() * pool.length | 0]);
   }
   // Wellen: Ring aus Gegnern alle 60 s
-  if (t > (L.wellen + 1) * 60 && t < 280) { L.wellen++; banner(`WELLE ${L.wellen}!`); const n = 14 + L.wellen * 6; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, d = Math.hypot(BW, BH) / ZOOM / 2 + 20; spawn(L.wellen % 2 ? 'funke' : 'rost', L.x + Math.cos(a) * d, L.y + Math.sin(a) * d); } ton(200, .4, 'sawtooth', .05, 100); }
-  if (t > 240 && !L.bossDa) { L.bossDa = true; spawn('boss'); banner('⚠ DER GROSSE AUSFALL ⚠'); L.shake = .8; ton(90, .8, 'sawtooth', .08, 50); }
+  if (t > (L.wellen + 1) * 60 && (t < 280 || L.ueber)) { L.wellen++; banner(`WELLE ${L.wellen}!`); const n = 14 + L.wellen * 6; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, d = Math.hypot(BW, BH) / ZOOM / 2 + 20; spawn(L.wellen % 2 ? 'funke' : 'rost', L.x + Math.cos(a) * d, L.y + Math.sin(a) * d); } ton(200, .4, 'sawtooth', .05, 100); }
+  if (t > 240 && !L.bossDa) { L.bossDa = true; spawn(KARTEN[L.karte].boss); banner('⚠ ' + GEGNER[KARTEN[L.karte].boss].name + ' ⚠'); L.shake = .8; ton(90, .8, 'sawtooth', .08, 50); }
 }
 function gegnerTick(dt) {
   for (const e of L.gegner) {
     const dx = L.x - e.x, dy = L.y - e.y, d = Math.hypot(dx, dy) || 1, v = e.tempo * (e.langsam > 0 ? .45 : 1);
-    e.langsam -= dt; e.blink -= dt; e.hammerT -= dt; e.x += dx / d * v * dt; e.y += dy / d * v * dt;
+    e.langsam -= dt; e.blink -= dt; e.hammerT -= dt; e.kranT -= dt; e.x += dx / d * v * dt; e.y += dy / d * v * dt; gegnerSpezial(e, GEGNER[e.art], dt, d, dx, dy);
+    if (GEGNER[e.art].deko) { if (d > 1100) e.tot = true; continue; }
     if (d > Math.hypot(BW, BH) / ZOOM * .9 && !GEGNER[e.art].boss) { const a = Math.atan2(dy, dx) + Math.PI + (R() - .5); e.x = L.x - Math.cos(a) * Math.hypot(BW, BH) / ZOOM * .55; e.y = L.y - Math.sin(a) * Math.hypot(BW, BH) / ZOOM * .55; }
-    if (d < e.r + 12 && L.unverwundbar <= 0) { L.hp -= GEGNER[e.art].dmg * (e.klein ? .6 : 1); L.unverwundbar = .45; L.shake = Math.max(L.shake, .25); ton(110, .12, 'sawtooth', .06, 70); if (navigator.vibrate) navigator.vibrate(30); }
+    if (d < e.r + 12 && L.unverwundbar <= 0) { L.hp -= schadenNehmen(GEGNER[e.art].dmg * (e.klein ? .6 : 1) * (e.elite ? 1.5 : 1)); L.unverwundbar = .45; L.shake = Math.max(L.shake, .25); ton(110, .12, 'sawtooth', .06, 70); if (navigator.vibrate) navigator.vibrate(30); }
   }
   // Abstoßen (einfaches Raster)
   const zelle = 40, raster = new Map();
@@ -329,7 +518,8 @@ function itemNehmen(it) {
   if (it.art === 'brotzeit') { L.hp = Math.min(L.maxHp, L.hp + 35); banner('🥪 BROTZEIT +35'); ton(660, .1); }
   if (it.art === 'magnet') { L.steine.forEach(s => s.zieh = true); banner('🧲 ALLES EINSAMMELN'); ton(900, .2, 'sine', .05, 1500); }
   if (it.art === 'notaus') { L.gegner.filter(e => !GEGNER[e.art].boss).forEach(e => { if ((e.x - L.x) ** 2 + (e.y - L.y) ** 2 < 500 ** 2) treffen(e, 9999); }); L.shake = .8; banner('🛑 NOT-AUS!'); ton(80, .5, 'sawtooth', .08, 40); }
-  if (it.art === 'truhe') { L.muenzen += 50; for (let k = 0; k < 3; k++) levelAuswahl(true); banner('🧰 WERKZEUGKISTE!'); }
+  if (it.art === 'truhe') truheOeffnen();
+  if (it.art === 'muenze') { L.muenzen += 5; ton(1500, .05); }
 }
 let levelStapel = 0;
 function xpPlus(n) {
@@ -342,8 +532,8 @@ function xpPlus(n) {
 function optionen() {
   const o = [];
   const wa = Object.keys(L.waffen), pa = Object.keys(L.passiv);
-  for (const [id, w] of Object.entries(WAFFEN)) { const h = L.waffen[id]; if (h && h.lv < 6) o.push({ typ: 'w', id, lv: h.lv + 1 }); else if (!h && wa.length < 4) o.push({ typ: 'w', id, lv: 1 }); }
-  for (const [id] of Object.entries(PASSIV)) { const h = L.passiv[id] || 0; if (h < 5 && (h || pa.length < 4)) o.push({ typ: 'p', id, lv: h + 1 }); }
+  for (const [id, w] of Object.entries(WAFFEN)) { if (L.bann.has(id)) continue; const h = L.waffen[id]; if (h && (h.lv < 5 || (h.lv === 5 && L.passiv[PAAR[id]]))) o.push({ typ: 'w', id, lv: h.lv + 1 }); else if (!h && wa.length < 5) o.push({ typ: 'w', id, lv: 1 }); }
+  for (const [id] of Object.entries(PASSIV)) { const h = L.passiv[id] || 0; if (!L.bann.has(id) && h < 5 && (h || pa.length < 5)) o.push({ typ: 'p', id, lv: h + 1 }); }
   return o;
 }
 function levelAuswahl(geschenk) {
@@ -356,16 +546,18 @@ function levelAuswahl(geschenk) {
   wahl.sort(() => R() - .5);
   zustand = 'levelup'; fanfare();
   $('#lvlBox').innerHTML = `<h2>${geschenk ? '🧰 WERKZEUGKISTE' : `⬆ LEVEL ${L.lv}!`}</h2><p class="mitte">Wähl eine Verbesserung:</p><div class="karten">${wahl.map((k, i) => { const D = k.typ === 'w' ? WAFFEN[k.id] : PASSIV[k.id];
-    const txt = k.typ === 'w' ? (k.lv === 1 ? D.text : D.stufen[k.lv - 2]) : D.text;
-    return `<button class="karte" data-k="${i}"><div class="ic">${D.ic}</div><div><b>${D.name} ${k.lv === 1 ? '<span class="neu">NEU!</span>' : `<span class="sterne">${'★'.repeat(Math.min(5, k.lv))}</span>`}</b><small>${k.lv === 6 ? '🌟 ' : ''}${txt}</small></div></button>`; }).join('')}</div>`;
+    const txt = (k.typ === 'w' ? (k.lv === 1 ? D.text : D.stufen[k.lv - 2]) : D.text) + (k.typ === 'w' && k.lv === 5 ? ` (🌟 Entwicklung mit ${PASSIV[PAAR[k.id]].ic} ${PASSIV[PAAR[k.id]].name})` : '') + (k.typ === 'p' && Object.entries(PAAR).some(([w, p]) => p === k.id && L.waffen[w] && L.waffen[w].lv < 6) ? ' 🔗 passt zu Deinem Werkzeug' : '');
+    return `<button class="karte" data-k="${i}"><div class="ic">${D.ic}</div><div><b>${D.name} ${k.lv === 1 ? '<span class="neu">NEU!</span>' : `<span class="sterne">${'★'.repeat(Math.min(5, k.lv))}</span>`}</b><small>${k.lv === 6 ? '🌟 ' : ''}${txt}</small></div></button>`; }).join('')}</div>${geschenk ? '' : `<div class="reihe" style="margin-top:10px"><button class="knopf grau klein" style="margin:0" id="lvReroll" ${L.reroll > 0 ? '' : 'disabled'}>🎲 NEU (${L.reroll})</button><button class="knopf grau klein" style="margin:0" id="lvSkip" ${L.skip > 0 ? '' : 'disabled'}>⏭ SKIP (${L.skip})</button>${L.bannN > 0 ? `<button class="knopf grau klein" style="margin:0" id="lvBann">${L.bannModus ? '🚫 WÄHLEN!' : `🚫 BANN (${L.bannN})`}</button>` : ''}</div>`}`;
   $('#lvl').classList.add('an');
-  $('#lvlBox').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { waehlen(wahl[+b.dataset.k]); });
+  $('#lvlBox').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = wahl[+b.dataset.k]; if (L.bannModus) { L.bannModus = false; L.bannN--; L.bann.add(k.id); banner('🚫 ' + (k.typ === 'w' ? WAFFEN : PASSIV)[k.id].name + ' verbannt'); zustand = 'spiel'; levelAuswahl(geschenk); return; } waehlen(k); });
+  const rr = $('#lvReroll'); if (rr) rr.onclick = () => { if (L.reroll <= 0) return; L.reroll--; zustand = 'spiel'; ton(600, .05); levelAuswahl(geschenk); };
+  const sk = $('#lvSkip'); if (sk) sk.onclick = () => { if (L.skip <= 0) return; L.skip--; L.hp = Math.min(L.maxHp, L.hp + 15); L.muenzen += 5; $('#lvl').classList.remove('an'); zustand = 'spiel'; letzt = performance.now(); if (levelStapel > 0) { levelStapel--; setTimeout(() => levelAuswahl(), 150); } };
+  const bn = $('#lvBann'); if (bn) bn.onclick = () => { L.bannModus = !L.bannModus; bn.textContent = L.bannModus ? '🚫 WÄHLEN!' : `🚫 BANN (${L.bannN})`; };
 }
-function waehlen(k) {
-  if (k.typ === 'w') { if (L.waffen[k.id]) L.waffen[k.id].lv = k.lv; else L.waffen[k.id] = { lv: 1, t: 0 }; if (k.lv === 6) { banner(`🌟 ${WAFFEN[k.id].stufen[4].replace('ENTWICKELT: ', '')}`); L.shake = .6; } }
+function waehlen(k) { anwenden(k); $('#lvl').classList.remove('an'); zustand = 'spiel'; ton(1046, .1); waffenHud(); if (levelStapel > 0) { levelStapel--; setTimeout(() => levelAuswahl(), 150); } }
+function anwenden(k) {
+  if (k.typ === 'w') { if (L.waffen[k.id]) L.waffen[k.id].lv = k.lv; else L.waffen[k.id] = { lv: 1, t: 0 }; if (k.lv === 6) { SP.evos[k.id] = true; banner(`🌟 ${WAFFEN[k.id].stufen[4].replace('ENTWICKELT: ', '')}`); L.shake = .6; } }
   else { L.passiv[k.id] = k.lv; if (k.id === 'helm') { L.maxHp += 25; L.hp = Math.min(L.maxHp, L.hp + 40); } if (k.id === 'koffer') L.regen = k.lv * .5; if (k.id === 'schuhe') L.tempo *= 1.1; if (k.id === 'handschuhe') L.dmg *= 1.12; }
-  $('#lvl').classList.remove('an'); zustand = 'spiel'; ton(1046, .1); waffenHud();
-  if (levelStapel > 0) { levelStapel--; setTimeout(() => levelAuswahl(), 150); }
 }
 function waffenHud() { $('#waffen').innerHTML = [...Object.entries(L.waffen).map(([id, w]) => `<span>${WAFFEN[id].ic}<sub>${w.lv >= 6 ? '★' : w.lv}</sub></span>`), ...Object.entries(L.passiv).map(([id, n]) => `<span>${PASSIV[id].ic}<sub>${n}</sub></span>`)].join(''); }
 
@@ -380,11 +572,11 @@ function zeichnen(dt) {
   const sx = L.shake > 0 ? (Math.random() - .5) * L.shake * 14 : 0, sy = L.shake > 0 ? (Math.random() - .5) * L.shake * 14 : 0;
   const vw = BW / ZOOM, vh = BH / ZOOM, kx = L.x - vw / 2, ky = L.y - vh / 2;
   // Boden: Kalkschotter mit Kacheln
-  g.fillStyle = '#cfc8b4'; g.fillRect(0, 0, BW, BH);
+  const KB = KARTEN[L.karte || 'bruch'].boden; g.fillStyle = KB[2]; g.fillRect(0, 0, BW, BH);
   g.save(); g.scale(ZOOM, ZOOM); g.translate(-kx + sx, -ky + sy);
   const k = 64, x0 = Math.floor(kx / k) - 1, y0 = Math.floor(ky / k) - 1;
   for (let x = x0; x < x0 + vw / k + 3; x++) for (let y = y0; y < y0 + vh / k + 3; y++) {
-    const h = hash(x, y); g.fillStyle = h < .5 ? '#c8c1ac' : '#d4cdb9'; g.fillRect(x * k, y * k, k, k);
+    const h = hash(x, y); g.fillStyle = h < .5 ? KB[0] : KB[1]; g.fillRect(x * k, y * k, k, k);
     g.fillStyle = 'rgba(0,0,0,.06)'; for (let i = 0; i < 4; i++) g.fillRect(x * k + hash(x + i, y) * 60, y * k + hash(x, y + i) * 60, 3, 3);
     if (h > .93) { g.fillStyle = '#a8a08a'; g.fillRect(x * k + 20, y * k + 26, 22, 14); g.fillStyle = '#ece6d4'; g.fillRect(x * k + 22, y * k + 24, 18, 6); }
     else if (h > .9) { g.fillStyle = '#ffd21f'; g.fillRect(x * k + 10, y * k + 30, 44, 4); g.fillStyle = '#1d1d1b'; for (let i = 0; i < 4; i++) g.fillRect(x * k + 14 + i * 11, y * k + 30, 5, 4); }
@@ -396,13 +588,14 @@ function zeichnen(dt) {
   // Steine (XP)
   for (const s of L.steine) { const w = s.gross ? 9 : 6; g.fillStyle = '#000'; g.fillRect(s.x - w / 2 - 1, s.y - w / 2 - 1, w + 2, w + 2); g.fillStyle = s.gross ? '#9be7ff' : '#f4f2ec'; g.fillRect(s.x - w / 2, s.y - w / 2, w, w); g.fillStyle = '#fff'; g.fillRect(s.x - w / 2, s.y - w / 2, 2, 2); }
   // Items
-  for (const it of L.items) { const ic = { brotzeit: '🥪', magnet: '🧲', notaus: '🛑', truhe: '🧰' }[it.art]; g.font = '24px serif'; g.textAlign = 'center'; g.fillText(ic, it.x, it.y + 8 + Math.sin(L.t * 4) * 3); g.textAlign = 'left'; }
+  for (const it of L.items) { const ic = { brotzeit: '🥪', magnet: '🧲', notaus: '🛑', truhe: '🧰', muenze: '🪙' }[it.art]; g.font = '24px serif'; g.textAlign = 'center'; g.fillText(ic, it.x, it.y + 8 + Math.sin(L.t * 4) * 3); g.textAlign = 'left'; }
+  bandMalen(kx, ky, vw, vh); zeichnenNeu();
   // Gegner
   for (const e of L.gegner) gegnerMalen(e);
   // Hämmer
   if (L.waffen.hammer && L.waffen.hammer.pos) for (const [hx, hy] of L.waffen.hammer.pos) { const evo = L.waffen.hammer.lv >= 6; g.save(); g.translate(hx, hy); g.rotate(L.t * 10); if (evo) { g.fillStyle = '#3a3f44'; g.beginPath(); g.arc(0, 0, 14, 0, 7); g.fill(); g.fillStyle = '#7a8086'; g.fillRect(-4, -4, 6, 6); } else { g.fillStyle = '#8a5a2a'; g.fillRect(-2, -2, 4, 18); g.fillStyle = '#5a6066'; g.fillRect(-9, -8, 18, 9); g.fillStyle = '#9aa4aa'; g.fillRect(-9, -8, 18, 3); } g.restore(); }
   // Geschosse
-  for (const s of L.schuesse) { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); const gr = s.r / 9; g.scale(gr, gr); g.fillStyle = '#000'; g.fillRect(-11, -3, 22, 6); g.fillStyle = '#c0c6ca'; g.fillRect(-10, -2, 20, 4); g.fillRect(-12, -5, 6, 10); g.fillRect(6, -5, 6, 10); g.fillStyle = '#1d1d1b'; g.fillRect(-10, -1, 2, 2); g.fillRect(8, -1, 2, 2); g.restore(); }
+  for (const s of L.schuesse) { if (s.art === 'niet') { g.fillStyle = '#000'; g.fillRect(s.x - 4, s.y - 4, 8, 8); g.fillStyle = '#d8dde0'; g.fillRect(s.x - 3, s.y - 3, 6, 6); continue; } g.save(); g.translate(s.x, s.y); g.rotate(s.rot); const gr = s.r / 9; g.scale(gr, gr); g.fillStyle = '#000'; g.fillRect(-11, -3, 22, 6); g.fillStyle = '#c0c6ca'; g.fillRect(-10, -2, 20, 4); g.fillRect(-12, -5, 6, 10); g.fillRect(6, -5, 6, 10); g.fillStyle = '#1d1d1b'; g.fillRect(-10, -1, 2, 2); g.fillRect(8, -1, 2, 2); g.restore(); }
   // Spieler
   spielerMalen();
   // Blitze
@@ -418,7 +611,7 @@ function zeichnen(dt) {
   g.restore();
   const boss = L.gegner.find(e => GEGNER[e.art].boss);
   if (boss) { const bx = (boss.x - kx) * ZOOM, by = (boss.y - ky) * ZOOM; if (bx < 0 || bx > BW || by < 0 || by > BH) { const a = Math.atan2(by - BH / 2, bx - BW / 2), px = BW / 2 + Math.cos(a) * Math.min(BW, BH) * .42, py = BH / 2 + Math.sin(a) * Math.min(BW, BH) * .42; g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#e2453b'; g.beginPath(); g.moveTo(18, 0); g.lineTo(-8, -12); g.lineTo(-8, 12); g.fill(); g.restore(); }
-    const w = Math.min(BW - 40, 420); g.fillStyle = '#000'; g.fillRect((BW - w) / 2 - 3, BH - 46, w + 6, 18); g.fillStyle = '#e2453b'; g.fillRect((BW - w) / 2, BH - 43, w * Math.max(0, boss.hp / boss.maxHp), 12); g.fillStyle = '#fff'; g.font = '9px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillText('DER GROSSE AUSFALL', BW / 2, BH - 52); g.textAlign = 'left'; }
+    const w = Math.min(BW - 40, 420); g.fillStyle = '#000'; g.fillRect((BW - w) / 2 - 3, BH - 46, w + 6, 18); g.fillStyle = '#e2453b'; g.fillRect((BW - w) / 2, BH - 43, w * Math.max(0, boss.hp / boss.maxHp), 12); g.fillStyle = '#fff'; g.font = '9px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillText(GEGNER[boss.art].name, BW / 2, BH - 52); g.textAlign = 'left'; }
   // Joystick
   if (stick.an) { g.globalAlpha = .35; g.fillStyle = '#000'; g.beginPath(); g.arc(stick.ox, stick.oy, 50, 0, 7); g.fill(); g.globalAlpha = .8; g.fillStyle = '#fff'; g.beginPath(); g.arc(stick.ox + stick.x * 46, stick.oy + stick.y * 46, 20, 0, 7); g.fill(); g.globalAlpha = 1; }
   // Schaden-Vignette
@@ -441,13 +634,15 @@ function gegnerMalen(e) {
   const G = GEGNER[e.art], x = e.x, y = e.y, r = e.r, w = Math.sin(L.t * 8 + e.phase);
   g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x, y + r * .8, r * .9, r * .35, 0, 0, 7); g.fill();
   const farbe = e.blink > 0 ? '#fff' : G.farbe;
-  if (e.art === 'rost') { g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r + 1.5, 0, 7); g.fill(); g.fillStyle = farbe; g.beginPath(); g.arc(x, y + w, r, 0, 7); g.fill(); g.fillStyle = '#8a3a1a'; g.fillRect(x - r * .5, y - r * .3, r * .3, r * .3); g.fillRect(x + r * .2, y + r * .1, r * .35, r * .25); }
+  if (e.elite) { g.fillStyle = `rgba(255,60,200,${.3 + Math.sin(L.t * 8) * .15})`; g.beginPath(); g.arc(x, y, r * 1.45, 0, 7); g.fill(); }
+  if (gegnerNeuMalen(e, farbe)) {}
+  else if (e.art === 'rost') { g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r + 1.5, 0, 7); g.fill(); g.fillStyle = farbe; g.beginPath(); g.arc(x, y + w, r, 0, 7); g.fill(); g.fillStyle = '#8a3a1a'; g.fillRect(x - r * .5, y - r * .3, r * .3, r * .3); g.fillRect(x + r * .2, y + r * .1, r * .35, r * .25); }
   else if (e.art === 'funke') { g.fillStyle = farbe; g.save(); g.translate(x, y); g.rotate(L.t * 9 + e.phase); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.fillRect(-2, -r - 4, 4, r + 4); } g.restore(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * .55, 0, 7); g.fill(); }
   else if (e.art === 'kabel') { g.strokeStyle = '#000'; g.lineWidth = 7; g.beginPath(); for (let i = 0; i < 9; i++) { const a = i * 1.9 + L.t * .8; g.lineTo(x + Math.cos(a) * r * .9, y + Math.sin(a * 1.3) * r * .9); } g.stroke(); g.strokeStyle = farbe; g.lineWidth = 4; g.stroke(); g.strokeStyle = e.blink > 0 ? '#fff' : '#1f5fb0'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * 2.3 - L.t; g.lineTo(x + Math.cos(a) * r * .7, y + Math.sin(a) * r * .7); } g.stroke(); }
   else if (e.art === 'staub') { g.fillStyle = farbe; for (let i = 0; i < 5; i++) { const a = i * 1.26 + L.t * .6; g.globalAlpha = .85; g.beginPath(); g.arc(x + Math.cos(a) * r * .45, y + Math.sin(a) * r * .45, r * .6, 0, 7); g.fill(); } g.globalAlpha = 1; }
   else if (e.art === 'leck') { g.fillStyle = '#000'; g.beginPath(); g.ellipse(x, y, r + 2, r * .8 + 2, 0, 0, 7); g.fill(); g.fillStyle = e.blink > 0 ? '#fff' : '#2a2c30'; g.beginPath(); g.ellipse(x, y, r, r * .8, 0, 0, 7); g.fill(); g.fillStyle = '#5a5f8a'; g.beginPath(); g.ellipse(x - r * .3, y - r * .3, r * .35, r * .15, 0, 0, 7); g.fill(); }
   else if (e.art === 'boss') { g.save(); g.translate(x, y); g.rotate(L.t * .8); g.fillStyle = '#000'; for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.fillRect(-9, -r - 10, 18, 22); } g.fillStyle = farbe; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.fillRect(-7, -r - 8, 14, 18); } g.fillStyle = '#5a1a14'; g.beginPath(); g.arc(0, 0, r * .35, 0, 7); g.fill(); g.restore(); }
-  if (e.art !== 'boss') { g.fillStyle = '#000'; g.fillRect(x - r * .45 - 1, y - r * .25 - 1, 5, 5); g.fillRect(x + r * .2 - 1, y - r * .25 - 1, 5, 5); g.fillStyle = '#fff'; g.fillRect(x - r * .45, y - r * .25, 3, 3); g.fillRect(x + r * .2, y - r * .25, 3, 3); }
+  if (!GEGNER[e.art].boss && e.art !== 'kiste' && e.art !== 'stapler' && e.art !== 'drohne') { g.fillStyle = '#000'; g.fillRect(x - r * .45 - 1, y - r * .25 - 1, 5, 5); g.fillRect(x + r * .2 - 1, y - r * .25 - 1, 5, 5); g.fillStyle = '#fff'; g.fillRect(x - r * .45, y - r * .25, 3, 3); g.fillRect(x + r * .2, y - r * .25, 3, 3); }
   else { g.fillStyle = '#fff'; g.fillRect(x - 16, y - 10, 10, 8); g.fillRect(x + 6, y - 10, 10, 8); g.fillStyle = '#000'; g.fillRect(x - 12, y - 8, 4, 4); g.fillRect(x + 10, y - 8, 4, 4); }
   if (e.hp < e.maxHp && !GEGNER[e.art].boss) { g.fillStyle = '#000'; g.fillRect(x - r, y - r - 8, r * 2, 4); g.fillStyle = '#e2453b'; g.fillRect(x - r, y - r - 8, r * 2 * Math.max(0, e.hp / e.maxHp), 4); }
 }
@@ -464,15 +659,15 @@ function schritt(jetzt) {
     if (ml > .1) { L.blick = Math.atan2(my, mx); L.bx = mx; L.by = my; }
     L.x += mx * L.tempo * dt; L.y += my * L.tempo * dt;
     if (L.regen) L.hp = Math.min(L.maxHp, L.hp + L.regen * dt);
-    spawner(dt); waffenTick(dt); gegnerTick(dt); sammelTick(dt);
+    spawner(dt); spawnerNeu(dt); waffenTick(dt); gegnerTick(dt); sammelTick(dt); kugelnTick(dt); gefahrenTick(dt);
     for (const p of L.partikel) { if (p.ring) { p.r += (p.rmax - p.r) * dt * 12; p.l -= dt; continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .92; p.vy *= .92; p.l -= dt; }
     L.partikel = L.partikel.filter(p => p.l > 0); if (L.partikel.length > 600) L.partikel.splice(0, L.partikel.length - 600);
     for (const z of L.zahlen) { z.y -= dt * 40; z.l -= dt; } L.zahlen = L.zahlen.filter(z => z.l > 0);
     for (const b of L.blitze) b.l -= dt; L.blitze = L.blitze.filter(b => b.l > 0);
     if (L.steine.length > 400) { const alt = L.steine.splice(0, L.steine.length - 400); xpPlus(alt.reduce((s, x) => s + x.xp, 0) * .5); }
     hud();
-    if (L.hp <= 0) { if (L.leben > 0) { L.leben--; L.hp = L.maxHp * .6; L.unverwundbar = 2; banner('💖 ZWEITE CHANCE!'); L.gegner.forEach(e => { if (!GEGNER[e.art].boss && Math.hypot(e.x - L.x, e.y - L.y) < 300) treffen(e, 9999); }); } else spielEnde(false); }
-    if (L.t >= SCHICHT && zustand === 'spiel') spielEnde(true);
+    if (L.hp <= 0) { if (L.leben > 0) { L.leben--; L.hp = L.maxHp * .6; L.unverwundbar = 2; banner('💖 ZWEITE CHANCE!'); L.gegner.forEach(e => { if (!GEGNER[e.art].boss && Math.hypot(e.x - L.x, e.y - L.y) < 300) treffen(e, 9999); }); } else spielEnde(L.ueber); }
+    if (L.t >= SCHICHT && !L.ueber && zustand === 'spiel') ueberstundenFrage();
   }
   if (L) zeichnen(dt);
   requestAnimationFrame(schritt);
@@ -480,7 +675,7 @@ function schritt(jetzt) {
 function hud() {
   const p = L.xp / L.need; $('#xp i').style.width = (p * 100) + '%'; $('#xp b').textContent = 'LV ' + L.lv;
   const rest = Math.max(0, SCHICHT - L.t); $('#zeit').textContent = `${String(Math.floor(rest / 60)).padStart(2, '0')}:${String(Math.floor(rest % 60)).padStart(2, '0')}`;
-  $('#zeit').style.color = rest < 30 ? '#ffd21f' : '#fff';
+  $('#zeit').style.color = rest < 30 ? '#ffd21f' : '#fff'; if (L.ueber) { const u = L.t - SCHICHT; $('#zeit').textContent = '+' + String(Math.floor(u / 60)).padStart(2, '0') + ':' + String(Math.floor(u % 60)).padStart(2, '0'); $('#zeit').style.color = '#ff8a7a'; }
   $('#kills').textContent = '💥 ' + L.kills; $('#muenzen').textContent = '🪙 ' + L.muenzen;
 }
 
@@ -488,17 +683,20 @@ function hud() {
 function start(tages) {
   const berufId = tages ? ['mech', 'elek', 'mtron', 'bau'][tages.beruf] : SP.beruf;
   if (tages) seedZufall(tages.seed); else zufallFn = Math.random;
-  neuerLauf(berufId, tages); zustand = 'spiel';
+  neuerLauf(berufId, tages, tages ? 'bruch' : (SP.karten[SP.karte] ? SP.karte : 'bruch'), tages ? 0 : Math.min(SP.gefahrWahl || 0, SP.gefahrFrei[SP.karte] || 0)); zustand = 'spiel';
   ['menu', 'ende', 'lvl', 'pause'].forEach(id => $('#' + id).classList.remove('an'));
   $('#hud').style.display = 'block'; $('#pauseBtn').style.display = 'block'; waffenHud(); hud();
-  banner(tages ? `TAGESSCHICHT\n${TAGES_MODS[tages.mod].name}` : 'SCHICHTBEGINN!'); fanfare();
+  banner(tages ? `TAGESSCHICHT\n${TAGES_MODS[tages.mod].name}` : `SCHICHTBEGINN!\n${KARTEN[L.karte].name}${L.gefahr ? ' · GEFAHR ' + L.gefahr : ''}`); fanfare();
 }
-function punkteVon() { return Math.round(L.kills * 10 + L.t * 5 + L.lv * 50 + (L.gewonnen ? 3000 : 0) + (L.bossTot ? 2000 : 0)); }
+function punkteVon() { return Math.round((L.kills * 10 + L.t * 5 + L.lv * 50 + (L.gewonnen ? 3000 : 0) + (L.bossTot ? 2000 : 0) + (L.ueber ? (L.t - SCHICHT) * 20 : 0)) * (1 + .25 * (L.gefahr || 0))); }
 function spielEnde(gewonnen) {
   L.gewonnen = gewonnen; zustand = 'ende'; $('#pauseBtn').style.display = 'none';
   const punkte = punkteVon(), gier = 1 + shopStufe('gier') * .15;
-  const verdient = Math.round((L.muenzen + L.kills / 8 + L.t / 6 + (gewonnen ? 60 : 0)) * gier * (L.tages ? 1.5 : 1));
+  const verdient = Math.round((L.muenzen + L.kills / 8 + L.t / 6 + (gewonnen ? 60 : 0) + (L.ueber ? (L.t - SCHICHT) / 2 : 0)) * gier * (L.tages ? 1.5 : 1) * (1 + .25 * L.gefahr) * (L.beruf === 'kauf' ? 1.25 : 1));
   SP.muenzen += verdient; SP.laeufe++;
+  let freiText = ''; if (gewonnen && !L.tages) { const i = KARTE_REIHE.indexOf(L.karte), nk = KARTE_REIHE[i + 1]; if (nk && !SP.karten[nk]) { SP.karten[nk] = true; freiText += `🔓 Neuer Einsatzort: ${KARTEN[nk].ic} ${KARTEN[nk].name}! `; } const gf = Math.min(5, L.gefahr + 1); if ((SP.gefahrFrei[L.karte] || 0) < gf) { SP.gefahrFrei[L.karte] = gf; freiText += `🔓 Gefahrenstufe ${gf} frei!`; } SP.siegBeruf[L.beruf] = true; }
+  for (const [id, w] of Object.entries(L.waffen)) if (w.lv >= 6) SP.evos[id] = true;
+  const neueErfolge = erfolgePruefen();
   const neuRekord = !SP.besten.length || punkte > SP.besten[0].punkte;
   SP.besten.push({ punkte, beruf: L.beruf, kills: L.kills, lv: L.lv, t: Math.round(L.t), gew: gewonnen, datum: heute() }); SP.besten.sort((a, b) => b.punkte - a.punkte); SP.besten = SP.besten.slice(0, 10);
   if (L.tages) { if (SP.tag !== heute()) { SP.tag = heute(); SP.tagBest = 0; } SP.tagBest = Math.max(SP.tagBest, punkte); }
@@ -507,7 +705,7 @@ function spielEnde(gewonnen) {
   $('#endeBox').innerHTML = `<h1>${gewonnen ? '🎉 <span>FEIERABEND!</span>' : '💥 <span>SCHICHTENDE</span>'}</h1>
   <p class="mitte">${gewonnen ? 'Du hast die ganze Schicht überstanden und das Werk gerettet!' : `Die Störungen haben Dich nach ${Math.floor(L.t / 60)}:${String(Math.floor(L.t % 60)).padStart(2, '0')} erwischt.`}</p>
   <div class="stat"><div>PUNKTE<b>${punkte.toLocaleString('de-DE')}</b></div><div>MÜNZEN<b>+${verdient} 🪙</b></div><div>STÖRUNGEN<b>${L.kills}</b></div><div>LEVEL<b>${L.lv}</b></div></div>
-  ${neuRekord ? '<p class="mitte" style="color:var(--lime)">🏆 NEUER PERSÖNLICHER REKORD!</p>' : ''}
+  ${neuRekord ? '<p class="mitte" style="color:var(--lime)">🏆 NEUER PERSÖNLICHER REKORD!</p>' : ''}${freiText ? `<p class="mitte" style="color:var(--gelb)">${freiText}</p>` : ''}${L.ueber ? `<p class="mitte">💪 Überstunden: ${Math.floor((L.t - SCHICHT) / 60)}:${String(Math.floor((L.t - SCHICHT) % 60)).padStart(2, '0')}</p>` : ''}${neueErfolge.length ? `<h3>🏅 NEUE ERFOLGE</h3>${neueErfolge.map(e => `<p>✔ ${e.name} <b style="color:var(--gelb)">+${e.lohn} 🪙</b></p>`).join('')}` : ''}${schadenTabelle()}
   <div id="eintrag">${ONLINE.an ? `<h3>IN DIE BESTENLISTE</h3><div class="reihe"><input id="name" maxlength="12" placeholder="DEIN NAME" value="${SP.name || ''}"><button class="knopf cyan klein" style="margin:0;flex:.5" id="senden">OK</button></div>` : ''}</div>
   <div id="liste"></div>
   <div class="reihe"><button class="knopf" id="nochmal">NOCHMAL ▶</button><button class="knopf grau" id="zumMenu">MENÜ</button></div>
@@ -539,22 +737,28 @@ function menu() {
   zustand = 'menu'; ['ende', 'lvl', 'pause'].forEach(id => $('#' + id).classList.remove('an')); $('#hud').style.display = 'none'; $('#pauseBtn').style.display = 'none';
   if (!L) { neuerLauf(SP.beruf, null); for (let i = 0; i < 25; i++) spawn(['rost', 'funke', 'staub', 'kabel'][i % 4]); }
   const B = $('#menuBox'); const ts = tagesSchicht(), tm = TAGES_MODS[ts.mod], tb = Object.values(BERUFE)[ts.beruf];
-  const tabs = `<div class="reihe" style="margin-bottom:10px">${[['start', '▶ SPIELEN'], ['werkstatt', '🧰 WERKSTATT'], ['liste', '🏆 BESTE']].map(([k, t]) => `<button class="knopf klein ${menuTab === k ? '' : 'grau'}" style="margin:0" data-mt="${k}">${t}</button>`).join('')}</div>`;
+  const tabs = `<div class="reihe" style="margin-bottom:10px">${[['start', '▶ LOS'], ['werkstatt', '🧰 SHOP'], ['erfolge', '📖 BUCH'], ['liste', '🏆 BESTE']].map(([k, t]) => `<button class="knopf klein ${menuTab === k ? '' : 'grau'}" style="margin:0" data-mt="${k}">${t}</button>`).join('')}</div>`;
   let html = `<h1>SCHICHT-<span>SURVIVOR</span></h1><p class="mitte" style="margin-top:0">Überlebe 5 Minuten im Kalkwerk. Deine Werkzeuge greifen automatisch an, Du musst nur laufen!</p><p class="mitte"><span class="chip">🪙 ${SP.muenzen}</span></p>` + tabs;
   if (menuTab === 'start') {
     html += `<h3>WÄHL DEINEN AUSBILDUNGSBERUF</h3><div class="berufe">${Object.entries(BERUFE).map(([id, b]) => { const frei = SP.berufe[id];
       return `<button class="beruf ${SP.beruf === id ? 'an' : ''}" data-b="${id}"><div class="ic">${b.ic}</div><b>${b.name}</b><small>Start: ${WAFFEN[b.waffe].name}<br>${b.bonus}</small>${frei ? '' : `<div class="zu">🔒<span>${b.preis} 🪙</span><span>FREISCHALTEN</span></div>`}</button>`; }).join('')}</div>
+    <h3>WÄHL DEINEN EINSATZORT</h3><div class="berufe">${KARTE_REIHE.map(k => { const K = KARTEN[k], frei = SP.karten[k]; return `<button class="beruf ${SP.karte === k ? 'an' : ''}" data-ka="${k}"><div class="ic">${K.ic}</div><b>${K.name}</b><small>${K.text}${frei && SP.gefahrFrei[k] ? `<br>Gefahr bis ${SP.gefahrFrei[k]} frei` : ''}</small>${frei ? '' : '<div class="zu">🔒<span>VORHERIGEN ORT</span><span>ÜBERLEBEN</span></div>'}</button>`; }).join('')}</div>
+    ${(SP.gefahrFrei[SP.karte] || 0) > 0 ? `<h3>GEFAHRENSTUFE</h3><div class="reihe">${[0, 1, 2, 3, 4, 5].filter(n => n <= (SP.gefahrFrei[SP.karte] || 0)).map(n => `<button class="knopf klein ${Math.min(SP.gefahrWahl || 0, SP.gefahrFrei[SP.karte] || 0) === n ? '' : 'grau'}" style="margin:0" data-gf="${n}">${n}</button>`).join('')}</div><p class="fein">Je Stufe: Störungen +30 % Lebenspunkte, +15 % Schaden, dafür +25 % Münzen und Punkte.</p>` : ''}
     <button class="knopf" id="los">SCHICHT STARTEN ▶</button>
     <div style="margin-top:14px;background:#0a2f54;padding:10px;box-shadow:0 0 0 3px #000"><h3 style="margin-top:0">📅 TAGESSCHICHT · ${tm.name}</h3><p>${tm.text} Heute für alle gleich, mit <b>${tb.ic} ${tb.name}</b>. Münzen x1,5!${SP.tag === heute() ? ` Dein Bestes heute: <b>${SP.tagBest.toLocaleString('de-DE')}</b>` : ''}</p><button class="knopf cyan klein" id="tages">TAGESSCHICHT SPIELEN</button></div>
     <p class="fein">Steuerung: Am Handy irgendwo hinwischen und halten. Am PC WASD oder Pfeiltasten. P = Pause.<br><a href="../">← Alle Spiele</a> · <a href="https://www.schaeferkalk.de/de/karriere" target="_blank" rel="noopener">Echte Ausbildung</a></p>`;
   } else if (menuTab === 'werkstatt') {
     html += `<h3>DAUERHAFTE UPGRADES</h3><div class="shop">${SHOP.map(w => { const st = shopStufe(w.id), voll = st >= w.max, p = w.preis[st];
       return `<div class="ware"><div class="ic">${w.ic}</div><div><b>${w.name} ${'■'.repeat(st)}${'□'.repeat(w.max - st)}</b><small>${w.text}</small></div><button data-s="${w.id}" ${voll || SP.muenzen < p ? 'disabled' : ''}>${voll ? 'MAX' : p + ' 🪙'}</button></div>`; }).join('')}</div>`;
+  } else if (menuTab === 'erfolge') {
+    html += erfolgeHtml();
   } else {
     html += `<div id="mliste"></div><h3>DEINE BESTEN</h3>${SP.besten.length ? `<table class="liste">${SP.besten.slice(0, 5).map((e, i) => `<tr><td>${i + 1}.</td><td>${BERUFE[e.beruf].ic} LV ${e.lv} · ${e.kills} 💥${e.gew ? ' 🎉' : ''}</td><td>${e.punkte.toLocaleString('de-DE')}</td></tr>`).join('')}</table>` : '<p class="fein">Noch keine Schicht gespielt.</p>'}`;
   }
   B.innerHTML = html; $('#menu').classList.add('an');
   B.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { menuTab = b.dataset.mt; ton(700, .03); menu(); });
+  B.querySelectorAll('[data-ka]').forEach(b => b.onclick = () => { if (!SP.karten[b.dataset.ka]) { ton(150, .2, 'sawtooth', .04); return; } SP.karte = b.dataset.ka; sichern(); ton(800, .04); menu(); });
+  B.querySelectorAll('[data-gf]').forEach(b => b.onclick = () => { SP.gefahrWahl = +b.dataset.gf; sichern(); ton(800, .04); menu(); });
   B.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const id = b.dataset.b, be = BERUFE[id];
     if (!SP.berufe[id]) { if (SP.muenzen < be.preis) { ton(150, .2, 'sawtooth', .04); return; } SP.muenzen -= be.preis; SP.berufe[id] = true; fanfare(); }
     SP.beruf = id; sichern(); ton(800, .04); menu(); });
@@ -565,6 +769,6 @@ function menu() {
 }
 menu();
 requestAnimationFrame(schritt);
-window.__survivor = { get L() { return L; }, get SP() { return SP; }, get zustand() { return zustand; }, start, xpPlus: n => xpPlus(n), zeit: s => { L.t = s; }, unsterblich: () => { L.hp = 1e9; L.maxHp = 1e9; } };
+window.__survivor = { truheOeffnen, ueberstundenFrage, spawn: (a, x, y) => spawn(a, x, y), get L() { return L; }, get SP() { return SP; }, get zustand() { return zustand; }, start, xpPlus: n => xpPlus(n), zeit: s => { L.t = s; }, unsterblich: () => { L.hp = 1e9; L.maxHp = 1e9; } };
 </script>
 </body></html>

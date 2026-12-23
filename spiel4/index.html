@@ -99,6 +99,11 @@ nav .punkt.an{display:block}
 @keyframes toast{0%{transform:translate(-50%,-30px);opacity:0}10%,85%{transform:translate(-50%,0);opacity:1}100%{opacity:0}}
 .leer{color:var(--grau);text-align:center;padding:20px}
 a{color:#b4e8f7}
+#vertrag{background:#0b3a22;box-shadow:0 3px 0 #000;padding:8px 10px}
+#vertrag .vz{display:flex;gap:8px;align-items:center}#vertrag .vi{font-size:30px}#vertrag .vt{flex:1;font-size:16px;line-height:1.2;color:#dfeee4}#vertrag .vt b{color:#ffd21f;font-weight:400}
+#vertrag .vk{display:flex;gap:8px;margin-top:6px}#vertrag .vk .kauf{flex:1}
+.fae{position:absolute;left:4px;top:-10px;font-family:"Press Start 2P",monospace;font-size:8px;background:#3a2a5a;color:#fff;padding:5px 6px;box-shadow:0 0 0 2px #000;z-index:2}
+.fae.bereit{background:#d08cff;color:#1d1d1b;animation:wackel 1s infinite}
 </style></head><body>
 <div id="app">
 <header>
@@ -115,6 +120,7 @@ a{color:#b4e8f7}
   <button class="mal an" data-m="1">x1</button><button class="mal" data-m="10">x10</button><button class="mal" data-m="100">x100</button><button class="mal" data-m="max">MAX</button>
   <span class="tipp" id="tippHinweis">Tipp auf den Steinbruch! ⛏</span>
 </div>
+<div id="vertrag" style="display:none"></div>
 <main id="inhalt"></main>
 <nav>
   <button data-t="werk" class="an"><span>🏭</span>Werk</button>
@@ -179,7 +185,13 @@ const QUIZ = [
   { f: 'Welche Sicherheitsregel gilt vor Arbeiten an elektrischen Anlagen zuerst?', a: ['Freischalten', 'Erden', 'Abdecken'], r: 0 },
   { f: 'Wozu dient ein Brecher im Kalkwerk?', a: ['Steine zerkleinern', 'Kalk brennen', 'LKW beladen'], r: 0 },
   { f: 'Wo wird der Kalkstein gewonnen?', a: ['Im Steinbruch', 'Im Meer', 'In der Mühle'], r: 0 },
-  { f: 'Was bedeutet „Azubi“?', a: ['Auszubildende/-r', 'Außendienst-Bilanz', 'Automatischer Zubringer'], r: 0 }
+  { f: 'Was bedeutet „Azubi“?', a: ['Auszubildende/-r', 'Außendienst-Bilanz', 'Automatischer Zubringer'], r: 0 },
+  { f: 'Was gehört im Steinbruch immer zur Schutzausrüstung?', a: ['Helm, Sicherheitsschuhe und Warnweste', 'Badelatschen', 'Sonnenbrille reicht'], r: 0 },
+  { f: 'Was tust Du, bevor Du an einer Maschine arbeitest?', a: ['Abschalten und gegen Wiedereinschalten sichern', 'Schneller arbeiten', 'Nur kurz reinfassen'], r: 0 },
+  { f: 'Welche Farbe hat ein Not-Aus-Schalter?', a: ['Rot auf gelbem Grund', 'Grün', 'Blau'], r: 0 },
+  { f: 'Warum streut man Düngekalk auf Felder?', a: ['Er macht saure Böden besser', 'Er färbt die Pflanzen weiß', 'Er hält Vögel fern'], r: 0 },
+  { f: 'Wofür braucht ein Wasserwerk Kalk?', a: ['Um saures Wasser zu neutralisieren', 'Als Farbstoff', 'Um Wasser zu erwärmen'], r: 0 },
+  { f: 'Wie heißt das Gestein, das in Hahnstätten abgebaut wird?', a: ['Kalkstein', 'Granit', 'Schiefer'], r: 0 }
 ];
 function ausbauListe() {
   const L = [];
@@ -200,25 +212,33 @@ const ERFOLGE = [
   { id: 'werk2', name: 'Zweites Werk eröffnet', ic: '📜', test: S => S.werke >= 2 },
   { id: 'werk5', name: 'Fünf Werke eröffnet', ic: '🏰', test: S => S.werke >= 5 },
   { id: 'serie7', name: '7 Tage am Stück gespielt', ic: '📅', test: S => S.serie >= 7 },
-  { id: 'quiz10', name: '10 Quizfragen richtig', ic: '🧠', test: S => S.statQuiz >= 10 }
+  { id: 'quiz10', name: '10 Quizfragen richtig', ic: '🧠', test: S => S.statQuiz >= 10 },
+  { id: 'vertrag1', name: 'Ersten Kundenauftrag erfüllt', ic: '📦', test: S => S.statVertrag >= 1 },
+  { id: 'vertrag10', name: '10 Kundenaufträge erfüllt', ic: '🤝', test: S => S.statVertrag >= 10 },
+  { id: 'meister1', name: 'Erste/n Meister/-in gewonnen', ic: '🎖', test: S => Object.keys(S.karten || {}).length >= 1 },
+  { id: 'meister6', name: 'Alle 6 Stationen mit Meister/-in', ic: '🏅', test: S => [0, 1, 2, 3, 4, 5].every(i => S.meister && S.meister[i]) },
+  { id: 'legende', name: 'Legendäre Karte gezogen', ic: '🌟', test: S => Object.keys(S.karten || {}).some(id => id.endsWith('3')) },
+  { id: 'forsch25', name: '25 Forschungsstufen', ic: '🔬', test: S => Object.values(S.forschung || {}).reduce((a, b) => a + b, 0) >= 25 },
+  { id: 'boerse', name: '10-mal an der Börse umgestellt', ic: '📈', test: S => S.statWechsel >= 10 }
 ];
 
 /* ---------- Zustand ---------- */
 function neuerZustand() {
   return { geld: 0, gesamt: 0, gesamtLauf: 0, briefe: 0, kristalle: 3, werke: 1, st: STATIONEN.map((s, i) => ({ lv: i === 0 ? 1 : 0, azubi: false, prog: 0, laeuft: false, stoer: false })),
     ausbau: {}, erfolge: {}, zeit: Date.now(), turboBis: 0, rushBis: 0, rushMult: 1, statLkw: 0, statStoer: 0, statTipp: 0, statQuiz: 0, statKauf: 0,
-    tag: '', serie: 0, bonusTag: '', aufgaben: null, ton: true, tutorial: 0 };
+    tag: '', serie: 0, bonusTag: '', aufgaben: null, ton: true, tutorial: 0,
+    karten: {}, meister: {}, faehigBis: {}, faehigCd: {}, forschung: {}, markt: null, vertrag: null, sturmBis: 0, statVertrag: 0, statEvent: 0, statKisten: 0, statFaehig: 0, statForsch: 0, statWechsel: 0 };
 }
 let S = neuerZustand();
 try { const g = JSON.parse(localStorage.getItem(SPEICHER)); if (g && g.st) { S = Object.assign(neuerZustand(), g); S.st = STATIONEN.map((x, i) => Object.assign({ lv: 0, azubi: false, prog: 0, laeuft: false, stoer: false }, g.st[i] || {})); } } catch (e) {}
 function speichern() { S.zeit = Date.now(); try { localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch (e) {} }
 
 /* ---------- Berechnungen ---------- */
-const briefBonus = () => 1 + S.briefe * .02;
+const briefBonus = () => 1 + S.briefe * (.02 + .005 * fo('erbe'));
 function ausbauMult(i) { let m = 1; for (const a of AUSBAU) if (S.ausbau[a.id] && (a.st === i || a.st === -1)) m *= a.mult; return m; }
-function tempo(i) { const lv = S.st[i].lv; let f = 1; for (const m of MEILEN) if (lv >= m) f *= 2; return f; }
+function tempo(i) { const lv = S.st[i].lv; let f = 1; for (const m of MEILEN) if (lv >= m) f *= 2; return f * (1 + .04 * fo('band')); }
 function zyklus(i) { return STATIONEN[i].zeit / tempo(i); }
-function ertragProZyklus(i) { const now = Date.now(); return STATIONEN[i].ertrag * S.st[i].lv * ausbauMult(i) * briefBonus() * (now < S.turboBis ? 2 : 1) * (now < S.rushBis ? S.rushMult : 1); }
+function ertragProZyklus(i) { const now = Date.now(); return STATIONEN[i].ertrag * S.st[i].lv * ausbauMult(i) * briefBonus() * (now < S.turboBis ? 2 : 1) * (now < S.rushBis ? S.rushMult : 1) * extraMult(i); }
 function rateGesamt() { let r = 0; S.st.forEach((s, i) => { if (s.lv > 0 && s.azubi && !s.stoer) r += ertragProZyklus(i) / zyklus(i); }); return r; }
 function kosten(i, n) { const s = STATIONEN[i], lv = S.st[i].lv, f = s.faktor; return s.kosten * Math.pow(f, lv) * (Math.pow(f, n) - 1) / (f - 1); }
 function maxKaufbar(i) { const s = STATIONEN[i], lv = S.st[i].lv, f = s.faktor, c0 = s.kosten * Math.pow(f, lv); return Math.max(0, Math.floor(Math.log(S.geld * (f - 1) / c0 + 1) / Math.log(f))); }
@@ -249,7 +269,7 @@ function toast(t) { toastQ.push(t); if (!toastAn) toastNaechster(); }
 function toastNaechster() { const t = toastQ.shift(); if (!t) { toastAn = false; return; } toastAn = true; const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); setTimeout(toastNaechster, toastQ.length > 2 ? 900 : 1700); }
 
 /* ---------- Verdienen ---------- */
-function verdienen(b) { S.geld += b; S.gesamt += b; S.gesamtLauf += b; S.heuteVerdient = (S.heuteVerdient || 0) + b; }
+function verdienen(b) { S.geld += b; S.gesamt += b; S.gesamtLauf += b; S.heuteVerdient = (S.heuteVerdient || 0) + b; vertragZaehlen(b); }
 
 /* ---------- Szene (Pixel-Panorama) ---------- */
 const cv = $('#szene'), g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
@@ -348,7 +368,7 @@ function sprengen(cx, cy) {
   if (zone > 0 && s && s.lv > 0) { if (s.stoer) return reparieren(zone); if (!s.azubi && !s.laeuft) { s.laeuft = true; ton(500, .05); } return; }
   // Sprengung im Steinbruch: Tippen gibt Geld (skaliert mit Einkommen)
   S.statTipp++; aufgabeZaehlen('tipp', 1);
-  const b = Math.max(1, ertragProZyklus(0) * 1.5 + rateGesamt() * .05);
+  const b = Math.max(1, ertragProZyklus(0) * 1.5 + rateGesamt() * .05) * (1 + .25 * fo('spreng'));
   verdienen(b); wackeln = 1;
   for (let k = 0; k < 14; k++) partikel.push({ x: cx, y: cy, vx: (Math.random() - .5) * 90, vy: -Math.random() * 70, c: ['#e8e4d8', '#c8c2b0', '#ffd21f', '#ff8a3c'][k % 4], s: 2, l: .8 });
   floater.push({ x: cx - 10, y: cy - 6, t: '+' + zahl(b), l: .9 });
@@ -370,14 +390,14 @@ function lkwGefangen() {
 }
 function reparieren(i) {
   const s = S.st[i]; if (!s.stoer) return; s.stoer = false; S.statStoer++; aufgabeZaehlen('stoer', 1);
-  const b = Math.max(20, rateGesamt() * 30); verdienen(b); ton(880, .08); ton(1320, .12, 'square', .04);
+  const b = Math.max(20, rateGesamt() * 30) * (1 + .5 * fo('wartung')); verdienen(b); ton(880, .08); ton(1320, .12, 'square', .04);
   toast(`🛠 ${STATIONEN[i].name} repariert! Bonus +${euro(b)}`); render();
 }
 let stoerT = 120 + Math.random() * 120;
 function ereignisse(dt) {
-  if (!lkw) { lkwT -= dt; if (lkwT <= 0 && S.gesamt > 200) { lkw = { x: -40, v: 34 }; lkwT = 70 + Math.random() * 110; ton(392, .15, 'square', .04); setTimeout(() => ton(330, .2, 'square', .04), 160); } }
+  if (!lkw) { lkwT -= dt; if (lkwT <= 0 && S.gesamt > 200) { lkw = { x: -40, v: 34 }; lkwT = (70 + Math.random() * 110) * Math.max(.3, 1 - .07 * fo('logistik')); ton(392, .15, 'square', .04); setTimeout(() => ton(330, .2, 'square', .04), 160); } }
   stoerT -= dt;
-  if (stoerT <= 0) { stoerT = 150 + Math.random() * 150; const kand = S.st.map((s, i) => i).filter(i => S.st[i].azubi && !S.st[i].stoer && i > 0); if (kand.length && !S.st.some(s => s.stoer)) { const i = kand[Math.random() * kand.length | 0]; S.st[i].stoer = true; ton(200, .3, 'sawtooth', .05); render(); } }
+  if (stoerT <= 0) { stoerT = (150 + Math.random() * 150) * (1 + .12 * fo('wartung')); const kand = S.st.map((s, i) => i).filter(i => S.st[i].azubi && !S.st[i].stoer && i > 0); if (kand.length && !S.st.some(s => s.stoer)) { const i = kand[Math.random() * kand.length | 0]; S.st[i].stoer = true; ton(200, .3, 'sawtooth', .05); render(); } }
 }
 
 /* ---------- Kaufen ---------- */
@@ -390,8 +410,8 @@ function kaufen(i) {
   render();
 }
 function azubiEinstellen(i) {
-  const s = STATIONEN[i]; if (S.geld < s.azubi || S.st[i].azubi || !S.st[i].lv) return;
-  S.geld -= s.azubi; S.st[i].azubi = true; fanfare();
+  const s = STATIONEN[i]; if (S.geld < azubiPreis(i) || S.st[i].azubi || !S.st[i].lv) return;
+  S.geld -= azubiPreis(i); S.st[i].azubi = true; fanfare();
   modal(`<h2>${s.bild} NEUE/R AZUBI!</h2><p class="gr" style="font-size:12px">${s.beruf}</p><p>${s.text}</p><p><span class="tag">AUSBILDUNG: ${s.jahre}</span></p><p>Ab jetzt läuft <b>${s.name}</b> automatisch, auch wenn Du nicht da bist.</p><button class="knopf gelb" onclick="zu()">WEITER ▶</button>`);
   render();
 }
@@ -454,11 +474,11 @@ window.zu = zu;
 
 /* ---------- Offline-Ertrag ---------- */
 function offlinePruefen() {
-  const weg = Math.min(OFFLINE_MAX, (Date.now() - S.zeit) / 1000); if (weg < 30) return false;
-  let summe = 0; S.st.forEach((s, i) => { if (s.lv > 0 && s.azubi) { const r = STATIONEN[i].ertrag * s.lv * ausbauMult(i) * briefBonus() / zyklus(i); summe += r * weg * (s.stoer ? .3 : 1); } });
+  const weg = Math.min(offlineMax(), (Date.now() - S.zeit) / 1000); if (weg < 30) return false;
+  let summe = 0; S.st.forEach((s, i) => { if (s.lv > 0 && s.azubi) { const r = STATIONEN[i].ertrag * s.lv * ausbauMult(i) * briefBonus() * meisterMult(i) * (1 + .08 * fo('energie')) / zyklus(i); summe += r * weg * (s.stoer ? .3 : 1); } });
   if (summe <= 0) return false;
   verdienen(summe);
-  modal(`<h2>🌙 WÄHREND DU WEG WARST</h2><p>Deine Azubis haben ${dauer(weg)} weitergearbeitet${weg >= OFFLINE_MAX ? ' (max. 8 h)' : ''}:</p><div class="gr">+${euro(summe)}</div>
+  modal(`<h2>🌙 WÄHREND DU WEG WARST</h2><p>Deine Azubis haben ${dauer(weg)} weitergearbeitet${weg >= offlineMax() ? ` (max. ${offlineMax() / 3600} h)` : ''}:</p><div class="gr">+${euro(summe)}</div>
   <button class="knopf gelb" id="verdoppeln">🧠 QUIZ: ERTRAG VERDOPPELN</button><button class="knopf grau" onclick="zu()">EINFACH ABHOLEN</button>`);
   $('#verdoppeln').onclick = () => quizZeigen('KALK-QUIZ', `Richtig beantworten = noch einmal +${euro(summe)}`, () => { verdienen(summe); toast(`Verdoppelt! +${euro(summe)}`); zu(); render(); }, () => { toast('Knapp daneben! Morgen gibt’s neue Fragen.'); zu(); });
   return true;
@@ -467,8 +487,9 @@ function offlinePruefen() {
 /* ---------- Neues Werk (Prestige) ---------- */
 function neuesWerk() {
   const n = briefeMoeglich(); if (n < 1) return;
-  const behalten = { briefe: S.briefe + n, kristalle: S.kristalle, werke: S.werke + 1, gesamt: S.gesamt, erfolge: S.erfolge, statLkw: S.statLkw, statStoer: S.statStoer, statTipp: S.statTipp, statQuiz: S.statQuiz, statKauf: S.statKauf, serie: S.serie, bonusTag: S.bonusTag, aufgaben: S.aufgaben, ton: S.ton, tutorial: 1, turboBis: S.turboBis };
-  S = Object.assign(neuerZustand(), behalten);
+  const behalten = { briefe: S.briefe + n, kristalle: S.kristalle, werke: S.werke + 1, gesamt: S.gesamt, erfolge: S.erfolge, statLkw: S.statLkw, statStoer: S.statStoer, statTipp: S.statTipp, statQuiz: S.statQuiz, statKauf: S.statKauf, serie: S.serie, bonusTag: S.bonusTag, aufgaben: S.aufgaben, ton: S.ton, tutorial: 1, turboBis: S.turboBis,
+    karten: S.karten, meister: S.meister, markt: S.markt, forschung: Object.fromEntries(Object.entries(S.forschung || {}).filter(([k]) => FK[k] && FK[k].w === 'kristall')), statVertrag: S.statVertrag, statEvent: S.statEvent, statKisten: S.statKisten, statFaehig: S.statFaehig, statForsch: S.statForsch, statWechsel: S.statWechsel };
+  S = Object.assign(neuerZustand(), behalten); if (fo('start')) S.geld = 100 * Math.pow(10, fo('start'));
   fanfare(); toast(`📜 Werk Nr. ${S.werke} eröffnet! +${n} Meisterbriefe`); tab = 'werk'; render(); speichern();
 }
 
@@ -476,12 +497,174 @@ function neuesWerk() {
 function turbo(min, preis) { if (S.kristalle < preis) return; S.kristalle -= preis; S.turboBis = Math.max(Date.now(), S.turboBis) + min * 60000; fanfare(); toast(`⚡ Turbo x2 für ${min} min!`); render(); }
 function zeitsprung(std, preis) { if (S.kristalle < preis) return; const r = rateGesamt(); if (r <= 0) return toast('Erst eine/n Azubi einstellen!'); S.kristalle -= preis; const b = r * std * 3600; verdienen(b); fanfare(); toast(`⏩ Zeitsprung: +${euro(b)}`); render(); }
 
+/* =====================================================================
+   ERWEITERUNG (Recherche: Idle Miner/Idle Bank Tycoon → Meister mit
+   Seltenheit + Fähigkeit; Egg, Inc. → Forschung + Kundenaufträge;
+   Cookie Clicker → Börse; Reigns/Event-Karten → Ereignisse mit Wahl)
+   ===================================================================== */
+const SELTEN = [{ n: 'Gewöhnlich', f: '#b9cde0', mult: 1.5, x: 2, dauer: 30 }, { n: 'Selten', f: '#70ceec', mult: 2.5, x: 3, dauer: 45 }, { n: 'Episch', f: '#d08cff', mult: 4, x: 5, dauer: 60 }, { n: 'Legendär', f: '#ffd21f', mult: 7, x: 10, dauer: 60 }];
+const MEISTER_NAMEN = [['Kalle Kies', 'Sprengmeisterin Jana', 'Bagger-Bodo', 'Felsen-Fritzi'], ['Brecher-Bernd', 'Siebmeisterin Sina', 'Körnungs-Kurt', 'Backen-Babsi'], ['Band-Benno', 'SPS-Sabine', 'Gurt-Günther', 'Rollen-Ronja'], ['Ofen-Olaf', 'Brennmeisterin Bea', 'Glut-Gustav', 'Flammen-Fiona'], ['Mahl-Max', 'Mühlen-Mia', 'Kugel-Kai', 'Lager-Lotte'], ['Lade-Lutz', 'Disponentin Dana', 'Kunden-Karla', 'Waagen-Walter']];
+const MEISTER_BILD = ['👨‍🏭', '👩‍🔧', '🧔', '👩‍🏭'];
+const MEISTER = []; MEISTER_NAMEN.forEach((L, st) => L.forEach((n, s) => MEISTER.push({ id: `m${st}${s}`, st, s, name: n, bild: MEISTER_BILD[s] })));
+const MK = Object.fromEntries(MEISTER.map(m => [m.id, m]));
+const KISTE_PREIS = 6, MEISTER_CD = 8 * 60;
+const FORSCHUNG = [
+  { id: 'spreng', ic: '💥', name: 'Sprengtechnik', text: '+25 % Ertrag beim Antippen', max: 20, basis: 300, f: 2.4, w: 'geld' },
+  { id: 'band', ic: '⚙', name: 'Schnellere Anlagen', text: '+4 % Tempo aller Stationen', max: 25, basis: 4e3, f: 2.7, w: 'geld' },
+  { id: 'energie', ic: '🔋', name: 'Energieeffizienz', text: '+8 % Gewinn aller Stationen', max: 30, basis: 1.5e4, f: 2.9, w: 'geld' },
+  { id: 'wartung', ic: '🛠', name: 'Vorbeugende Wartung', text: 'Störungen 12 % seltener, Reparatur-Bonus +50 %', max: 8, basis: 6e4, f: 4.5, w: 'geld' },
+  { id: 'logistik', ic: '🚛', name: 'Logistik-Zentrale', text: 'Goldene LKW kommen 7 % öfter', max: 10, basis: 2.5e5, f: 4, w: 'geld' },
+  { id: 'ausbildung', ic: '🎓', name: 'Ausbildungszentrum', text: 'Azubis 10 % günstiger', max: 5, basis: 4e4, f: 6, w: 'geld' },
+  { id: 'labor', ic: '🧪', name: 'Qualitätslabor', text: '+20 % Belohnung für Kundenaufträge', max: 10, basis: 1e6, f: 5, w: 'geld' },
+  { id: 'schlaf', ic: '🌙', name: 'Nachtschicht', text: '+1 h Offline-Ertrag (Grundwert 8 h)', max: 8, basis: 8, f: 1.35, w: 'kristall' },
+  { id: 'erbe', ic: '📜', name: 'Meisterschule', text: 'Jeder Meisterbrief +0,5 % stärker', max: 10, basis: 10, f: 1.4, w: 'kristall' },
+  { id: 'start', ic: '🏗', name: 'Startkapital', text: 'Neues Werk startet mit Geld (x10 je Stufe)', max: 6, basis: 6, f: 1.6, w: 'kristall' },
+  { id: 'glueck', ic: '🍀', name: 'Glückskiste', text: 'Bessere Chancen auf seltene Meister', max: 5, basis: 12, f: 1.5, w: 'kristall' }
+];
+const FK = Object.fromEntries(FORSCHUNG.map(f => [f.id, f]));
+const fo = id => (S.forschung && S.forschung[id]) || 0;
+const forschPreis = f => Math.ceil(f.basis * Math.pow(f.f, fo(f.id)));
+const PRODUKTE = [{ n: 'Branntkalk', ic: '🔥' }, { n: 'Kalkhydrat', ic: '💧' }, { n: 'Düngekalk', ic: '🌾' }, { n: 'Kalksteinmehl', ic: '🧂' }];
+const KUNDEN = [
+  { n: 'Stahlwerk', ic: '🏭', p: 0, text: 'Kalk bindet im Stahlwerk unerwünschte Stoffe wie Schwefel und Phosphor in der Schlacke.' },
+  { n: 'Wasserwerk', ic: '🚰', p: 1, text: 'Kalk macht saures Trinkwasser neutral und schützt so die Wasserleitungen.' },
+  { n: 'Bauernhof', ic: '🚜', p: 2, text: 'Düngekalk hebt den pH-Wert saurer Böden, die Pflanzen wachsen besser.' },
+  { n: 'Baufirma', ic: '🏗', p: 1, text: 'Kalk macht nasse Böden im Straßenbau tragfähig und steckt in Mörtel und Putz.' },
+  { n: 'Glashütte', ic: '🍾', p: 3, text: 'Kalk ist neben Sand und Soda ein Hauptrohstoff für Glas.' },
+  { n: 'Zuckerfabrik', ic: '🍬', p: 0, text: 'Mit Kalkmilch wird der Rohsaft aus Zuckerrüben gereinigt.' },
+  { n: 'Kraftwerk', ic: '⚡', p: 3, text: 'Kalk holt Schwefel aus den Abgasen (Rauchgasentschwefelung).' },
+  { n: 'Papierfabrik', ic: '📄', p: 3, text: 'Feines Calciumcarbonat macht Papier weiß und glatt.' },
+  { n: 'Kläranlage', ic: '♻', p: 1, text: 'Kalk hilft, Abwasser und Klärschlamm zu behandeln.' }
+];
+function offlineMax() { return OFFLINE_MAX + fo('schlaf') * 3600; }
+function meisterMult(i) { const id = S.meister && S.meister[i]; if (!id) return 1; return SELTEN[MK[id].s].mult * (1 + .25 * ((S.karten[id] || 1) - 1)); }
+function faehigMult(i) { const id = S.meister && S.meister[i]; return id && Date.now() < (S.faehigBis[i] || 0) ? SELTEN[MK[id].s].x : 1; }
+function marktMult() { return S.markt ? S.markt.p[S.markt.wahl] : 1; }
+function ereignisMult() { return Date.now() < (S.sturmBis || 0) ? .7 : 1; }
+function azubiPreis(i) { return STATIONEN[i].azubi * (1 - .1 * fo('ausbildung')); }
+function extraMult(i) { return meisterMult(i) * faehigMult(i) * (1 + .08 * fo('energie')) * marktMult() * ereignisMult(); }
+
+/* ---------- Meister-Kiste ---------- */
+function kisteOeffnen(gratis) {
+  if (!gratis) { if (S.kristalle < KISTE_PREIS) return toast('Zu wenig 💎'); S.kristalle -= KISTE_PREIS; }
+  const g = fo('glueck'), r = Math.random(), s = r < .015 + g * .01 ? 3 : r < .1 + g * .03 ? 2 : r < .38 + g * .04 ? 1 : 0;
+  const kand = MEISTER.filter(m => m.s === s), m = kand[Math.random() * kand.length | 0], alt = S.karten[m.id] || 0;
+  S.karten[m.id] = Math.min(5, alt + 1); S.statKisten = (S.statKisten || 0) + 1; fanfare(); if (s >= 2) setTimeout(fanfare, 400);
+  if (!S.meister[m.st] || meisterMult(m.st) < SELTEN[s].mult * (1 + .25 * (S.karten[m.id] - 1))) S.meister[m.st] = m.id;
+  modal(`<h2>🎁 MEISTER-KISTE</h2><div style="text-align:center;font-size:64px;animation:pop .5s">${m.bild}</div><p class="gr" style="font-size:13px;color:${SELTEN[s].f}">${SELTEN[s].n.toUpperCase()}</p><p style="font-size:22px;color:#fff">${m.name}</p>
+    <p>Meister/-in für <b>${STATIONEN[m.st].ic} ${STATIONEN[m.st].name}</b>: dauerhaft <b>x${zahl(SELTEN[s].mult * (1 + .25 * (S.karten[m.id] - 1)))}</b> Gewinn dort. Fähigkeit „Akkord“: <b>x${SELTEN[s].x}</b> für ${SELTEN[s].dauer} s.</p>
+    <p>${alt ? `Doppelt! Karte steigt auf <b>Stufe ${S.karten[m.id]}</b>${alt >= 5 ? ' (schon max., dafür +2 💎)' : ''}.` : 'Neue Karte!'}</p>
+    <button class="knopf gelb" onclick="zu()">SUPER ▶</button>`);
+  if (alt >= 5) S.kristalle += 2;
+  render(); speichern();
+}
+function faehigkeit(i) {
+  const id = S.meister[i]; if (!id) return; const now = Date.now(); if (now < (S.faehigCd[i] || 0)) return;
+  const R = SELTEN[MK[id].s]; S.faehigBis[i] = now + R.dauer * 1000; S.faehigCd[i] = now + MEISTER_CD * 1000 * (1 - .06 * ((S.karten[id] || 1) - 1));
+  S.statFaehig = (S.statFaehig || 0) + 1; fanfare(); toast(`⚡ ${MK[id].name}: AKKORD! ${STATIONEN[i].name} x${R.x} für ${R.dauer} s`); wackeln = 1; render();
+}
+
+/* ---------- Forschung ---------- */
+function forschen(id) {
+  const f = FK[id], lv = fo(id); if (lv >= f.max) return; const p = forschPreis(f);
+  if (f.w === 'geld') { if (S.geld < p) return; S.geld -= p; } else { if (S.kristalle < p) return; S.kristalle -= p; }
+  S.forschung[id] = lv + 1; S.statForsch = (S.statForsch || 0) + 1; ton(880, .08); ton(1320, .12); toast(`🔬 ${f.name} Stufe ${lv + 1}`); render();
+}
+
+/* ---------- Kalkbörse ---------- */
+let marktT = 0;
+function marktTick(dt) {
+  if (!S.markt) { S.markt = { p: [1, 1, 1, 1], wahl: 0, wechselBis: 0, verlauf: [[], [], [], []] }; for (let i = 0; i < 24; i++) { marktT = 0; marktTick(0); } }
+  marktT -= dt; if (marktT > 0) return; marktT = 15;
+  S.markt.p = S.markt.p.map((p, k) => { let n = p + (1 - p) * .12 + (Math.random() - .5) * .28; if (Math.random() < .04) n += (Math.random() < .5 ? -.45 : .5); n = Math.max(.5, Math.min(2.2, n)); S.markt.verlauf[k].push(n); if (S.markt.verlauf[k].length > 40) S.markt.verlauf[k].shift(); return n; });
+  if (tab === 'aufgaben') render();
+}
+function produktWaehlen(k) { const m = S.markt; if (Date.now() < m.wechselBis || k === m.wahl) return; m.wahl = k; m.wechselBis = Date.now() + 60000; S.statWechsel = (S.statWechsel || 0) + 1; ton(700, .06); toast(`📈 Produktion umgestellt auf ${PRODUKTE[k].ic} ${PRODUKTE[k].n}`); render(); }
+function kurve(v, w = 220, h = 40, farbe = '#c9e04a') { if (v.length < 2) return ''; const max = 2.2, min = .5; const pts = v.map((p, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - (p - min) / (max - min) * h).toFixed(1)}`).join(' '); return `<svg width="${w}" height="${h}" style="display:block;background:#000;margin:4px 0"><line x1="0" x2="${w}" y1="${h - (1 - min) / (max - min) * h}" y2="${h - (1 - min) / (max - min) * h}" stroke="#2b4d6e" stroke-dasharray="3 3"/><polyline points="${pts}" fill="none" stroke="${farbe}" stroke-width="2"/></svg>`; }
+
+/* ---------- Kundenaufträge ---------- */
+let vertragT = 40;
+function schaetzRate() { return Math.max(rateGesamt(), ertragProZyklus(0) / zyklus(0) * .6, 1); }
+function vertragTick(dt) {
+  const V = S.vertrag, now = Date.now();
+  if (V && V.aktiv && now > V.ende) { S.vertrag = null; ton(200, .4, 'sawtooth', .05); toast(`⌛ Auftrag für ${KUNDEN[V.k].n} verpasst. Der nächste kommt bestimmt!`); vertragT = 60; leisteMalen(); return; }
+  if (V && !V.aktiv && now > V.angebotBis) { S.vertrag = null; vertragT = 45; leisteMalen(); return; }
+  if (!V && S.gesamt > 300) { vertragT -= dt; if (vertragT <= 0) { vertragT = 150 + Math.random() * 120; const k = Math.random() * KUNDEN.length | 0, min = [3, 5, 8, 10][Math.random() * 4 | 0], ziel = schaetzRate() * min * 60 * (1.2 + Math.random() * .6);
+    S.vertrag = { k, min, ziel, stand: 0, aktiv: false, angebotBis: now + 90000, lohnK: 2 + (min >= 8 ? 2 : 0) + (Math.random() < .3 ? 1 : 0), kiste: Math.random() < .35 }; klingel(); leisteMalen(); } }
+}
+function vertragZaehlen(b) { const V = S.vertrag; if (!V || !V.aktiv) return; V.stand += b * (S.markt && S.markt.wahl === KUNDEN[V.k].p ? 1.5 : 1); if (V.stand >= V.ziel) vertragFertig(); }
+function vertragFertig() {
+  const V = S.vertrag, K = KUNDEN[V.k], geld = V.ziel * .35 * (1 + .2 * fo('labor')); S.vertrag = null; vertragT = 120 + Math.random() * 90;
+  verdienen(geld); S.kristalle += V.lohnK; S.statVertrag = (S.statVertrag || 0) + 1; fanfare(); setTimeout(fanfare, 450);
+  modal(`<h2>${K.ic} AUFTRAG ERFÜLLT!</h2><p>${K.n} ist zufrieden mit Deinem ${PRODUKTE[K.p].n}.</p><div class="gr">+${euro(geld)}</div><p>+${V.lohnK} 💎${V.kiste ? ' + 🎁 Meister-Kiste' : ''}</p><p style="font-size:15px">💡 ${K.text}</p><button class="knopf gelb" id="vOk">WEITER ▶</button>`);
+  $('#vOk').onclick = () => { zu(); if (V.kiste) setTimeout(() => kisteOeffnen(true), 250); };
+  leisteMalen(); render();
+}
+function leisteMalen() {
+  const el = $('#vertrag'); if (!el) return; const V = S.vertrag; if (!V) { el.style.display = 'none'; el.dataset.k = ''; return; } el.style.display = 'block'; const K = KUNDEN[V.k], now = Date.now();
+  const text = !V.aktiv ? `<b>${K.n}</b> will ${PRODUKTE[K.p].ic} ${PRODUKTE[K.p].n}: <b>${euro(V.ziel)}</b> Umsatz in ${V.min} min · Lohn ${V.lohnK} 💎${V.kiste ? ' + 🎁' : ''} · noch ${Math.max(0, Math.ceil((V.angebotBis - now) / 1000))} s`
+    : `<b>${K.n}</b> · ${PRODUKTE[K.p].ic} ${PRODUKTE[K.p].n}${S.markt && S.markt.wahl === K.p ? ' <span style="color:#c9e04a">(x1,5 durch passende Produktion!)</span>' : ''} · noch ${dauer(Math.max(0, (V.ende - now) / 1000))}<div class="fort"><i style="width:${Math.min(100, V.stand / V.ziel * 100)}%"></i></div>${euro(V.stand)} / ${euro(V.ziel)}`;
+  const key = V.k + '-' + V.aktiv + '-' + V.ziel; if (el.dataset.k === key) { el.querySelector('.vt').innerHTML = text; return; } el.dataset.k = key;
+  el.innerHTML = `<div class="vz"><span class="vi">${K.ic}</span><div class="vt">${text}</div></div>` + (V.aktiv ? '' : `<div class="vk"><button class="kauf ok" id="vJa"><small>AUFTRAG</small>ANNEHMEN</button><button class="kauf" id="vNein"><small>NEIN</small>DANKE</button></div>`);
+  const ja = $('#vJa'), nein = $('#vNein'); if (ja) ja.onclick = () => { V.aktiv = true; V.ende = Date.now() + V.min * 60000; ton(880, .08); toast(`📦 Auftrag angenommen: ${K.n}`); leisteMalen(); }; if (nein) nein.onclick = () => { S.vertrag = null; vertragT = 90; leisteMalen(); };
+}
+
+/* ---------- Ereignisse mit Entscheidung ---------- */
+let eventT = 260 + Math.random() * 200;
+const EVENTS = [
+  { id: 'besuch', bed: () => true, zeigen: () => { const b = Math.max(100, schaetzRate() * 600); modal(`<h2>🏫 SCHULKLASSE ZU BESUCH</h2><p>Eine 9. Klasse aus Hahnstätten besichtigt das Werk und stellt Dir eine Frage. Beantworte sie richtig für <b>+${euro(b)}</b> und <b>+1 💎</b>!</p><button class="knopf gelb" id="eJa">FRAGE ANHÖREN</button><button class="knopf grau" onclick="zu()">KEINE ZEIT</button>`); $('#eJa').onclick = () => quizZeigen('FRAGE DER KLASSE', 'Die Klasse hört gespannt zu …', () => { verdienen(b); S.kristalle++; toast('Die Klasse ist begeistert! 👏'); zu(); render(); }, () => { toast('Fast! Die Lehrerin erklärt es nochmal.'); zu(); }); } },
+  { id: 'kontrolle', bed: () => true, zeigen: () => { modal(`<h2>🦺 SICHERHEITSKONTROLLE</h2><p>Die Berufsgenossenschaft prüft den Arbeitsschutz. Wenn Du die Frage richtig beantwortest, gibt’s <b>+2 💎</b> und 10 min Turbo x2.</p><button class="knopf gelb" id="eJa">PRÜFUNG STARTEN</button>`); $('#eJa').onclick = () => quizZeigen('SICHERHEITSFRAGE', 'Arbeitsschutz geht vor!', () => { S.kristalle += 2; S.turboBis = Math.max(Date.now(), S.turboBis) + 600000; toast('Bestanden! ✅ Turbo x2'); zu(); render(); }, () => { toast('Nicht bestanden. Beim nächsten Mal klappt’s!'); zu(); }); } },
+  { id: 'sturm', bed: () => rateGesamt() > 0, zeigen: () => { const k = schaetzRate() * 90; modal(`<h2>⛈ UNWETTER-WARNUNG</h2><p>Ein Gewitter zieht über Hahnstätten. Ohne Schutz läuft das Werk 2 Minuten nur mit 70 %.</p><button class="knopf gelb" id="eJa" ${S.geld >= k ? '' : 'disabled'}>PLANEN AUFZIEHEN (${euro(k)})</button><button class="knopf grau" id="eNein">RISKIEREN</button>`); $('#eJa').onclick = () => { if (S.geld < k) return; S.geld -= k; toast('Alles abgedeckt, nichts passiert. 👍'); zu(); }; $('#eNein').onclick = () => { if (Math.random() < .6) { S.sturmBis = Date.now() + 120000; toast('⛈ Erwischt! 2 min nur 70 %'); } else toast('Glück gehabt, das Gewitter zieht vorbei! 🌤'); zu(); }; } },
+  { id: 'messe', bed: () => rateGesamt() > 0, zeigen: () => { const k = schaetzRate() * 300; modal(`<h2>🎪 BAUMESSE IN FRANKFURT</h2><p>Ein Messestand kostet <b>${euro(k)}</b>, bringt aber 3 Minuten lang <b>x4 Gewinn</b> durch neue Kunden.</p><button class="knopf gelb" id="eJa" ${S.geld >= k ? '' : 'disabled'}>STAND BUCHEN</button><button class="knopf grau" onclick="zu()">LIEBER NICHT</button>`); $('#eJa').onclick = () => { if (S.geld < k) return; S.geld -= k; S.rushBis = Date.now() + 180000; S.rushMult = 4; fanfare(); toast('🎪 Messe läuft! x4 für 3 min'); zu(); render(); }; } },
+  { id: 'kiste', bed: () => true, zeigen: () => { modal(`<h2>📦 LIEFERUNG AM TOR</h2><p>Der Paketdienst bringt ein Geschenk vom Kalk-Verband: eine Meister-Kiste!</p><button class="knopf gelb" id="eJa">AUSPACKEN 🎁</button>`); $('#eJa').onclick = () => { zu(); setTimeout(() => kisteOeffnen(true), 200); }; } },
+  { id: 'azubitag', bed: () => S.st.some(s => s.azubi), zeigen: () => { modal(`<h2>🎓 AZUBI-PRÜFUNG</h2><p>Deine Azubis schreiben heute die Zwischenprüfung. Hilf ihnen bei einer Frage, dann arbeiten sie 5 Minuten doppelt so schnell!</p><button class="knopf gelb" id="eJa">HELFEN</button><button class="knopf grau" onclick="zu()">SIE SCHAFFEN DAS ALLEIN</button>`); $('#eJa').onclick = () => quizZeigen('PRÜFUNGSFRAGE', 'Viel Erfolg!', () => { S.turboBis = Math.max(Date.now(), S.turboBis) + 300000; toast('Bestanden! ⚡ x2 für 5 min'); zu(); render(); }, () => { toast('Knapp! Sie lernen weiter.'); zu(); }); } }
+];
+function eventTick(dt) {
+  if (S.gesamt < 2000 || $('#modal').classList.contains('an') || document.hidden) return; eventT -= dt; if (eventT > 0) return; eventT = 300 + Math.random() * 240;
+  const kand = EVENTS.filter(e => e.bed()); const e = kand[Math.random() * kand.length | 0]; S.statEvent = (S.statEvent || 0) + 1; ton(660, .1); setTimeout(() => ton(880, .12), 120); e.zeigen();
+}
+function erweiterungTick(dt) { marktTick(dt); vertragTick(dt); eventTick(dt); }
+
+/* ---------- Oberflächen-Teile ---------- */
+function meisterHtml() {
+  return `<p class="titel" style="margin-top:18px">🎖 MEISTER</p><p style="color:#b9cde0;margin-top:-4px">Meister/-innen bleiben auch im neuen Werk. Jede Karte gibt dauerhaft mehr Gewinn an ihrer Station und hat die Fähigkeit „Akkord“ (Knopf an der Station). Doppelte Karten steigen auf (max. Stufe 5).</p>
+  <div class="karte zeile"><div class="ic">🎁</div><div class="txt"><h3>Meister-Kiste</h3><p>Gewöhnlich 62 % · Selten 28 % · Episch 8,5 % · Legendär 1,5 %${fo('glueck') ? ' (Glück erhöht)' : ''}</p></div><button class="kauf ${S.kristalle >= KISTE_PREIS ? 'ok' : ''}" id="kiste"><small>ÖFFNEN</small>${KISTE_PREIS} 💎</button></div>` +
+  STATIONEN.map((s, i) => { const eig = MEISTER.filter(m => m.st === i && S.karten[m.id]); const akt = S.meister[i];
+    return `<div class="karte"><h3>${s.ic} ${s.name.toUpperCase()}</h3>${eig.length ? eig.map(m => `<div class="zeile" style="margin:6px 0"><div class="ic" style="font-size:26px">${m.bild}</div><div class="txt"><span style="color:${SELTEN[m.s].f}">${SELTEN[m.s].n}</span> · <b>${m.name}</b> ${'★'.repeat(S.karten[m.id])}<br><small style="color:#9fb6cc">x${zahl(SELTEN[m.s].mult * (1 + .25 * (S.karten[m.id] - 1)))} Gewinn · Akkord x${SELTEN[m.s].x}</small></div>${akt === m.id ? '<span class="tag">IM EINSATZ</span>' : `<button class="kauf" data-mz="${i},${m.id}"><small>EINSETZEN</small>✔</button>`}</div>`).join('') : '<p>Noch kein/e Meister/-in. Öffne Kisten!</p>'}</div>`; }).join('');
+}
+function forschungHtml() {
+  const zeile = f => { const lv = fo(f.id), voll = lv >= f.max, p = forschPreis(f), kann = f.w === 'geld' ? S.geld >= p : S.kristalle >= p;
+    return `<div class="karte zeile"><div class="ic">${f.ic}</div><div class="txt"><h3>${f.name} <span style="color:#ffd21f">${lv}/${f.max}</span></h3><p>${f.text}</p><div class="fort"><i style="width:${lv / f.max * 100}%"></i></div></div><button class="kauf ${!voll && kann ? 'ok' : ''}" data-fo="${f.id}" ${voll ? 'disabled' : ''}><small>${voll ? 'FERTIG' : 'FORSCHEN'}</small>${voll ? '✔' : f.w === 'geld' ? euro(p) : p + ' 💎'}</button></div>`; };
+  return `<p class="titel">🔬 FORSCHUNG</p><p style="color:#b9cde0;margin-top:-4px">Mit Geld (gilt für dieses Werk):</p>${FORSCHUNG.filter(f => f.w === 'geld').map(zeile).join('')}<p style="color:#b9cde0">Mit 💎 (bleibt für immer):</p>${FORSCHUNG.filter(f => f.w === 'kristall').map(zeile).join('')}`;
+}
+function marktHtml() {
+  const m = S.markt, now = Date.now(); if (!m) return '';
+  return `<p class="titel" style="margin-top:18px">📈 KALKBÖRSE</p><p style="color:#b9cde0;margin-top:-4px">Die Preise ändern sich alle 15 s. Stell Deine Produktion auf das Produkt mit dem besten Preis um: Der Kurs wirkt auf <b>alle</b> Gewinne. Umstellen geht einmal pro Minute.</p>` +
+    PRODUKTE.map((p, k) => `<div class="karte"><div class="zeile"><div class="ic">${p.ic}</div><div class="txt"><h3>${p.n} <span style="color:${m.p[k] >= 1 ? '#c9e04a' : '#ff8a7a'}">x${m.p[k].toFixed(2).replace('.', ',')}</span></h3>${kurve(m.verlauf[k], 200, 34, m.p[k] >= 1 ? '#c9e04a' : '#ff8a7a')}</div>${m.wahl === k ? '<span class="tag">AKTIV</span>' : `<button class="kauf ${now >= m.wechselBis ? 'ok' : ''}" data-pr="${k}" ${now >= m.wechselBis ? '' : 'disabled'}><small>${now >= m.wechselBis ? 'UMSTELLEN' : 'WARTEN'}</small>${now >= m.wechselBis ? '⇄' : Math.ceil((m.wechselBis - now) / 1000) + ' s'}</button>`}</div></div>`).join('');
+}
+function kundenHtml() {
+  return `<p class="titel" style="margin-top:18px">📦 KUNDENAUFTRÄGE</p><p style="color:#b9cde0;margin-top:-4px">Alle paar Minuten fragt ein Kunde an (Leiste oben unter dem Werk). Schaffst Du den Umsatz rechtzeitig, gibt es Geld, 💎 und manchmal eine Meister-Kiste. Passt Deine Produktion an der Börse zum Wunschprodukt, zählt alles x1,5. Erfüllt: <b>${S.statVertrag || 0}</b></p>` +
+    `<div class="karte"><h3>WOFÜR BRAUCHT MAN KALK?</h3>${KUNDEN.map(k => `<p>${k.ic} <b>${k.n}:</b> ${k.text}</p>`).join('')}</div>`;
+}
+function statistikHtml() {
+  const karten = Object.keys(S.karten || {}).length, fsum = Object.values(S.forschung || {}).reduce((a, b) => a + b, 0);
+  return `<div class="karte"><h3>Mehr Statistik</h3><p>Kundenaufträge: ${S.statVertrag || 0} · Ereignisse: ${S.statEvent || 0}<br>Meister-Karten: ${karten}/${MEISTER.length} · Kisten geöffnet: ${S.statKisten || 0} · Akkorde: ${S.statFaehig || 0}<br>Forschungsstufen: ${fsum} · Produktwechsel: ${S.statWechsel || 0}<br>Gewinn-Faktoren gerade: Börse x${marktMult().toFixed(2).replace('.', ',')} · Forschung x${(1 + .08 * fo('energie')).toFixed(2).replace('.', ',')} · Meisterbriefe x${briefBonus().toFixed(2).replace('.', ',')}</p></div>`;
+}
+function erweiterungBinden() {
+  inhalt.querySelectorAll('[data-fo]').forEach(b => b.onclick = () => forschen(b.dataset.fo));
+  inhalt.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => produktWaehlen(+b.dataset.pr));
+  inhalt.querySelectorAll('[data-mz]').forEach(b => b.onclick = () => { const [i, id] = b.dataset.mz.split(','); S.meister[+i] = id; ton(800, .05); render(); });
+  inhalt.querySelectorAll('[data-fae]').forEach(b => b.onclick = e => { e.stopPropagation(); faehigkeit(+b.dataset.fae); });
+  const k = $('#kiste'); if (k) k.onclick = () => kisteOeffnen(false);
+}
+
 /* ---------- Oberfläche ---------- */
 let tab = 'werk';
 const inhalt = $('#inhalt');
 function render() {
   aufgabenPruefen();
   if (tab === 'werk') renderWerk(); else if (tab === 'azubis') renderAzubis(); else if (tab === 'ausbau') renderAusbau(); else if (tab === 'aufgaben') renderAufgaben(); else renderNeu();
+  if (tab === 'azubis') inhalt.insertAdjacentHTML('beforeend', meisterHtml()); if (tab === 'ausbau') inhalt.insertAdjacentHTML('afterbegin', forschungHtml()); if (tab === 'aufgaben') { const t = [...inhalt.querySelectorAll('.titel')].find(x => x.textContent.startsWith('ERFOLGE')); if (t) t.insertAdjacentHTML('beforebegin', marktHtml() + kundenHtml()); else inhalt.insertAdjacentHTML('beforeend', marktHtml() + kundenHtml()); } if (tab === 'neu') inhalt.insertAdjacentHTML('beforeend', statistikHtml()); erweiterungBinden(); leisteMalen();
   kopf(); punkte();
 }
 function renderWerk() {
@@ -494,7 +677,7 @@ function renderWerk() {
       ${st.stoer ? `<div class="stoer" data-rep="${i}">STÖRUNG! 🛠</div>` : ''}
       <div class="ic" data-start="${i}">${s.ic}<span class="lv">${st.lv}</span></div>
       <div class="mitte">
-        <div class="nm">${s.name} <span>${st.azubi ? '👷 Azubi' : 'manuell'}</span></div>
+        <div class="nm">${s.name} <span>${S.meister[i] ? MK[S.meister[i]].bild + ' ' : ''}${st.azubi ? '👷 Azubi' : 'manuell'}</span></div>${S.meister[i] ? `<button class="fae" data-fae="${i}">⚡</button>` : ''}
         <div class="balken" data-start="${i}"><i data-bar="${i}"></i><b data-ert="${i}"></b></div>
         <div class="ms" title="Nächster Meilenstein"><i style="width:${ms ? ((st.lv - alt) / (ms - alt) * 100) : 100}%"></i></div>
         <div class="info"><span data-zeit="${i}"></span><span>${ms ? `Stufe ${ms}: Tempo x2` : 'MAX-Tempo'}</span></div>
@@ -511,7 +694,7 @@ function renderAzubis() {
   inhalt.innerHTML = `<p class="titel">AZUBIS EINSTELLEN</p><p style="color:#b9cde0;margin-top:-4px">Jede/r Azubi lässt eine Station automatisch laufen, auch offline. Und Du lernst dabei echte Ausbildungsberufe kennen.</p>` + STATIONEN.map((s, i) => {
     const st = S.st[i], kann = st.lv > 0 && !st.azubi;
     return `<div class="karte azubi"><div class="bild ${st.azubi ? 'da' : ''}">${st.azubi ? s.bild : '❔'}</div><div><h3>${s.beruf}</h3><span class="tag">${s.name.toUpperCase()}</span><span class="tag">${s.jahre}</span><p>${s.text}</p>
-      ${st.azubi ? '<p class="fertig">✔ Eingestellt, arbeitet automatisch</p>' : `<button class="knopf ${S.geld >= s.azubi && kann ? 'gelb' : 'grau'}" data-az="${i}" ${kann ? '' : 'disabled'}>${st.lv ? `EINSTELLEN · ${euro(s.azubi)}` : `ERST ${s.name.toUpperCase()} BAUEN`}</button>`}</div></div>`;
+      ${st.azubi ? '<p class="fertig">✔ Eingestellt, arbeitet automatisch</p>' : `<button class="knopf ${S.geld >= azubiPreis(i) && kann ? 'gelb' : 'grau'}" data-az="${i}" ${kann ? '' : 'disabled'}>${st.lv ? `EINSTELLEN · ${euro(azubiPreis(i))}` : `ERST ${s.name.toUpperCase()} BAUEN`}</button>`}</div></div>`;
   }).join('');
   inhalt.querySelectorAll('[data-az]').forEach(b => b.onclick = () => azubiEinstellen(+b.dataset.az));
 }
@@ -541,7 +724,7 @@ function renderNeu() {
   inhalt.innerHTML = `<p class="titel">📜 NEUES WERK ERÖFFNEN</p>
   <div class="karte"><h3>Deine Meisterbriefe: ${S.briefe}</h3><p>Jeder Meisterbrief gibt dauerhaft <b>+2 % Gewinn</b>, in jedem neuen Werk. Gerade: <b>+${(S.briefe * 2).toLocaleString('de-DE')} %</b></p></div>
   <div class="karte"><h3>Beim Neustart bekommst Du</h3><div class="gr" style="font-family:'Press Start 2P';font-size:22px;color:var(--gelb);text-align:center;margin:10px">+${n} 📜</div>
-  <p>Du fängst mit einem neuen Werk von vorn an: Geld, Stufen, Azubis und Ausbau werden zurückgesetzt. Meisterbriefe, Kristalle, Erfolge und Serie bleiben.</p>
+  <p>Du fängst mit einem neuen Werk von vorn an: Geld, Stufen, Azubis und Ausbau werden zurückgesetzt. Meisterbriefe, Kristalle, Meister-Karten, 💎-Forschung, Erfolge und Serie bleiben.</p>
   <div class="fort"><i style="width:${Math.min(100, S.gesamtLauf / naechster * 100)}%"></i></div><p>Nächster Brief bei ${euro(naechster)} Umsatz in diesem Werk (jetzt ${euro(S.gesamtLauf)})</p>
   <button class="knopf ${n >= 1 ? 'gelb' : 'grau'}" id="prestige" ${n >= 1 ? '' : 'disabled'}>${n >= 1 ? `WERK NR. ${S.werke + 1} ERÖFFNEN` : 'AB 1 MIO € UMSATZ'}</button></div>
   <div class="karte"><h3>Statistik</h3><p>Umsatz insgesamt: ${euro(S.gesamt)}<br>Werke: ${S.werke} · Sprengungen: ${zahl(S.statTipp)} · Goldene LKW: ${S.statLkw} · Störungen behoben: ${S.statStoer}</p>
@@ -557,7 +740,7 @@ function kopf() {
   $('#tonBtn').textContent = S.ton ? '🔊' : '🔇';
 }
 function punkte() {
-  $('#pAzubis').classList.toggle('an', STATIONEN.some((s, i) => S.st[i].lv > 0 && !S.st[i].azubi && S.geld >= s.azubi));
+  $('#pAzubis').classList.toggle('an', STATIONEN.some((s, i) => S.st[i].lv > 0 && !S.st[i].azubi && S.geld >= azubiPreis(i)) || S.kristalle >= KISTE_PREIS && !Object.keys(S.karten).length);
   $('#pAusbau').classList.toggle('an', AUSBAU.some(a => !S.ausbau[a.id] && S.geld >= a.kosten));
   $('#pAufgaben').classList.toggle('an', S.aufgaben.liste.some(a => !a.ab && a.stand >= a.ziel));
   $('#pNeu').classList.toggle('an', briefeMoeglich() >= Math.max(1, Math.ceil(S.briefe * .5)) && briefeMoeglich() >= 1);
@@ -572,6 +755,7 @@ function aktualisieren() {
     inhalt.querySelector(`[data-ert="${i}"]`).textContent = st.stoer ? 'STÖRUNG – antippen!' : (!st.azubi && !st.laeuft ? `▶ ${euro(ertragProZyklus(i))}` : euro(ertragProZyklus(i)) + (schnell ? ` x${Math.round(1 / z)}/s` : ''));
     inhalt.querySelector(`[data-zeit="${i}"]`).textContent = st.stoer ? '⚠ steht' : schnell ? 'Dauerbetrieb' : dauer(Math.max(0, z - st.prog));
     const n = kaufAnzahl(i), k = kosten(i, n), btn = inhalt.querySelector(`[data-kauf="${i}"]`);
+    const fb = inhalt.querySelector(`[data-fae="${i}"]`); if (fb) { const now = Date.now(), M = SELTEN[MK[S.meister[i]].s]; fb.textContent = now < (S.faehigBis[i] || 0) ? `⚡ x${M.x} ${Math.ceil((S.faehigBis[i] - now) / 1000)}s` : now < (S.faehigCd[i] || 0) ? `⏳ ${dauer((S.faehigCd[i] - now) / 1000)}` : '⚡ AKKORD!'; fb.classList.toggle('bereit', now >= (S.faehigCd[i] || 0)); }
     btn.classList.toggle('ok', S.geld >= k); inhalt.querySelector(`[data-anz="${i}"]`).textContent = 'x' + n; inhalt.querySelector(`[data-kost="${i}"]`).textContent = euro(k);
   });
 }
@@ -601,10 +785,10 @@ function erfolgePruefen() { for (const e of ERFOLGE) if (!S.erfolge[e.id] && e.t
 let letzt = performance.now(), uiT = 0, speichT = 0, langT = 0;
 function schleife(jetzt) {
   const dt = Math.min(3600, (jetzt - letzt) / 1000); letzt = jetzt;
-  produzieren(dt); ereignisse(Math.min(dt, 1));
+  produzieren(dt); ereignisse(Math.min(dt, 1)); erweiterungTick(Math.min(dt, 1));
   szene(Math.min(dt, .1), jetzt / 1000);
   uiT += dt; if (uiT > .1) { uiT = 0; kopf(); aktualisieren(); }
-  langT += dt; if (langT > 1) { langT = 0; erfolgePruefen(); punkte(); if (tab === 'aufgaben' || tab === 'neu') { /* Fortschritt sichtbar halten */ } }
+  langT += dt; if (langT > 1) { langT = 0; erfolgePruefen(); punkte(); leisteMalen(); if (tab === 'aufgaben' || tab === 'neu') { /* Fortschritt sichtbar halten */ } }
   speichT += dt; if (speichT > 5) { speichT = 0; speichern(); }
   requestAnimationFrame(schleife);
 }
@@ -619,6 +803,6 @@ if (bonus) { if (warOffline) { const alt = zu; window.zu = () => { alt(); window
 if (S.tutorial === 0 && !bonus) {}
 render();
 requestAnimationFrame(schleife);
-window.__tycoon = { get S() { return S; }, verdienen, kaufen, azubiEinstellen, lkwStart: () => { lkw = { x: -40, v: 34 }; }, stoer: i => { S.st[i].stoer = true; render(); } };
+window.__tycoon = { get S() { return S; }, kisteOeffnen, forschen, produktWaehlen, faehigkeit, EVENTS, vertragNeu: () => { vertragT = 0; }, eventNeu: () => { eventT = 0; }, verdienen, kaufen, azubiEinstellen, lkwStart: () => { lkw = { x: -40, v: 34 }; }, stoer: i => { S.st[i].stoer = true; render(); } };
 </script>
 </body></html>
