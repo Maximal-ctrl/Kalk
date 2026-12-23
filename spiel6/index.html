@@ -9,8 +9,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
 :root{--blau:#0460ad;--cyan:#70ceec;--nacht:#06223f;--kalk:#f4f2ec;--gelb:#ffd21f;--rot:#e2453b}
-html,body{margin:0;height:100%;background:var(--nacht);color:var(--kalk);font-family:"Jersey 15",system-ui,sans-serif;overflow:hidden;touch-action:none}
-canvas{display:block}
+html,body{margin:0;height:100%;background:var(--nacht);color:var(--kalk);font-family:"Jersey 15",system-ui,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none}
+button{touch-action:manipulation}
+#laden{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#06223ff2;text-align:center;padding:20px}
+#laden .rad{width:90px;height:90px;border-radius:50%;border:10px solid #1d3a52;border-top-color:var(--gelb);animation:dreh 1s linear infinite}
+@keyframes dreh{to{transform:rotate(360deg)}}
+#laden h2{font-family:"Press Start 2P",monospace;font-weight:400;font-size:20px;margin:0;color:#fff}
+.koop{background:#0a2f54;padding:12px;display:grid;gap:8px;box-shadow:0 0 0 3px #000}
+.koop input{font:inherit;font-size:22px;width:110px;padding:6px;background:#000;color:#fff;border:0;box-shadow:0 0 0 3px var(--cyan);letter-spacing:4px;text-align:center}
+#koopCode{font-family:"Press Start 2P",monospace;font-size:22px;color:var(--gelb)}
 .ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse at 50% 40%,#0a2f54ee,#06223fee 70%);z-index:5;padding:18px;overflow:auto}
 [hidden]{display:none!important}
 .karte{margin:auto;max-width:560px;background:var(--nacht);box-shadow:0 0 0 4px #000,0 8px 0 4px #00000059;padding:20px;display:grid;gap:12px;border-top:5px solid var(--gelb)}
@@ -46,6 +54,14 @@ a{color:#b4e8f7}
   <p class="fein" id="ladeInfo" style="color:#ffd21f">Steinbruch wird gebaut …</p>
   <button class="k zweit" id="pcBtn">Am Bildschirm: Schicht fahren</button>
   <button class="k zweit" id="freiBtn">Am Bildschirm: Freie Fahrt (Werk, Straßen)</button>
+  <details class="koop"><summary style="font-size:19px;cursor:pointer;color:#ffd21f">👥 Koop mit 2 Spielern</summary>
+    <p class="fein">Beide öffnen dieses Spiel (zwei Brillen, Brille + PC oder zwei Tabs). Einer erstellt einen Raum, der andere gibt den Code ein. Danach starten beide ganz normal.</p>
+    <label>Modus: <select id="koopModus"><option value="zwei">Jeder fährt seinen eigenen SKW</option><option value="bei">Zusammen in einem SKW (Beifahrer, Fahrer tauschen)</option></select></label>
+    <label>Fahrerwechsel: <select id="koopTausch"><option value="3">alle 3 Minuten</option><option value="5" selected>alle 5 Minuten</option><option value="10">alle 10 Minuten</option><option value="0">nur auf Wunsch (SITZ-Taster / T)</option></select></label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="k" id="koopNeu">Raum erstellen</button> Code: <span id="koopCode">–</span></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input id="koopRaum" inputmode="numeric" maxlength="4" placeholder="1234"><button class="k" id="koopBei">Beitreten</button><button class="k zweit" id="koopAus" hidden>Trennen</button></div>
+    <p class="fein" id="koopInfo">Allein unterwegs.</p>
+  </details>
   <details><summary style="font-size:19px;cursor:pointer;color:#b4e8f7">⚙ Einstellungen (Grafik, Sitzhöhe, Tageszeit …)</summary><div style="display:grid;gap:10px;margin-top:10px">
   <p>Du sitzt in der Kabine eines 60-Tonnen-Muldenkippers im Steinbruch nach dem Vorbild Hahnstätten. <b>Schicht:</b> Rampe runter zum Bagger, 90 t laden, rauf zum Brecher, rückwärts abkippen. <b>Freie Fahrt:</b> Tour mit Leuchtsäulen durchs Kalkwerk, durch die Reifenwäsche und über die Aarstraße.</p>
     <label>Schütteln: <select id="schuetteln"><option value="1.6">stark</option><option value="1" selected>normal</option><option value="0.4">wenig</option><option value="0">aus</option></select></label>
@@ -57,20 +73,35 @@ a{color:#b4e8f7}
   <p class="fein"><b>VR (ohne Controller):</b> am besten im Sitzen. Lenkrad mit der Hand greifen (Faust machen oder Daumen und Zeigefinger zusammen) und drehen. Rechts der Fahrhebel: nach vorn drücken = Gas, zurückziehen = Bremse. Die Taster GURT, V/N/R, KIPP, HUPE, LICHT und SITZ neben dem Lenkrad einfach mit der Hand draufhauen. Menüknöpfe: antippen, anschauen oder mit dem Strahl aus der Hand drauf zeigen und Daumen und Zeigefinger zusammendrücken. Auf der Rampe rechts fahren, SKW 7 kommt Dir entgegen!<br><b>PC:</b> G anschnallen, W Gas, S Bremse, A/D lenken, V/N/R Fahrtrichtung, K kippen, H oder Leertaste hupen, Maus ziehen zum Umsehen.</p>
   <p class="fein"><a href="../">← Alle Spiele</a></p>
 </div></div>
+<div id="laden" hidden><div class="rad"></div><h2 id="ladenText">VR wird gestartet …</h2><p class="fein" id="ladenText2">Setz die Brille auf und bleib kurz ruhig sitzen.</p><button class="k zweit" id="ladenZurueck" hidden>Zurück</button></div>
 <div class="ov" id="ergebnis" hidden><div class="karte" id="ergebnisBox"></div></div>
 <div id="pcHud" hidden><div id="pcInfo">Gang V einlegen und losfahren!</div><div id="pcTasten">G Gurt · W Gas · S Bremse · A/D lenken · V/N/R Gang · K kippen · H hupen · L Licht · C Ansicht · Mausrad Zoom · Maus ziehen = umsehen</div></div>
 <div id="touch" hidden><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="gurt">GURT</button><button data-t="v">V</button><button data-t="n">N</button><button data-t="r2" onclick="">R</button><button data-t="k">KIPP</button><button data-t="h">📯</button><button data-t="c">CAM</button></div><div><button class="b" data-t="b">BREMS</button><button class="g" data-t="g">GAS</button></div></div>
 <script src="../config.js?v=1796930750"></script>
 <script>
 window.onerror = (m, q, z) => { const i = document.getElementById('vrInfo'); if (i) i.textContent = 'Fehler beim Laden: ' + m + ' (Zeile ' + z + ')'; };
-document.getElementById('vrBtn').onclick = async () => {
-  const info = document.getElementById('vrInfo');
-  if (window.__vrStart) return window.__vrStart();
-  if (!navigator.xr) { info.textContent = 'Dieser Browser kann kein WebXR. Bitte im Quest-Browser öffnen.'; return; }
-  try { info.textContent = 'VR wird gestartet …'; window.__xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }); info.textContent = 'Spiel lädt noch …'; if (window.__vrSessionDa) window.__vrSessionDa(); }
-  catch (e) { info.textContent = 'VR konnte nicht starten: ' + e.message; }
-};
+(() => {
+  const $ = s => document.getElementById(s), laden = $('laden');
+  window.__ladenAn = (t, t2) => { laden.hidden = false; $('ladenText').textContent = t; if (t2) $('ladenText2').textContent = t2; $('ladenZurueck').hidden = true; };
+  window.__ladenAus = () => { laden.hidden = true; };
+  window.__ladenFehler = t => { laden.hidden = false; $('ladenText').textContent = 'Hoppla!'; $('ladenText2').textContent = t; $('ladenZurueck').hidden = false; vrLaeuft = false; };
+  $('ladenZurueck').onclick = () => { laden.hidden = true; };
+  window.__vrFrei = () => { vrLaeuft = false; laden.hidden = true; };
+  let vrLaeuft = false;
+  async function vrKlick(e) {
+    if (vrLaeuft) return; vrLaeuft = true;
+    window.__ladenAn('VR wird gestartet …', 'Setz die Brille auf und bleib kurz ruhig sitzen.');
+    try {
+      if (window.__vrStart) { await window.__vrStart(); return; }
+      if (!navigator.xr) throw new Error('Dieser Browser kann kein WebXR. Bitte im Quest-Browser öffnen.');
+      window.__xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
+      window.__ladenAn('Steinbruch wird gebaut …', 'Gleich geht es los.');
+      if (window.__vrSessionDa) window.__vrSessionDa();
+    } catch (err) { window.__ladenFehler('VR konnte nicht starten: ' + (err && err.message || err)); }
+  }
+  const b = $('vrBtn'); b.addEventListener('click', vrKlick); b.addEventListener('pointerup', vrKlick); b.addEventListener('touchend', vrKlick);
+})();
 </script>
-<script type="module" src="skw.js?v=22"></script>
+<script type="module" src="skw.js?v=23"></script>
 </body>
 </html>

@@ -616,7 +616,8 @@ function federung(dt, t) {
    ========================================================================= */
 const SP = { phase: 'start', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, punkte: 0, ziel: null, ladeT: 0, schaufeln: 0, kippT: 0, tempoT: 0, meldT: 0, letzteStrafe: 0, aktiv: false };
 let SCHUETTELN = 1;
-function funkSpruch(text, farbe = '#ffd21f') {
+function funkSpruch(text, farbe = '#ffd21f') { funkSpruchLokal(text, farbe); if (typeof KOOP !== 'undefined' && KOOP.an && KOOP.modus === 'bei' && KOOP.rolle === 'fahrer') koopSenden({ t: 'funk', text, farbe }); }
+function funkSpruchLokal(text, farbe = '#ffd21f') {
   const { g, w, h } = funk; g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(6,34,63,.88)'; g.fillRect(0, 0, w, h); g.fillStyle = '#70ceec'; g.font = `20px ${PIXEL}`; g.fillText('📻 FUNK', 16, 34);
   g.fillStyle = farbe; g.font = `34px ${TEXT}`; zeilen(g, text, w - 30).slice(0, 3).forEach((z, i) => g.fillText(z, 16, 74 + i * 35)); funk.auf(); SP.meldT = 7; ton(1200, .05, 'square', .03); setTimeout(() => ton(900, .05, 'square', .03), 70);
   if ($('#pcInfo')) $('#pcInfo').textContent = text;
@@ -628,8 +629,9 @@ const markierung = new THREE.Group(); scene.add(markierung);
 { const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6, 40), new THREE.MeshBasicMaterial({ color: 0x70ceec, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .2; markierung.add(ring);
   const pfeil = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.6, 4), new THREE.MeshBasicMaterial({ color: 0x70ceec })); pfeil.rotation.x = Math.PI; pfeil.position.y = 12; markierung.add(pfeil); markierung.userData.pfeil = pfeil; }
 function schichtStart(frei = false) {
+  if (KOOP.an) rolleSetzen(KOOP.modus === 'bei' ? KOOP.rolle : 'fahrer');
   Object.assign(SP, { phase: 'zumBagger', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, aktiv: true, schaufeln: 0, gurt: false, gurtT: 0, frei, tour: frei ? 1 : null, gewaschen: false }); gurtZeigen(); if (typeof tourZeigen === 'function') tourZeigen();
-  Object.assign(F, { x: START.x, z: START.z, psi: START.psi, v: 0, ladung: 0, gang: 'N', richtung: 1, kippen: 0, kippZiel: 0 }); lenkradWinkel = 0; ladungZeigen(0); gangSetzen('N');
+  Object.assign(F, { x: START.x, z: START.z, psi: START.psi, v: 0, ladung: 0, gang: 'N', richtung: 1, kippen: 0, kippZiel: 0 }); if (KOOP.an && KOOP.modus === 'zwei' && !KOOP.host) { F.x = 228; F.z = -130; } lenkradWinkel = 0; ladungZeigen(0); gangSetzen('N');
   zielSetzen({ x: LADESTELLE.x, z: LADESTELLE.z, r: LADESTELLE.r });
   funkSpruch('Herr Ax (Leitstand): Moin SKW 3! Erst anschnallen (GURT), dann Gang V. Die Rampe geht links runter zur Sohle, Bagger steht im Westen. Tempo 30, rechts fahren, SKW 7 kommt Dir entgegen!');
   // Anlasser + Motor hochlaufen
@@ -775,7 +777,7 @@ function anzeigeMalen() {
    EINGABE: Handtracking (Lenkrad, Fahrhebel, Taster) + Tastatur/Maus
    ========================================================================= */
 const tasten = {}; addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!tasten[k]) einmal(k); tasten[k] = true; }); addEventListener('keyup', e => { tasten[e.key.toLowerCase()] = false; });
-function einmal(k) { if (!SP.aktiv) return; if (k === 'v' || k === 'f') gangSetzen('V'); if (k === 'n') gangSetzen('N'); if (k === 'r') gangSetzen('R'); if (k === 'k') kippenUmschalten(); if (k === 'h' || k === ' ') hupen(); if (k === 'g') gurtUmschalten(); if (k === 'c') ansichtWechseln(); if (k === 'l') lichtUmschalten(); }
+function einmal(k) { if (!SP.aktiv) return; if (k === 't' && KOOP.an && KOOP.modus === 'bei') { if (koopIstBeifahrer()) { koopSenden({ t: 'tauschwunsch' }); funkSpruchLokal('Fahrerwechsel angefragt.', '#9fe8ff'); } else KOOP.tauschWunsch = true; return; } if (koopIstBeifahrer() && k !== 'c') { if ('vnkhglr'.includes(k)) funkSpruchLokal('Du bist Beifahrer. T = Fahrerwechsel anfragen.', '#9fe8ff'); return; } if (k === 'v' || k === 'f') gangSetzen('V'); if (k === 'n') gangSetzen('N'); if (k === 'r') gangSetzen('R'); if (k === 'k') kippenUmschalten(); if (k === 'h' || k === ' ') hupen(); if (k === 'g') gurtUmschalten(); if (k === 'c') ansichtWechseln(); if (k === 'l') lichtUmschalten(); }
 let blick = { yaw: 0, pitch: -.12 }, ziehen = null;
 renderer.domElement.addEventListener('pointerdown', e => { ziehen = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { ziehen = null; });
@@ -819,7 +821,7 @@ function haendeTick(dt) {
   hebelZiel.gas = gasHand ?? hebelZiel.gas * Math.pow(.02, dt); // losgelassen: federt in die Mitte zurück
   F.gas = Math.max(0, hebelZiel.gas); F.brems = Math.max(0, -hebelZiel.gas);
 }
-function tasterDruck(n) { const t = TASTER.find(x => x.name === n); if (t) { t.k.position.y = -.012; setTimeout(() => t.k.position.y = 0, 160); } ton(700, .04); if (n === 'V' || n === 'N' || n === 'R') gangSetzen(n); if (n === 'KIPPEN') kippenUmschalten(); if (n === 'HUPE') hupen(); if (n === 'SITZ') { sitzEinstellen(); funkSpruch('Sitz eingestellt.'); } if (n === 'GURT') gurtUmschalten(); if (n === 'LICHT') lichtUmschalten(); }
+function tasterDruck(n) { const t = TASTER.find(x => x.name === n); if (t) { t.k.position.y = -.012; setTimeout(() => t.k.position.y = 0, 160); } ton(700, .04); if (koopIstBeifahrer()) { if (n === 'SITZ') { koopSenden({ t: 'tauschwunsch' }); funkSpruchLokal('Fahrerwechsel angefragt. Sobald Dein Partner anhält, fährst Du.', '#9fe8ff'); } else funkSpruchLokal('Du bist Beifahrer: Dein Partner fährt. SITZ-Taster = Fahrerwechsel anfragen.', '#9fe8ff'); return; } if (n === 'V' || n === 'N' || n === 'R') gangSetzen(n); if (n === 'KIPPEN') kippenUmschalten(); if (n === 'HUPE') hupen(); if (n === 'SITZ') { sitzEinstellen(); funkSpruch('Sitz eingestellt.'); } if (n === 'GURT') gurtUmschalten(); if (n === 'LICHT') lichtUmschalten(); }
 function haendeMalen() {
   const o = new THREE.Object3D(); let i = 0;
   if (renderer.xr.isPresenting) for (const H of haende) for (const n of GELENKE) { const p = gelenk(H, n); if (!p || i >= 50) continue; o.position.copy(p); o.scale.setScalar(n.endsWith('tip') ? .9 : 1.1); o.updateMatrix(); handMesh.setMatrixAt(i, o.matrix); handMesh.setColorAt(i, H.greift ? handHandschuh : handHaut); i++; }
@@ -962,6 +964,7 @@ async function listeZeigen(el, ich) {
   catch (e) { el.innerHTML = '<p class="fein">Bestenliste gerade nicht erreichbar.</p>'; }
 }
 function schichtEnde() {
+  if (KOOP.an && KOOP.modus === 'bei' && KOOP.rolle === 'fahrer') koopSenden({ t: 'ende' });
   SP.aktiv = false; F.gas = 0; F.brems = 1; const punkte = Math.max(0, Math.round(SP.tonnen * 10 - SP.strafen * 5)), best = +localStorage.getItem('skw-best') || 0, rekord = punkte > best; if (rekord) localStorage.setItem('skw-best', punkte);
   const sterne = SP.tonnen > 0 ? 1 + (SP.fuhren >= 2 ? 1 : 0) + (SP.strafen <= 20 ? 1 : 0) : 0, sternTxt = '★'.repeat(sterne) + '☆'.repeat(3 - sterne);
   const sicher = SP.strafen === 0 ? 'Vorbildlich sicher!' : SP.strafen < 60 ? 'Meistens sicher.' : 'Da musst Du noch an der Sicherheit arbeiten.';
@@ -1150,6 +1153,105 @@ function fleck(obj, b, l) { const geo = new THREE.PlaneGeometry(b, l); geo.rotat
 fleck(null, 9, 14); fleck(KI.g, 9, 14);
 function fleckenTick() { for (const f of FLECKEN) { const p = f.obj ? f.obj.position : LKW.position, r = f.obj ? f.obj.rotation.y : F.psi; f.m.position.set(p.x, hoehe(p.x, p.z) + .06, p.z); f.m.rotation.set(0, r, 0); f.m.visible = QUALI !== 'hoch' || !sonne.castShadow; } }
 
+
+/* =========================================================================
+   KOOP (2 Spieler): gleicher Raumcode → gleiche Welt
+   Modus 'zwei': jeder fährt seinen eigenen SKW, der Partner-SKW ist sichtbar
+   Modus 'bei':  zusammen in einem SKW – einer fährt, der andere sitzt daneben, regelmäßig tauschen
+   Übertragung: Supabase Realtime (Broadcast) und zusätzlich BroadcastChannel (zwei Tabs am selben Gerät)
+   ========================================================================= */
+const KOOP = { an: false, raum: '', modus: 'zwei', host: false, rolle: 'fahrer', id: Math.random().toString(36).slice(2, 10), ws: null, wsBereit: false, bc: null, partner: null, partnerZeit: 0, sendT: 0, tauschMin: 5, tauschT: 0, tauschWunsch: false, ref: 1, fremd: null };
+const koopIstBeifahrer = () => KOOP.an && KOOP.modus === 'bei' && KOOP.rolle === 'beifahrer';
+function koopStatus(t) { const el = document.getElementById('koopInfo'); if (el) el.textContent = t; }
+function koopVerbinden(raum, modus, host) {
+  koopTrennen(); Object.assign(KOOP, { an: true, raum, modus, host, rolle: host ? 'fahrer' : 'beifahrer', partner: null, tauschT: 0 });
+  if (modus === 'zwei') KOOP.rolle = 'fahrer';
+  const topic = 'realtime:schaeferkalk-skw-' + raum;
+  try { KOOP.bc = new BroadcastChannel('skw-koop-' + raum); KOOP.bc.onmessage = e => { try { koopEmpfang(JSON.parse(e.data)); } catch (x) {} }; } catch (e) {}
+  const C = window.KALK_CONFIG || {}, url = (C.supabaseUrl || '').replace(/\/+$/, ''), key = C.supabaseKey || '';
+  const oeffnen = () => {
+    if (!url || !key || !KOOP.an) return;
+    let ws; try { ws = new WebSocket(url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0'); } catch (e) { return; }
+    KOOP.ws = ws; KOOP.wsBereit = false;
+    ws.onopen = () => { const p = { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } }; if (key.startsWith('eyJ')) p.access_token = key; ws.send(JSON.stringify({ topic, event: 'phx_join', payload: p, ref: '1', join_ref: '1' })); KOOP.hb = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++KOOP.ref) })); }, 25000); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.event === 'phx_reply' && m.ref === '1') { KOOP.wsBereit = m.payload && m.payload.status === 'ok'; koopStatus(KOOP.wsBereit ? `Raum ${raum}: online verbunden, warte auf Partner …` : 'Online-Verbindung abgelehnt (nur gleiches Gerät möglich).'); } if (m.event === 'broadcast' && m.payload && m.payload.event === 'koop') koopEmpfang(m.payload.payload); };
+    ws.onclose = () => { clearInterval(KOOP.hb); KOOP.wsBereit = false; if (KOOP.an && KOOP.ws === ws) setTimeout(oeffnen, 3000); };
+    ws.onerror = () => {};
+    KOOP.topic = topic;
+  };
+  oeffnen();
+  koopStatus(`Raum ${raum}: verbinde …`); koopSenden({ t: 'hallo', m: modus, host });
+}
+function koopTrennen() { KOOP.an = false; if (KOOP.ws) try { KOOP.ws.close(); } catch (e) {} if (KOOP.bc) KOOP.bc.close(); KOOP.ws = KOOP.bc = null; clearInterval(KOOP.hb); if (KOOP.fremd) KOOP.fremd.g.visible = false; avatar.g.visible = false; }
+function koopSenden(o) {
+  if (!KOOP.an) return; o.id = KOOP.id; const s = JSON.stringify(o);
+  if (KOOP.bc) try { KOOP.bc.postMessage(s); } catch (e) {}
+  if (KOOP.ws && KOOP.wsBereit && KOOP.ws.readyState === 1) KOOP.ws.send(JSON.stringify({ topic: KOOP.topic, event: 'broadcast', payload: { type: 'broadcast', event: 'koop', payload: o }, ref: String(++KOOP.ref), join_ref: '1' }));
+}
+function koopEmpfang(o) {
+  if (!o || o.id === KOOP.id) return;
+  const neu = !KOOP.partner || performance.now() - KOOP.partnerZeit > 8000;
+  if (o.t === 'hallo' || o.t === 'z') { KOOP.partnerZeit = performance.now(); if (neu) { koopStatus(`Raum ${KOOP.raum}: Partner ist da! ${KOOP.modus === 'bei' ? (KOOP.rolle === 'fahrer' ? 'Du fährst zuerst.' : 'Du sitzt erst daneben.') : 'Jeder fährt seinen SKW.'}`); if (SP.aktiv) funkSpruch('Koop: Dein Partner ist verbunden!', '#9fe8ff'); if (o.t === 'hallo') koopSenden({ t: 'hallo', m: KOOP.modus, host: KOOP.host }); } }
+  if (o.t === 'z') { KOOP.partner = o; KOOP.partnerEmpfang = performance.now(); if (!KOOP.host && typeof o.ki === 'number') KOOP.kiZiel = o.ki; }
+  if (o.t === 'funk' && koopIstBeifahrer()) funkSpruchLokal(o.text, o.farbe);
+  if (o.t === 'tauschwunsch' && KOOP.rolle === 'fahrer') { KOOP.tauschWunsch = true; funkSpruchLokal('Dein Partner möchte fahren. Halt kurz an, dann wird getauscht.', '#9fe8ff'); }
+  if (o.t === 'tausch' && KOOP.modus === 'bei') { koopZustandUebernehmen(o.z); rolleSetzen('fahrer'); funkSpruchLokal('Fahrerwechsel: Jetzt fährst DU! Gurt ist dran.', '#9fe8ff'); }
+  if (o.t === 'ende' && koopIstBeifahrer()) schichtEnde();
+}
+function koopZustandUebernehmen(z) { if (!z) return; Object.assign(F, { x: z.x, z: z.z, psi: z.psi, v: z.v, ladung: z.ld, kippen: z.k, kippZiel: z.kz ?? z.k }); if (z.g && z.g !== F.gang) gangSetzen(z.g); F.gangNr = z.gn || F.gangNr; lenkradWinkel = z.lw || 0; Object.assign(SP, { phase: z.ph || SP.phase, tonnen: z.to ?? SP.tonnen, fuhren: z.fu ?? SP.fuhren, strafen: z.st ?? SP.strafen, zeit: z.ze ?? SP.zeit, gurt: true }); ladungZeigen(F.ladung); gurtZeigen(); if (SP.phase === 'zumBagger') zielSetzen(LADESTELLE); else if (SP.phase === 'zumBrecher') zielSetzen({ x: KIPPSTELLE.x, z: KIPPSTELLE.z - 6 }); }
+function zustandPaket() { return { x: +F.x.toFixed(2), z: +F.z.toFixed(2), psi: +F.psi.toFixed(3), v: +F.v.toFixed(2), lw: +lenkradWinkel.toFixed(2), k: +F.kippen.toFixed(3), kz: F.kippZiel, ld: Math.round(F.ladung), g: F.gang, gn: F.gangNr, ph: SP.phase, to: Math.round(SP.tonnen), fu: SP.fuhren, st: SP.strafen, ze: Math.round(SP.zeit) }; }
+const SITZ_FAHRER = { x: 0, z: .16 }, SITZ_BEI = { x: .62, z: .42 };
+function rolleSetzen(r) { KOOP.rolle = r; const s = r === 'fahrer' ? SITZ_FAHRER : SITZ_BEI; AUGE.x = s.x; AUGE.z = s.z; KOOP.tauschT = 0; KOOP.tauschWunsch = false; sitzEinstellen(); }
+function tauschenJetzt() { if (KOOP.modus !== 'bei' || KOOP.rolle !== 'fahrer') return; F.v = 0; koopSenden({ t: 'tausch', z: zustandPaket() }); rolleSetzen('beifahrer'); funkSpruchLokal('Fahrerwechsel: Dein Partner fährt jetzt. Du sitzt daneben.', '#9fe8ff'); }
+// Beifahrersitz
+{ const bs = gruppe(.62, .12, .62, KABINE); box(.44, .1, .4, M_STOFF, 0, .4, 0, bs); box(.44, .55, .1, M_STOFF, 0, .7, .22, bs); }
+// Partner-Avatar (Helm, Warnweste, Hände)
+const avatar = (() => { const g = new THREE.Group(); g.visible = false; const kopf = new THREE.Mesh(new THREE.SphereGeometry(.1, 14, 10), mat(0xe0b090)); const helm = new THREE.Mesh(new THREE.SphereGeometry(.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * .55), mat(0xffd21f)); helm.position.y = .03; kopf.add(helm); const rumpf = box(.42, .55, .24, 0xff7a1a, 0, 0, 0, g); for (const y of [-.1, .1]) box(.43, .04, .245, 0xd8dde0, 0, y, 0, rumpf); g.add(kopf); const hl = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), mat(0x2a2c30)), hr = hl.clone(); g.add(hl, hr); return { g, kopf, rumpf, hl, hr }; })();
+scene.add(avatar.g);
+function avatarSetzen(eltern, p) {
+  if (avatar.g.parent !== eltern) eltern.add(avatar.g); avatar.g.visible = true;
+  const k = p.kp || [p.r === 'beifahrer' ? SITZ_BEI.x : 0, 1.45, p.r === 'beifahrer' ? SITZ_BEI.z : .16]; avatar.kopf.position.lerp(new THREE.Vector3(...k), .4); avatar.rumpf.position.set(avatar.kopf.position.x, avatar.kopf.position.y - .48, avatar.kopf.position.z + .05);
+  if (p.hl) avatar.hl.position.lerp(new THREE.Vector3(...p.hl), .5); else avatar.hl.position.set(k[0] - .2, .98, -.2);
+  if (p.hr) avatar.hr.position.lerp(new THREE.Vector3(...p.hr), .5); else avatar.hr.position.set(k[0] + .2, .98, -.2);
+}
+// Partner-SKW (Modus 'zwei')
+function fremdSkwBauen() {
+  const g = gruppe(0, 0, 0, scene), a = gruppe(0, 0, 0, g), raeder = [];
+  for (const [x, z] of [[-2.25, -2.6], [2.25, -2.6], [-2.35, 2], [2.35, 2], [-3.35, 2], [3.35, 2]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, .95, 20), REIFEN_MAT); r.rotation.z = Math.PI / 2; r.position.set(x, 1.35, z); g.add(r); raeder.push(r); const f = zyl(.75, 1.0, 0xc8a020, x, 1.35, z, g, 10); f.rotation.z = Math.PI / 2; }
+  box(2.4, 1.2, 9, STAHL, 0, 1.9, -.2, a); box(6.4, .25, 2.8, GELB, 0, 3.55, -3.4, a); box(2.6, 1.8, 2.6, GELB, 0, 2.6, -4.3, a); box(2.6, 1.6, .2, 0x2a2c30, 0, 2.5, -5.62, a);
+  const kab = gruppe(-1.75, 3.68, -3.15, a); box(2.2, .12, 2.3, GELB, 0, 2.38, 0, kab); for (const [x, z] of [[-1.05, -1.1], [1.05, -1.1], [-1.05, 1.1], [1.05, 1.1]]) box(.1, 2.3, .1, GELB, x, 1.18, z, kab); box(2.2, .9, 2.3, GELB, 0, .45, 0, kab); box(2.1, 1.3, 2.2, new THREE.MeshLambertMaterial({ color: 0x9cc8e0, transparent: true, opacity: .25, depthWrite: false }), 0, 1.6, 0, kab);
+  const md = gruppe(0, 3.25, 5.4, a), m = gruppe(0, 0, -5.4, md); box(6.0, .25, 7.1, GELB, 0, .1, 1.85, m); for (const sx of [-1, 1]) box(.25, 2.6, 7.1, GELB, sx * 3, 1.4, 1.85, m); box(6.0, 3.1, .25, GELB, 0, 1.65, -1.7, m); box(6.2, .25, 3.7, GELB, -.1, 3.2, -3.5, m);
+  for (const s of [-1, 1]) { const nr = panel(1.4, 1.1, 256); nr.g.fillStyle = '#1d1d1b'; nr.g.fillRect(0, 0, nr.w, nr.h); nr.g.fillStyle = '#70ceec'; nr.g.font = `150px ${PIXEL}`; nr.g.textAlign = 'center'; nr.g.fillText('4', nr.w / 2, 175); nr.auf(); nr.m.position.set(s * 3.24, 1.7, 3.6); nr.m.rotation.y = s * Math.PI / 2; m.add(nr.m); }
+  const ladung = gruppe(0, 0, 0, m); for (let i = 0; i < 18; i++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.8 + hash(i, 3) * .5, 0), mat(0xdcd4c2)); st.position.set((hash(i, 1) - .5) * 4.6, 1 + hash(i, 2) * 1.2, -1 + hash(i, 4) * 5.6); ladung.add(st); }
+  const fahne = gruppe(2.6, 6.2, 4.6, a); zyl(.03, 3, 0xdddddd, 0, 1.5, 0, fahne, 6); box(.5, .3, .02, 0x70ceec, .26, 2.8, 0, fahne); // Sicherheitsfahne
+  zusammenfassen(a, new Set([md, kab])); zusammenfassen(m, new Set([ladung]));
+  g.visible = false; return { g, a, md, ladung, raeder, kab, x: 0, z: 0, psi: 0, y: 0 };
+}
+function koopTick(dt) {
+  if (!KOOP.an) return;
+  // Senden (10 Hz)
+  KOOP.sendT -= dt; if (KOOP.sendT <= 0) { KOOP.sendT = .1; const p = { t: 'z', r: KOOP.rolle, m: KOOP.modus, ...zustandPaket() }; if (KOOP.host) p.ki = +KI.s.toFixed(1);
+    if (renderer.xr.isPresenting) { const c = renderer.xr.getCamera(); const w = new THREE.Vector3(); c.getWorldPosition(w); const kp = KABINE.worldToLocal(w); p.kp = [+kp.x.toFixed(3), +kp.y.toFixed(3), +kp.z.toFixed(3)]; for (const [i, n] of [[0, 'hl'], [1, 'hr']]) { const q = gelenk(haende[i], 'middle-finger-metacarpal'); if (q) { const l = KABINE.worldToLocal(q); p[n] = [+l.x.toFixed(3), +l.y.toFixed(3), +l.z.toFixed(3)]; } } } else p.kp = [AUGE.x, AUGE.y, AUGE.z];
+    if (!koopIstBeifahrer() || p.kp) koopSenden(p); }
+  // KI (SKW 7) folgt dem Host
+  if (!KOOP.host && KOOP.kiZiel != null) { let d = KOOP.kiZiel - KI.s; const L = KI_PFAD.laenge; d = ((d % L) + L * 1.5) % L - L / 2; KI.s += Math.abs(d) > 40 ? d : d * Math.min(1, dt * 2); }
+  const P = KOOP.partner, frisch = P && performance.now() - KOOP.partnerEmpfang < 3000;
+  if (!frisch) { avatar.g.visible = false; if (KOOP.fremd) KOOP.fremd.g.visible = false; HINDERNISSE[6] = HINDERNISSE[7] = null; return; }
+  if (KOOP.modus === 'bei') { avatarSetzen(KABINE, P); if (KOOP.fremd) KOOP.fremd.g.visible = false; }
+  else {
+    if (!KOOP.fremd) KOOP.fremd = fremdSkwBauen(); const R = KOOP.fremd; R.g.visible = true;
+    const alter = (performance.now() - KOOP.partnerEmpfang) / 1000, zx = P.x - Math.sin(P.psi) * P.v * alter, zz = P.z - Math.cos(P.psi) * P.v * alter;
+    if (Math.hypot(zx - R.x, zz - R.z) > 30) { R.x = zx; R.z = zz; R.psi = P.psi; } else { R.x += (zx - R.x) * Math.min(1, dt * 8); R.z += (zz - R.z) * Math.min(1, dt * 8); let dp = Math.atan2(Math.sin(P.psi - R.psi), Math.cos(P.psi - R.psi)); R.psi += dp * Math.min(1, dt * 8); }
+    const fx = -Math.sin(R.psi), fz = -Math.cos(R.psi), yv = hoehe(R.x + fx * 3, R.z + fz * 3), yh = hoehe(R.x - fx * 3, R.z - fz * 3); R.y += ((yv + yh) / 2 - R.y) * Math.min(1, dt * 10);
+    R.g.position.set(R.x, R.y, R.z); R.g.rotation.set(Math.atan2(yv - yh, 6), R.psi, 0, 'YXZ'); for (const r of R.raeder) r.rotation.x -= P.v / 1.35 * dt; R.md.rotation.x = (P.k || 0) * .95; R.ladung.visible = (P.ld || 0) > 5;
+    avatarSetzen(R.kab, P); HINDERNISSE[6] = { x: R.x + fx * 3.4, z: R.z + fz * 3.4, r: 3.2 }; HINDERNISSE[7] = { x: R.x - fx * 3.4, z: R.z - fz * 3.4, r: 3.2 };
+  }
+  // Beifahrer: Zustand des Fahrers übernehmen (weich)
+  if (koopIstBeifahrer()) { const a = Math.min(1, dt * 10); if (Math.hypot(P.x - F.x, P.z - F.z) > 20) { F.x = P.x; F.z = P.z; F.psi = P.psi; } F.x += (P.x - F.x) * a; F.z += (P.z - F.z) * a; F.psi += Math.atan2(Math.sin(P.psi - F.psi), Math.cos(P.psi - F.psi)) * a; F.v = P.v; lenkradWinkel += (P.lw - lenkradWinkel) * a; F.lenk = lenkradWinkel / (Math.PI * 3) * .65; F.kippen = P.k; F.kippZiel = P.kz; if (Math.abs(F.ladung - P.ld) > 2) { F.ladung = P.ld; ladungZeigen(F.ladung); } if (P.g !== F.gang) gangSetzen(P.g); F.gangNr = P.gn; if (P.ph !== SP.phase) { SP.phase = P.ph; if (SP.phase === 'zumBagger') zielSetzen(LADESTELLE); else if (SP.phase === 'zumBrecher') zielSetzen({ x: KIPPSTELLE.x, z: KIPPSTELLE.z - 6 }); } SP.tonnen = P.to; SP.fuhren = P.fu; SP.strafen = P.st; SP.zeit = P.ze; }
+  // Fahrerwechsel: automatisch nach Zeit oder auf Wunsch, nur im Stand
+  if (KOOP.modus === 'bei' && KOOP.rolle === 'fahrer' && SP.aktiv) { KOOP.tauschT += dt; const faellig = KOOP.tauschWunsch || (KOOP.tauschMin > 0 && KOOP.tauschT > KOOP.tauschMin * 60); if (faellig) { if (Math.abs(F.v) < .8 && F.kippen < .02) tauschenJetzt(); else if (!KOOP.tauschHinweis) { KOOP.tauschHinweis = true; funkSpruchLokal('Fahrerwechsel fällig: Halt sicher an, dann übernimmt Dein Partner.', '#9fe8ff'); } } else KOOP.tauschHinweis = false; }
+}
+
 /* =========================================================================
    HAUPTSCHLEIFE
    ========================================================================= */
@@ -1157,11 +1259,15 @@ const uhr = new THREE.Clock(); let anzeigeT = 0, rueckT = 0, naviT = 0;
 let simZeit = 0, ANSICHT = 0, kurvenBlick = 0, kopfNeig = 0, vKopf = 0; const ansichtPos = new THREE.Vector3(), ansichtZiel = new THREE.Vector3();
 function ansichtWechseln() { if (renderer.xr.isPresenting) return; ANSICHT = (ANSICHT + 1) % 3; ansichtPos.set(0, 1e5, 0); funkSpruch(['Ansicht: Fahrerkabine', 'Ansicht: hinter dem SKW', 'Ansicht: von oben'][ANSICHT]); }
 addEventListener('wheel', e => { if (renderer.xr.isPresenting || ANSICHT) return; kamera.fov = Math.max(45, Math.min(95, kamera.fov + Math.sign(e.deltaY) * 4)); kamera.updateProjectionMatrix(); }, { passive: true });
+let leerlaufT = 0;
 function schritt(dtFest, ohneBild) {
-  const dt = dtFest || Math.min(.04, uhr.getDelta()); simZeit += dt; const t = simZeit;
-  eingabe(dt);
-  if (SP.aktiv || Math.abs(F.v) > .01) physik(dt);
-  federung(dt, t); schichtLogik(dt); baggerTick(dt, t); radladerTick(dt); kiTick(dt, t); staubTick(dt); weltTick(dt); tonTick(dt);
+  const dt = dtFest || Math.min(.04, uhr.getDelta());
+  if (!dtFest && !renderer.xr.isPresenting && (!$('#start').hidden || !$('#ergebnis').hidden)) { leerlaufT += dt; if (leerlaufT < 1.5) return; leerlaufT = 0; }
+  simZeit += dt; const t = simZeit;
+  if (!koopIstBeifahrer()) eingabe(dt);
+  koopTick(dt);
+  if (!koopIstBeifahrer() && (SP.aktiv || Math.abs(F.v) > .01)) physik(dt);
+  federung(dt, t); if (!koopIstBeifahrer()) schichtLogik(dt); baggerTick(dt, t); radladerTick(dt); kiTick(dt, t); staubTick(dt); weltTick(dt); tonTick(dt);
   // Mulde kippen (Hydraulik)
   F.kippen += Math.sign(F.kippZiel - F.kippen) * Math.min(Math.abs(F.kippZiel - F.kippen), dt * .12); MULDE_DREH.rotation.x = F.kippen * .95;
   // Staub hinter den Hinterrädern
@@ -1192,7 +1298,7 @@ function schritt(dtFest, ohneBild) {
 /* ---------- Start ---------- */
 let weltFertig = false;
 const welt = (async () => {
-  const pause = () => new Promise(r => setTimeout(r, 0)), info = t => { const el = $('#ladeInfo'); if (el) el.textContent = t; };
+  const pause = () => new Promise(r => setTimeout(r, 0)), info = t => { const el = $('#ladeInfo'); if (el) el.textContent = t; const l = $('#ladenText2'); if (l) l.textContent = t; };
   const schritte = [['Gelände', gelaende], ['Brecher und Werkstatt', brecher], ['Bagger', baggerBauen], ['Radlader', radladerBauen], ['Kalkwerk und Straßen', umgebungBauen], ['Wald', baeumePflanzen], ['Felsen', felsenStreuen], ['Gras', grasStreuen], ['Dampf', dampfBauen]];
   for (let i = 0; i < schritte.length; i++) { info(`Steinbruch wird gebaut … ${Math.round(i / schritte.length * 100)} % (${schritte[i][0]})`); await pause(); schritte[i][1](); }
   zusammenfassen(scene, new Set([LKW, KI.g, bagger.b, radlader.g, markierung, ...autos.map(a => a.g)])); zusammenfassen(bagger.b, new Set([bagger.oben])); zusammenfassen(KI.a, new Set([KI.ladung])); zusammenfassen(radlader.g);
@@ -1206,16 +1312,23 @@ async function vrLos(sitzung) {
     if (!weltFertig) { $('#vrInfo').textContent = 'VR läuft – Steinbruch wird noch gebaut …'; await welt; }
     let raum = 'local-floor'; try { await s.requestReferenceSpace('local-floor'); } catch (e) { raum = 'local'; }
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
-    s.addEventListener('end', () => { $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
-    $('#start').hidden = true;
+    s.addEventListener('end', () => { if (window.__vrFrei) window.__vrFrei(); $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
+    $('#start').hidden = true; if (window.__ladenAus) window.__ladenAus();
     setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: draufhauen. Zuerst GURT!', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }, { text: 'FREIE FAHRT', farbe: '#70ceec', aktion: () => { sitzEinstellen(); schichtStart(true); funkSpruch('Freie Fahrt ohne Zeitlimit: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. Erst GURT!'); } }]); }, 900);
-  } catch (e) { $('#vrInfo').textContent = 'VR konnte nicht starten: ' + e.message; }
+  } catch (e) { $('#vrInfo').textContent = 'VR konnte nicht starten: ' + e.message; if (window.__ladenFehler) window.__ladenFehler('VR konnte nicht starten: ' + e.message); }
 }
 window.__vrStart = () => vrLos(null);
+// Koop-Lobby auf der Startseite
+{ const raumCode = () => String(1000 + Math.floor(Math.random() * 9000));
+  const neu = $('#koopNeu'), bei = $('#koopBei'), aus = $('#koopAus');
+  if (neu) neu.onclick = () => { const r = raumCode(); KOOP.tauschMin = +$('#koopTausch').value; koopVerbinden(r, $('#koopModus').value, true); $('#koopCode').textContent = r; $('#koopRaum').value = r; aus.hidden = false; };
+  if (bei) bei.onclick = () => { const r = ($('#koopRaum').value || '').replace(/\D/g, '').slice(0, 4); if (r.length !== 4) { koopStatus('Bitte den 4-stelligen Raumcode eingeben.'); return; } KOOP.tauschMin = +$('#koopTausch').value; koopVerbinden(r, $('#koopModus').value, false); $('#koopCode').textContent = r; aus.hidden = false; };
+  if (aus) aus.onclick = () => { koopTrennen(); $('#koopCode').textContent = '–'; aus.hidden = true; koopStatus('Allein unterwegs.'); rolleSetzen('fahrer'); };
+}
 window.__vrSessionDa = () => vrLos(window.__xrSession);
 if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
-const pcStart = async frei => { if (!weltFertig) { $('#ladeInfo').textContent = 'Einen Moment, der Steinbruch wird noch gebaut …'; await welt; } tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. G = Gurt, C = Ansicht.'); };
+const pcStart = async frei => { if (window.__ladenAn) window.__ladenAn('Spiel startet …'); if (!weltFertig) { $('#ladeInfo').textContent = 'Einen Moment, der Steinbruch wird noch gebaut …'; await welt; } if (window.__ladenAus) window.__ladenAus(); tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. G = Gurt, C = Ansicht.'); };
 $('#pcBtn').onclick = () => pcStart(false); if ($('#freiBtn')) $('#freiBtn').onclick = () => pcStart(true);
-window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, TOUR, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt, randR, blick } };
+window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, TOUR, KOOP, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt, randR, blick } };
