@@ -173,6 +173,7 @@ const WERKSTRASSE_PX = [[1500, 360], [1560, 470], [1600, 600], [1620, 720], [161
 const WERKSHOF_W = WERKSHOF_PX.map(p => { const q = bild(p[0], p[1]); return [q.x, q.z]; });
 const FAHRWEGE = [[AARSTRASSE_PX, 6.5], [WERKSTRASSE_PX, 7], [TOR_PX, 7], [[[705, 190], [722, 600], [752, 1000], [780, 1596]], 6], ...WERKSWEGE_PX.map(w => [w, 6])].map(([pts, hb]) => ({ hb, pts: pts.map(p => bild(p[0], p[1])) }));
 function aufFahrweg(x, z) { for (const w of FAHRWEGE) for (let i = 0; i < w.pts.length - 1; i++) { const a = w.pts[i], b = w.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz; let t = ((x - a.x) * dx + (z - a.z) * dz) / l2; t = Math.max(0, Math.min(1, t)); if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < w.hb) return true; } return false; }
+function aufAsphalt(x, z) { for (const w of [FAHRWEGE[0], FAHRWEGE[3]]) for (let i = 0; i < w.pts.length - 1; i++) { const a = w.pts[i], b = w.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz; let t = ((x - a.x) * dx + (z - a.z) * dz) / l2; t = Math.max(0, Math.min(1, t)); if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < 6) return true; } return false; }
 function imWerkshof(x, z) { let r = false; const P = WERKSHOF_W; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) r = !r; } return r; }
 const RECHTECKE = [], KREISE = []; // feste Hindernisse: Gebäude (gedrehte Rechtecke) und Rundes (Öfen, Silos, Halden)
 function rechteck(x, z, b, t, dreh) { RECHTECKE.push({ x, z, hb: b / 2 + .2, ht: t / 2 + .2, c: Math.cos(dreh), s: Math.sin(dreh) }); }
@@ -438,6 +439,7 @@ const SCHEINW_LICHT = []; const scheinw = []; for (const s of [-1, 1]) { const l
 box(.9, 2.2, .3, 0x5a6066, -2.9, 2.4, -4.6, AUFBAU); // Aufstiegsleiter
 for (let i = 0; i < 5; i++) box(.85, .05, .3, 0x9aa4aa, -2.9, 1.5 + i * .42, -4.78, AUFBAU);
 for (const x of [.95, 1.45]) { zyl(.16, 2.2, 0x2a2a2a, x, 4.6, -2.6, AUFBAU, 10); zyl(.19, .25, 0x5a6066, x, 5.75, -2.6, AUFBAU, 10); } // Auspuff
+for (const s of [-1, 1]) { box(1.5, .12, 2.6, GELB, s * 2.2, 3.05, ACHSE_V, AUFBAU); box(.12, .6, 2.6, GELB, s * 2.92, 2.75, ACHSE_V, AUFBAU); } box(5.6, .5, .5, 0x2a2c30, 0, 1.7, -5.9, AUFBAU); // Kotflügel, Stoßfänger
 for (const s of [-1, 1]) { box(.4, .2, .08, 0xb01818, s * 2.7, 2.3, 5.55, AUFBAU); box(1.3, 1.1, .05, 0x1d1d1b, s * 2.25, 1.2, 3.55, AUFBAU); } // Rücklichter, Schmutzfänger
 box(1.2, .5, .5, 0x3a3a3a, 0, 1.3, 4.2, AUFBAU); // Hinterachsgehäuse
 zyl(.18, 1.6, 0x8a9096, -1.1, 2.6, 2.2, AUFBAU, 8).rotation.x = .9; zyl(.18, 1.6, 0x8a9096, 1.1, 2.6, 2.2, AUFBAU, 8).rotation.x = .9; // Kipphydraulik
@@ -1114,7 +1116,7 @@ function schritt(dtFest, ohneBild) {
   // Mulde kippen (Hydraulik)
   F.kippen += Math.sign(F.kippZiel - F.kippen) * Math.min(Math.abs(F.kippZiel - F.kippen), dt * .12); MULDE_DREH.rotation.x = F.kippen * .95;
   // Staub hinter den Hinterrädern
-  if (Math.abs(F.v) > 3 && Math.random() < Math.abs(F.v) / 14) { const [x, z] = radPos((Math.random() < .5 ? -1 : 1) * 3, 3); staubWolke(new THREE.Vector3(x, LKW.position.y + .5, z), 1); }
+  if (Math.abs(F.v) > 3 && Math.random() < Math.abs(F.v) / 14 && !aufAsphalt(F.x, F.z)) { const [x, z] = radPos((Math.random() < .5 ? -1 : 1) * 3, 3); staubWolke(new THREE.Vector3(x, LKW.position.y + .5, z), 1); }
   // Lenkrad + Hebel sichtbar bewegen
   LENKRAD.rotation.y = lenkradWinkel; HEBEL.rotation.x = -(F.gas - F.brems) * .45;
   // Dampf, Markierung
