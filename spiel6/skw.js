@@ -946,7 +946,7 @@ function spiegel(eltern, pos, normY, groesse, camPos, camY) {
   const rt = new THREE.WebGLRenderTarget(160, 256); const geo = new THREE.PlaneGeometry(groesse[0], groesse[1]); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
   const g = gruppe(...pos, eltern); g.rotation.y = normY; box(groesse[0] + .05, groesse[1] + .05, .05, 0x1d1d1b, 0, 0, -.03, g);
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8e4ea })); m.position.z = .002; g.add(m);
-  const cam = new THREE.PerspectiveCamera(26, groesse[0] / groesse[1], .5, 900); cam.position.set(...camPos); cam.rotation.set(-.06, camY, 0, 'YXZ'); eltern.add(cam);
+  const cam = new THREE.PerspectiveCamera(26, groesse[0] / groesse[1], .5, 350); cam.position.set(...camPos); cam.rotation.set(-.06, camY, 0, 'YXZ'); eltern.add(cam);
   SPIEGEL.push({ rt, cam, m }); return g;
 }
 spiegel(KABINE, [-1.52, 1.68, -.98], .9, [.26, .42], [-1.6, 1.7, -.95], Math.PI - .2);
@@ -1039,7 +1039,7 @@ function weltTick(dt) {
   kamera.getWorldPosition(kamW); himmel.position.copy(kamW);
   sonne.position.set(LKW.position.x + SONNE_RICHT.x * 260, LKW.position.y + SONNE_RICHT.y * 260, LKW.position.z + SONNE_RICHT.z * 260); sonne.target.position.copy(LKW.position);
   for (const w of wolken) { w.position.x += dt * 4; if (w.position.x > 1800) w.position.x -= 3600; }
-  autosTick(dt); tunnelTick(dt); knochenMalen();
+  autosTick(dt); tunnelTick(dt); knochenMalen(); waschTick(dt);
 }
 
 
@@ -1063,6 +1063,23 @@ function tageszeitSetzen(t) {
 // Laternen im Werk und am Brecher (leuchten abends)
 for (const [px, py, ox, oz] of [[1560, 470, 12, 0], [1600, 600, 12, 0], [1625, 720, -12, 0], [1610, 860, -12, 0], [1700, 660, 0, -12]]) { const p = bild(px, py), y = hoehe(p.x, p.z), q = { x: p.x + ox, z: p.z + oz }; box(.25, 10, .25, 0x6a7278, q.x, y + 5, q.z, scene); const l = box(1.2, .3, .6, new THREE.MeshBasicMaterial({ color: 0x8a8a80 }), q.x - .5, y + 10, q.z, scene); LAMPEN.push(l); KREISE.push({ x: q.x, z: q.z, r: .5 }); }
 { const y = hoehe(KIPPSTELLE.x, KIPPSTELLE.z - 6); for (const s of [-1, 1]) { const x = KIPPSTELLE.x + s * 11, z = KIPPSTELLE.z - 2; box(.25, 9, .25, 0x6a7278, x, y + 4.5, z, scene); LAMPEN.push(box(1.2, .3, .6, new THREE.MeshBasicMaterial({ color: 0x8a8a80 }), x, y + 9, z, scene)); KREISE.push({ x, z, r: .5 }); } }
+
+
+// Reifenwaschanlage am Werkstor: durchfahren und die Düsen sprühen
+const WASCH = (() => { const a = bild(1612, 650), b = bild(1760, 668), t = .45, c = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); return { c, fx: dx / l, fz: dz / l, nx: -dz / l, nz: dx / l }; })();
+const WASSER_N = 260, wasserPos = new Float32Array(WASSER_N * 3).fill(-999), wasserVel = new Float32Array(WASSER_N * 3), wasserLeb = new Float32Array(WASSER_N); let wasserI = 0;
+const wasserGeo = new THREE.BufferGeometry(); wasserGeo.setAttribute('position', new THREE.BufferAttribute(wasserPos, 3));
+const wasserPunkte = new THREE.Points(wasserGeo, new THREE.PointsMaterial({ color: 0xcfe8ff, size: .22, transparent: true, opacity: .75, depthWrite: false })); wasserPunkte.frustumCulled = false; scene.add(wasserPunkte);
+{ const { c, fx, fz, nx, nz } = WASCH, y = hoehe(c.x, c.z); for (const s of [-1, 1]) for (const v of [-7, 7]) { const px = c.x + nx * s * 8.5 + fx * v, pz = c.z + nz * s * 8.5 + fz * v; box(.6, 3.6, .6, 0x0460ad, px, y + 1.8, pz, scene); KREISE.push({ x: px, z: pz, r: .7 }); } for (const s of [-1, 1]) { const m = box(.3, .3, 15, 0x6a7278, c.x + nx * s * 8.4, y + 1, c.z + nz * s * 8.4, scene); m.rotation.y = Math.atan2(fx, fz); } const r = box(18, .15, 16, 0x5a6670, c.x, y + .07, c.z, scene); r.rotation.y = Math.atan2(fx, fz);
+  const sch = panel(6, 1.1, 600); sch.g.fillStyle = '#0460ad'; sch.g.fillRect(0, 0, sch.w, sch.h); sch.g.fillStyle = '#fff'; sch.g.font = `46px ${PIXEL}`; sch.g.textAlign = 'center'; sch.g.fillText('REIFENWÄSCHE', sch.w / 2, 72); sch.auf(); sch.m.position.set(c.x - fx * 7.4 + nx * 8.5, y + 4.4, c.z - fz * 7.4 + nz * 8.5); sch.m.rotation.y = Math.atan2(-fx, -fz); scene.add(sch.m); }
+let waschT = 0;
+function waschTick(dt) {
+  const { c, fx, fz, nx, nz } = WASCH, dx = F.x - c.x, dz = F.z - c.z, lang = dx * fx + dz * fz, quer = dx * nx + dz * nz, drin = Math.abs(lang) < 9 && Math.abs(quer) < 8;
+  if (drin) { const y = hoehe(c.x, c.z); for (let k = 0; k < 6; k++) { wasserI = (wasserI + 1) % WASSER_N; const s = Math.random() < .5 ? -1 : 1, v = (Math.random() - .5) * 14; wasserPos.set([c.x + nx * s * 8 + fx * v, y + .4 + Math.random() * 1.2, c.z + nz * s * 8 + fz * v], wasserI * 3); wasserVel.set([-nx * s * (5 + Math.random() * 3), 2 + Math.random() * 2, -nz * s * (5 + Math.random() * 3)], wasserI * 3); wasserLeb[wasserI] = .7; }
+    waschT -= dt; if (waschT <= 0) { waschT = .5; rauschStoss(.5, .12, 3200); if (SP.aktiv && Math.abs(F.v) > .5 && !SP.gewaschen) { SP.gewaschen = true; funkSpruch('Reifen gewaschen. Sauber auf die öffentliche Straße, so muss das!'); } } }
+  for (let i = 0; i < WASSER_N; i++) { if (wasserLeb[i] <= 0) { wasserPos[i * 3 + 1] = -999; continue; } wasserLeb[i] -= dt; for (let k = 0; k < 3; k++) wasserPos[i * 3 + k] += wasserVel[i * 3 + k] * dt; wasserVel[i * 3 + 1] -= 9.8 * dt; }
+  wasserGeo.attributes.position.needsUpdate = true;
+}
 
 /* =========================================================================
    HAUPTSCHLEIFE
