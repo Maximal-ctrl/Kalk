@@ -166,7 +166,7 @@ const FELDER_PX = [
 ];
 const AARSTRASSE_PX = [[0, 318], [330, 192], [700, 185], [1000, 203], [1300, 225], [1460, 262], [1620, 320], [1770, 440], [1850, 600], [1900, 760], [2020, 880], [2297, 1010]];
 const STRASSEN_PX = [AARSTRASSE_PX, [[705, 190], [722, 600], [752, 1000], [780, 1596]], [[2297, 1040], [2060, 1240], [1950, 1596]], [[1680, 360], [1700, 120], [1760, 0]]];
-const WERKSWEGE_PX = [[[748, 300], [758, 600], [780, 860], [880, 1060], [1000, 1110], [1100, 1135], [1160, 1150]], [[1160, 1150], [1350, 1110], [1520, 1070], [1680, 1000], [1730, 900]], [[1480, 340], [1500, 600], [1480, 860], [1430, 1000]]];
+const WERKSWEGE_PX = [[[712, 296], [748, 300]], [[748, 300], [758, 600], [780, 860], [880, 1060], [1000, 1110], [1100, 1135], [1160, 1150]], [[1160, 1150], [1350, 1110], [1520, 1070], [1680, 1000], [1730, 900]], [[1480, 340], [1500, 600], [1480, 860], [1430, 1000]]];
 const SOLAR = { a: bild(1350, 1335), b: bild(1755, 1596) };
 const WERKSHOF_PX = [[1478, 330], [1560, 300], [1640, 440], [1760, 690], [1760, 860], [1700, 1000], [1600, 1030], [1480, 1000], [1440, 860], [1470, 600]];
 const WERKSTRASSE_PX = [[1500, 360], [1560, 470], [1600, 600], [1620, 720], [1612, 860], [1582, 990]], TOR_PX = [[1612, 650], [1760, 668], [1852, 640]];
@@ -602,7 +602,7 @@ const markierung = new THREE.Group(); scene.add(markierung);
 { const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6, 40), new THREE.MeshBasicMaterial({ color: 0x70ceec, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .2; markierung.add(ring);
   const pfeil = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.6, 4), new THREE.MeshBasicMaterial({ color: 0x70ceec })); pfeil.rotation.x = Math.PI; pfeil.position.y = 12; markierung.add(pfeil); markierung.userData.pfeil = pfeil; }
 function schichtStart(frei = false) {
-  Object.assign(SP, { phase: 'zumBagger', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, aktiv: true, schaufeln: 0, gurt: false, gurtT: 0, frei }); gurtZeigen();
+  Object.assign(SP, { phase: 'zumBagger', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, aktiv: true, schaufeln: 0, gurt: false, gurtT: 0, frei, tour: frei ? 1 : null, gewaschen: false }); gurtZeigen(); if (typeof tourZeigen === 'function') tourZeigen();
   Object.assign(F, { x: START.x, z: START.z, psi: START.psi, v: 0, ladung: 0, gang: 'N', richtung: 1, kippen: 0, kippZiel: 0 }); lenkradWinkel = 0; ladungZeigen(0); gangSetzen('N');
   zielSetzen({ x: LADESTELLE.x, z: LADESTELLE.z, r: LADESTELLE.r });
   funkSpruch('Herr Ax (Leitstand): Moin SKW 3! Erst anschnallen (GURT), dann Gang V. Die Rampe geht links runter zur Sohle, Bagger steht im Westen. Tempo 30, rechts fahren, SKW 7 kommt Dir entgegen!');
@@ -992,6 +992,7 @@ function naviMalen() {
   const weit = Math.hypot(F.x - 20, F.z) > 235; const nwA = weit ? nw2 : nw;
   ng.drawImage(weit ? naviBG2 : naviBG, 0, 0);
   if (SP.ziel) { const [x, y] = nwA(SP.ziel.x, SP.ziel.z), r = 6 + (performance.now() / 120 % 6); ng.strokeStyle = '#70ceec'; ng.lineWidth = 2; ng.beginPath(); ng.arc(x, y, r, 0, 7); ng.stroke(); }
+  if (SP.frei && TOUR[SP.tour]) { const z = TOUR[SP.tour], [x, y] = nwA(z.x, z.z); ng.fillStyle = '#ffd21f'; ng.beginPath(); ng.arc(x, y, 5, 0, 7); ng.fill(); }
   if (KI.x || KI.z) { const [x, y] = nwA(KI.x, KI.z); ng.fillStyle = '#ff9a1f'; ng.beginPath(); ng.arc(x, y, 3.5, 0, 7); ng.fill(); }
   if (radlader && !weit) { const p = radlader.g.position, [x, y] = nw(p.x, p.z); ng.fillStyle = '#ffd21f'; ng.fillRect(x - 2, y - 2, 4, 4); }
   for (const a of autos) { const [x, y] = nwA(a.g.position.x, a.g.position.z); ng.fillStyle = '#e0e0e0'; ng.fillRect(x - 1.5, y - 1.5, 3, 3); }
@@ -1039,7 +1040,7 @@ function weltTick(dt) {
   kamera.getWorldPosition(kamW); himmel.position.copy(kamW);
   sonne.position.set(LKW.position.x + SONNE_RICHT.x * 260, LKW.position.y + SONNE_RICHT.y * 260, LKW.position.z + SONNE_RICHT.z * 260); sonne.target.position.copy(LKW.position);
   for (const w of wolken) { w.position.x += dt * 4; if (w.position.x > 1800) w.position.x -= 3600; }
-  autosTick(dt); tunnelTick(dt); knochenMalen(); waschTick(dt);
+  autosTick(dt); tunnelTick(dt); knochenMalen(); waschTick(dt); tourTick(dt);
 }
 
 
@@ -1080,6 +1081,23 @@ function waschTick(dt) {
   for (let i = 0; i < WASSER_N; i++) { if (wasserLeb[i] <= 0) { wasserPos[i * 3 + 1] = -999; continue; } wasserLeb[i] -= dt; for (let k = 0; k < 3; k++) wasserPos[i * 3 + k] += wasserVel[i * 3 + k] * dt; wasserVel[i * 3 + 1] -= 9.8 * dt; }
   wasserGeo.attributes.position.needsUpdate = true;
 }
+
+
+// Erkundungstour (freie Fahrt): Leuchtsäulen zeigen die nächsten Stationen
+const TOUR = [
+  { ...bild(1500, 380), text: 'Start: Brecher-Plateau. Fahr zur Werkstatt im Norden.', name: 'Plateau' },
+  { x: 214, z: -150, text: 'Werkstatt: Hier werden die SKW gewartet – Reifen, Hydraulik, Öl. Weiter durchs Werk nach Süden!' },
+  { ...bild(1618, 790), text: 'Verladung: Unter der Brücke werden Lkw mit Kalk befüllt. Weiter zur Reifenwäsche am Tor!' },
+  { x: WASCH.c.x, z: WASCH.c.z, text: 'Reifenwäsche: Damit kein Dreck auf die Straße kommt. Raus aufs Tor zur Aarstraße!' },
+  { ...bild(1852, 640), text: 'Aarstraße! Öffentliche Straße: vorsichtig, Autos bremsen für Dich. Fahr nach Norden Richtung Dorf.' },
+  { ...bild(1300, 226), text: 'Blick auf den Bruch: 6 Sohlen tief. Weiter nach Westen bis zur Kreuzung.' },
+  { ...bild(706, 190), text: 'Kreuzung am Dorf. Jetzt den Werksweg an der Westseite entlang nach Süden!' },
+  { ...bild(760, 700), text: 'Westrand der Grube: Hier wächst der Wald zurück. Weiter nach Süden zum Absetzteich.' },
+  { ...bild(1100, 1135), text: 'Absetzteich: Hier setzt sich der feine Kalkschlamm ab. Tour geschafft – stark gefahren!' }
+];
+const saeule = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: .35, depthWrite: false, side: THREE.DoubleSide })); saeule.visible = false; scene.add(saeule);
+function tourZeigen() { const z = TOUR[SP.tour]; if (!z) { saeule.visible = false; return; } saeule.visible = true; saeule.position.set(z.x, hoehe(z.x, z.z) + 30, z.z); }
+function tourTick(dt) { if (!SP.frei || SP.tour == null || SP.tour >= TOUR.length) return; saeule.material.opacity = .25 + Math.sin(performance.now() / 300) * .1; const z = TOUR[SP.tour]; if (Math.hypot(F.x - z.x, F.z - z.z) < 14) { funkSpruch('Tour ' + (SP.tour + 1) + '/' + TOUR.length + ': ' + z.text, '#9fe8ff'); ton(880, .1, 'sine', .08); ton(1320, .14, 'sine', .06); SP.tour++; tourZeigen(); } }
 
 /* =========================================================================
    HAUPTSCHLEIFE
@@ -1132,7 +1150,7 @@ async function vrLos(sitzung) {
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
     s.addEventListener('end', () => { $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
     $('#start').hidden = true;
-    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: draufhauen. Zuerst GURT!', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }, { text: 'FREIE FAHRT', farbe: '#70ceec', aktion: () => { sitzEinstellen(); schichtStart(true); funkSpruch('Freie Fahrt ohne Zeitlimit: Fahr durchs Werk, über die Werkstraße und die Aarstraße. Bagger und Brecher arbeiten trotzdem.'); } }]); }, 900);
+    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: draufhauen. Zuerst GURT!', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }, { text: 'FREIE FAHRT', farbe: '#70ceec', aktion: () => { sitzEinstellen(); schichtStart(true); funkSpruch('Freie Fahrt ohne Zeitlimit: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. Erst GURT!'); } }]); }, 900);
   } catch (e) { $('#vrInfo').textContent = 'VR konnte nicht starten: ' + e.message; }
 }
 window.__vrStart = () => vrLos(null);
@@ -1140,6 +1158,6 @@ window.__vrSessionDa = () => vrLos(window.__xrSession);
 if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
-const pcStart = frei => { tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt ohne Zeitlimit: Fahr durchs Werk, über die Werkstraße und die Aarstraße. Mit C wechselst Du die Ansicht.'); };
+const pcStart = frei => { tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. G = Gurt, C = Ansicht.'); };
 $('#pcBtn').onclick = () => pcStart(false); if ($('#freiBtn')) $('#freiBtn').onclick = () => pcStart(true);
-window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt, randR } };
+window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, TOUR, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt, randR } };
