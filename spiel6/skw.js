@@ -44,7 +44,7 @@ function zusammenfassen(wurzel, ausser = new Set()) {
   const neu = []; for (const { ma, geos } of gruppen.values()) { let n = 0; for (const g of geos) n += g.attributes.position.count; const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0; for (const g of geos) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; g.dispose(); } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); const mm = new THREE.Mesh(geo, ma); wurzel.add(mm); neu.push(mm); }
   return neu;
 }
-const hash = (x, y) => { let h = (Math.floor(x) * 374761393 + Math.floor(y) * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h ^ (h >>> 16)) / 4294967296; };
+const hash = (x, y) => { let h = (Math.floor(x) * 374761393 + Math.floor(y) * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }; // 0 … <1
 function rausch(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, s = t => t * t * (3 - 2 * t); const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * s(xf) + (c - a) * s(yf) + (a - b - c + d) * s(xf) * s(yf); }
 
 /* =========================================================================
@@ -974,12 +974,23 @@ const naviBG = document.createElement('canvas'); naviBG.width = 416; naviBG.heig
   punkt({ x: KIPPSTELLE.x, z: KIPPSTELLE.z + 8 }, '#ffd21f', 'BRECHER'); punkt(BAGGER_POS, '#ff9a3a', 'BAGGER'); punkt({ x: 234, z: -160 }, '#8fb0c0', 'WERKST.');
   g.fillStyle = '#70ceec'; g.font = 'bold 13px monospace'; g.fillText('N', 8, 18); g.beginPath(); g.moveTo(12, 22); g.lineTo(8, 32); g.lineTo(16, 32); g.fill();
 })();
+const naviBG2 = document.createElement('canvas'); naviBG2.width = 416; naviBG2.height = 256; const NK2 = .2, nw2 = (x, z) => [208 + (x - 60) * NK2, 128 + (z - 40) * NK2];
+(function naviUebersicht() {
+  const g = naviBG2.getContext('2d'); g.fillStyle = '#16261c'; g.fillRect(0, 0, 416, 256);
+  const poly = (pts, farbe) => { g.beginPath(); pts.forEach((p, i) => { const [x, y] = nw2(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.fillStyle = farbe; g.fill(); };
+  poly(WERKSHOF_PX.map(p => bild(p[0], p[1])), '#3a4448'); poly(RAND_PX.map(p => bild(p[0], p[1])), '#2a3c44');
+  for (const w of FAHRWEGE) { g.beginPath(); w.pts.forEach((p, i) => { const [x, y] = nw2(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = w.hb > 6.2 ? '#b8b8b0' : '#8a8a84'; g.lineWidth = w.hb > 6.2 ? 3 : 2; g.stroke(); }
+  g.beginPath(); RAMPE.forEach((p, i) => { const [x, y] = nw2(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = '#c9bf94'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#9fd'; g.font = '10px monospace'; const [ax, ay] = nw2(-100, -200); g.fillText('AARSTRASSE', ax, ay - 8); const [kx, ky] = nw2(250, 20); g.fillText('KALKWERK', kx + 10, ky);
+})();
 function naviMalen() {
-  ng.drawImage(naviBG, 0, 0);
-  if (SP.ziel) { const [x, y] = nw(SP.ziel.x, SP.ziel.z), r = 6 + (performance.now() / 120 % 6); ng.strokeStyle = '#70ceec'; ng.lineWidth = 2; ng.beginPath(); ng.arc(x, y, r, 0, 7); ng.stroke(); }
-  if (KI.x || KI.z) { const [x, y] = nw(KI.x, KI.z); ng.fillStyle = '#ff9a1f'; ng.beginPath(); ng.arc(x, y, 3.5, 0, 7); ng.fill(); }
-  if (radlader) { const p = radlader.g.position, [x, y] = nw(p.x, p.z); ng.fillStyle = '#ffd21f'; ng.fillRect(x - 2, y - 2, 4, 4); }
-  const [x, y] = nw(F.x, F.z); ng.save(); ng.translate(x, y); ng.rotate(-F.psi); ng.fillStyle = '#ffffff'; ng.strokeStyle = '#000'; ng.lineWidth = 1.5; ng.beginPath(); ng.moveTo(0, -9); ng.lineTo(6, 7); ng.lineTo(0, 3); ng.lineTo(-6, 7); ng.closePath(); ng.fill(); ng.stroke(); ng.restore();
+  const weit = Math.hypot(F.x - 20, F.z) > 235; const nwA = weit ? nw2 : nw;
+  ng.drawImage(weit ? naviBG2 : naviBG, 0, 0);
+  if (SP.ziel) { const [x, y] = nwA(SP.ziel.x, SP.ziel.z), r = 6 + (performance.now() / 120 % 6); ng.strokeStyle = '#70ceec'; ng.lineWidth = 2; ng.beginPath(); ng.arc(x, y, r, 0, 7); ng.stroke(); }
+  if (KI.x || KI.z) { const [x, y] = nwA(KI.x, KI.z); ng.fillStyle = '#ff9a1f'; ng.beginPath(); ng.arc(x, y, 3.5, 0, 7); ng.fill(); }
+  if (radlader && !weit) { const p = radlader.g.position, [x, y] = nw(p.x, p.z); ng.fillStyle = '#ffd21f'; ng.fillRect(x - 2, y - 2, 4, 4); }
+  for (const a of autos) { const [x, y] = nwA(a.g.position.x, a.g.position.z); ng.fillStyle = '#e0e0e0'; ng.fillRect(x - 1.5, y - 1.5, 3, 3); }
+  const [x, y] = nwA(F.x, F.z); ng.save(); ng.translate(x, y); ng.rotate(-F.psi); ng.fillStyle = '#ffffff'; ng.strokeStyle = '#000'; ng.lineWidth = 1.5; ng.beginPath(); ng.moveTo(0, -9); ng.lineTo(6, 7); ng.lineTo(0, 3); ng.lineTo(-6, 7); ng.closePath(); ng.fill(); ng.stroke(); ng.restore();
   ng.fillStyle = 'rgba(0,0,0,.55)'; ng.fillRect(0, 226, 416, 30); ng.fillStyle = '#ffd21f'; ng.font = 'bold 15px monospace';
   const ziel = { zumBagger: 'ZUM BAGGER', laden: 'BELADEN – GANG N', zumBrecher: 'ZUM BRECHER', kippen: 'KIPPEN!', start: '' }[SP.phase] || '';
   const d = SP.ziel ? Math.round(Math.hypot(SP.ziel.x - F.x, SP.ziel.z - F.z)) + ' m' : ''; ng.fillText(`${ziel}  ${d}`, 10, 246);
@@ -1009,7 +1020,7 @@ let QUALI = 'normal';
 function qualitaetSetzen(q, vr) {
   if (q === 'auto') q = vr ? 'normal' : 'hoch'; QUALI = q;
   sonne.castShadow = q === 'hoch';
-  if (baumKronen) { const n = baumKronen.userData.max, k = q === 'schnell' ? Math.floor(n * .45) : n; baumKronen.count = baumStaemme.count = k; }
+  if (baumKronen) { const n = baumKronen.userData.max, k = Math.floor(n * (q === 'schnell' ? .4 : q === 'normal' ? .55 : 1)); baumKronen.count = baumStaemme.count = k; }
   renderer.setPixelRatio(q === 'schnell' ? 1 : Math.min(2, devicePixelRatio));
   try { renderer.xr.setFramebufferScaleFactor(q === 'schnell' ? .85 : q === 'hoch' ? 1.15 : 1); } catch (e) {}
   try { renderer.xr.setFoveation(q === 'schnell' ? 1 : q === 'normal' ? .7 : .35); } catch (e) {}
@@ -1045,7 +1056,7 @@ function tageszeitSetzen(t) {
   if (abend && !LICHT_AN) lichtUmschalten(); if (!abend && LICHT_AN) lichtUmschalten();
 }
 // Laternen im Werk und am Brecher (leuchten abends)
-for (const [px, py, ox, oz] of [[1560, 470, 12, 0], [1600, 600, 12, 0], [1625, 720, -12, 0], [1610, 860, -12, 0], [1700, 660, 0, -12], [1500, 380, 12, 0]]) { const p = bild(px, py), y = hoehe(p.x, p.z), q = { x: p.x + ox, z: p.z + oz }; box(.25, 10, .25, 0x6a7278, q.x, y + 5, q.z, scene); const l = box(1.2, .3, .6, new THREE.MeshBasicMaterial({ color: 0x8a8a80 }), q.x - .5, y + 10, q.z, scene); LAMPEN.push(l); KREISE.push({ x: q.x, z: q.z, r: .5 }); }
+for (const [px, py, ox, oz] of [[1560, 470, 12, 0], [1600, 600, 12, 0], [1625, 720, -12, 0], [1610, 860, -12, 0], [1700, 660, 0, -12]]) { const p = bild(px, py), y = hoehe(p.x, p.z), q = { x: p.x + ox, z: p.z + oz }; box(.25, 10, .25, 0x6a7278, q.x, y + 5, q.z, scene); const l = box(1.2, .3, .6, new THREE.MeshBasicMaterial({ color: 0x8a8a80 }), q.x - .5, y + 10, q.z, scene); LAMPEN.push(l); KREISE.push({ x: q.x, z: q.z, r: .5 }); }
 { const y = hoehe(KIPPSTELLE.x, KIPPSTELLE.z - 6); for (const s of [-1, 1]) { const x = KIPPSTELLE.x + s * 11, z = KIPPSTELLE.z - 2; box(.25, 9, .25, 0x6a7278, x, y + 4.5, z, scene); LAMPEN.push(box(1.2, .3, .6, new THREE.MeshBasicMaterial({ color: 0x8a8a80 }), x, y + 9, z, scene)); KREISE.push({ x, z, r: .5 }); } }
 
 /* =========================================================================
@@ -1109,4 +1120,4 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { i
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
 const pcStart = frei => { tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt ohne Zeitlimit: Fahr durchs Werk, über die Werkstraße und die Aarstraße. Mit C wechselst Du die Ansicht.'); };
 $('#pcBtn').onclick = () => pcStart(false); if ($('#freiBtn')) $('#freiBtn').onclick = () => pcStart(true);
-window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt } };
+window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt, randR } };
