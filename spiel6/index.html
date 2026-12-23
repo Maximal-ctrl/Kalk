@@ -44,7 +44,8 @@ a{color:#b4e8f7}
   <p>Du sitzt in der Kabine eines 60-Tonnen-Muldenkippers. Fahr die Rampe runter zum Bagger, lass Dich mit 90 t Kalkstein beladen, bring alles rauf zum Brecher und kipp rückwärts in den Bunker. Bodenwellen, Schlaglöcher und Diesel inklusive.</p>
   <p class="fein" id="vrInfo">VR wird geprüft …</p>
   <button class="k gross" id="vrBtn">In VR starten</button>
-  <button class="k zweit" id="pcBtn">Am Bildschirm fahren</button>
+  <button class="k zweit" id="pcBtn">Am Bildschirm: Schicht fahren</button>
+  <button class="k zweit" id="freiBtn">Am Bildschirm: Freie Fahrt (Werk, Straßen)</button>
   <label>Schütteln: <select id="schuetteln"><option value="1.6">stark</option><option value="1" selected>normal</option><option value="0.4">wenig</option><option value="0">aus</option></select></label>
   <label>Grafik: <select id="grafik"><option value="auto" selected>automatisch</option><option value="hoch">hoch (Schatten, beide Spiegel)</option><option value="normal">normal</option><option value="schnell">schnell (für ältere Brillen)</option></select></label>
   <label><input type="checkbox" id="tunnel"> Komfort-Tunnel in VR (Rand wird in Kurven dunkler, hilft gegen Übelkeit)</label>
@@ -52,8 +53,8 @@ a{color:#b4e8f7}
   <p class="fein"><a href="../">← Alle Spiele</a></p>
 </div></div>
 <div class="ov" id="ergebnis" hidden><div class="karte" id="ergebnisBox"></div></div>
-<div id="pcHud" hidden><div id="pcInfo">Gang V einlegen und losfahren!</div><div id="pcTasten">G Gurt · W Gas · S Bremse · A/D lenken · V/N/R Gang · K kippen · H hupen · Maus ziehen = umsehen</div></div>
-<div id="touch" hidden><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="g">GURT</button><button data-t="v">V</button><button data-t="n">N</button><button data-t="r2" onclick="">R</button><button data-t="k">KIPP</button><button data-t="h">📯</button></div><div><button class="b" data-t="b">BREMS</button><button class="g" data-t="g">GAS</button></div></div>
+<div id="pcHud" hidden><div id="pcInfo">Gang V einlegen und losfahren!</div><div id="pcTasten">G Gurt · W Gas · S Bremse · A/D lenken · V/N/R Gang · K kippen · H hupen · C Ansicht · Mausrad Zoom · Maus ziehen = umsehen</div></div>
+<div id="touch" hidden><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="g">GURT</button><button data-t="v">V</button><button data-t="n">N</button><button data-t="r2" onclick="">R</button><button data-t="k">KIPP</button><button data-t="h">📯</button><button data-t="c">CAM</button></div><div><button class="b" data-t="b">BREMS</button><button class="g" data-t="g">GAS</button></div></div>
 <script src="../config.js?v=1796930750"></script>
 <script>
 window.onerror = (m, q, z) => { const i = document.getElementById('vrInfo'); if (i) i.textContent = 'Fehler beim Laden: ' + m + ' (Zeile ' + z + ')'; };
@@ -65,6 +66,6 @@ document.getElementById('vrBtn').onclick = async () => {
   catch (e) { info.textContent = 'VR konnte nicht starten: ' + e.message; }
 };
 </script>
-<script type="module" src="skw.js?v=9"></script>
+<script type="module" src="skw.js?v=11"></script>
 </body>
 </html>

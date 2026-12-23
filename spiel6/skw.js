@@ -18,7 +18,7 @@ renderer.xr.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; 
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd7e6ef); scene.fog = new THREE.Fog(0xd3e2ec, 320, 2100);
-const kamera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .03, 4200);
+const kamera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, .03, 4200);
 addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x8f8370, 1.15));
 const sonne = new THREE.DirectionalLight(0xfff0da, 2.1); sonne.position.set(-150, 220, 90); scene.add(sonne, sonne.target);
@@ -87,7 +87,7 @@ function grube(x, z) {
   const g = grubenU(x, z), u = g.u;
   if (u <= 0) {
     const d = -u; let nahTeich = 1; for (const t of TEICHE_AUSSEN) nahTeich = Math.min(nahTeich, Math.max(0, (Math.sqrt(teichE(t, x, z)) - 1) * 1.2));
-    const huegel = (rausch(x * .006 + 3, z * .006) - .5) * 12 * Math.min(1, Math.max(0, (d - 70) / 160)) * Math.min(1, nahTeich);
+    const huegel = (rausch(x * .006 + 3, z * .006) - .5) * 14 * Math.min(1, Math.max(0, (Math.hypot(x, z) - 680) / 260)) * Math.min(1, nahTeich);
     const wall = d < 9 ? Math.max(0, 1 - Math.abs(d - 5) / 2.6) * 1.3 : 0; // Sicherheitswall an der Bruchkante
     return huegel + wall + (rausch(x * .05, z * .05) - .5) * .25 * Math.min(1, d / 40);
   }
@@ -136,7 +136,7 @@ function hoehe(x, z) {
   return y;
 }
 const plateauFahrbar = (x, z) => x > PLATEAU.x0 + 3.2 && x < PLATEAU.x1 - 3.2 && z > PLATEAU.z0 + 3.2 && z < PLATEAU.z1 - 3.2;
-function befahrbar(x, z) { return naechsterRampenpunkt(x, z).d < BAHN + .6 || plateauFahrbar(x, z) || aufSohle(x, z); }
+function befahrbar(x, z) { if (naechsterRampenpunkt(x, z).d < BAHN + .6 || plateauFahrbar(x, z) || aufSohle(x, z)) return true; if (Math.abs(x) > 900 || Math.abs(z) > 900 || grubenU(x, z).u > -6) return false; return aufFahrweg(x, z) || imWerkshof(x, z); }
 
 /* ---------- Bodentextur: Luftbild-Layout gemalt (Felder, Wald, Straßen, Werk) ---------- */
 const WELT = { x0: -1100, z0: -1050, g: 2200 }, BT = 2048, BK = BT / WELT.g;
@@ -168,6 +168,15 @@ const AARSTRASSE_PX = [[0, 318], [330, 192], [700, 185], [1000, 203], [1300, 225
 const STRASSEN_PX = [AARSTRASSE_PX, [[705, 190], [722, 600], [752, 1000], [780, 1596]], [[2297, 1040], [2060, 1240], [1950, 1596]], [[1680, 360], [1700, 120], [1760, 0]]];
 const WERKSWEGE_PX = [[[748, 300], [758, 600], [780, 860], [880, 1060], [1000, 1110], [1100, 1135], [1160, 1150]], [[1160, 1150], [1350, 1110], [1520, 1070], [1680, 1000], [1730, 900]], [[1480, 340], [1500, 600], [1480, 860], [1430, 1000]]];
 const SOLAR = { a: bild(1350, 1335), b: bild(1755, 1596) };
+const WERKSHOF_PX = [[1478, 330], [1560, 300], [1640, 440], [1760, 690], [1760, 860], [1700, 1000], [1600, 1030], [1480, 1000], [1440, 860], [1470, 600]];
+const WERKSTRASSE_PX = [[1500, 360], [1560, 470], [1600, 600], [1620, 720], [1612, 860], [1582, 990]], TOR_PX = [[1612, 650], [1760, 668], [1852, 640]];
+const WERKSHOF_W = WERKSHOF_PX.map(p => { const q = bild(p[0], p[1]); return [q.x, q.z]; });
+const FAHRWEGE = [[AARSTRASSE_PX, 6.5], [WERKSTRASSE_PX, 7], [TOR_PX, 7], [[[705, 190], [722, 600], [752, 1000], [780, 1596]], 6], ...WERKSWEGE_PX.map(w => [w, 6])].map(([pts, hb]) => ({ hb, pts: pts.map(p => bild(p[0], p[1])) }));
+function aufFahrweg(x, z) { for (const w of FAHRWEGE) for (let i = 0; i < w.pts.length - 1; i++) { const a = w.pts[i], b = w.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz; let t = ((x - a.x) * dx + (z - a.z) * dz) / l2; t = Math.max(0, Math.min(1, t)); if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < w.hb) return true; } return false; }
+function imWerkshof(x, z) { let r = false; const P = WERKSHOF_W; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) r = !r; } return r; }
+const RECHTECKE = [], KREISE = []; // feste Hindernisse: Gebäude (gedrehte Rechtecke) und Rundes (Öfen, Silos, Halden)
+function rechteck(x, z, b, t, dreh) { RECHTECKE.push({ x, z, hb: b / 2 + .2, ht: t / 2 + .2, c: Math.cos(dreh), s: Math.sin(dreh) }); }
+function inRechteck(px, pz) { for (const R of RECHTECKE) { const dx = px - R.x, dz = pz - R.z, lx = dx * R.c - dz * R.s, lz = dx * R.s + dz * R.c; if (Math.abs(lx) < R.hb && Math.abs(lz) < R.ht) return true; } return false; }
 function bodenMalen(g) {
   const W = BT;
   // Umland: zufällige Felderstreifen
@@ -183,12 +192,13 @@ function bodenMalen(g) {
   // Kalkwerk-Gelände, Halden, Werkswege
   polyPx(g, [[1478, 330], [1560, 300], [1640, 440], [1760, 690], [1760, 860], [1700, 1000], [1600, 1030], [1480, 1000], [1440, 860], [1470, 600]], '#cfcdc4');
   polyPx(g, [[1700, 985], [1800, 1010], [1830, 1100], [1740, 1110]], '#dcd8cc');
-  for (const w of WERKSWEGE_PX) linePx(g, w, '#e8e5dc', 9);
+  for (const w of WERKSWEGE_PX) linePx(g, w, '#e8e5dc', 10);
+  linePx(g, WERKSTRASSE_PX, '#9a9a94', 13); linePx(g, TOR_PX, '#9a9a94', 13);
   // Grube: helle Grundfarbe (Bermen/Wände färbt das Gelände selbst)
   polyPx(g, RAND_PX, '#e6e2d8');
   linePx(g, [...RAND_PX, RAND_PX[0]], '#e9e6dd', 16);
   // Straßen mit Mittellinie
-  for (const s of STRASSEN_PX) { linePx(g, s, '#5a5c5e', 8); g.setLineDash([3 * BK, 6 * BK]); linePx(g, s, '#e8e8e0', .25); g.setLineDash([]); }
+  for (const s of STRASSEN_PX) { linePx(g, s, '#5a5c5e', 10); g.setLineDash([3 * BK, 6 * BK]); linePx(g, s, '#e8e8e0', .25); g.setLineDash([]); }
   // Teiche außen
   for (const t of TEICHE_AUSSEN) { const [a, b] = zuBT(t); g.beginPath(); g.ellipse(a, b, (t.rx + 3) * BK, (t.rz + 3) * BK, 0, 0, 7); g.fillStyle = '#eeeee6'; g.fill(); }
   // Solarpark-Fläche
@@ -281,6 +291,15 @@ const wolken = []; for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new T
 /* ---------- Bäume, Häuser, Kalkwerk, Solarpark, Autos ---------- */
 function imPoly(px, py, poly) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) r = !r; } return r; }
 let baumKronen = null, baumStaemme = null;
+function felsenStreuen() {
+  const N = 1400, geo = new THREE.DodecahedronGeometry(1, 0), im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true }), N), o = new THREE.Object3D(), c = new THREE.Color(); let n = 0;
+  for (let i = 0; i < N * 3 && n < N; i++) {
+    const th = hash(i, 31) * Math.PI * 2 - Math.PI, Z = stufeZ(th), k = Math.floor(hash(i, 32) * (STUFEN + 1)); let u = k < STUFEN ? k * Z + W_WAND + .3 + hash(i, 33) * 2.2 : STUFEN * Z + 1 + hash(i, 34) * 8;
+    const r = randR(th) - u, x = Math.cos(th) * r, z = Math.sin(th) * r; if (naechsterRampenpunkt(x, z).d < BAHN + 4 || imPlateau(x, z) || imTeich(x, z, 4)) continue;
+    const gr = .25 + Math.pow(hash(i, 35), 3) * 1.6; o.position.set(x, hoehe(x, z) + gr * .3, z); o.rotation.set(hash(i, 36) * 6, hash(i, 37) * 6, 0); o.scale.set(gr * (1 + hash(i, 38) * .6), gr * .7, gr); o.updateMatrix(); im.setMatrixAt(n, o.matrix); c.setHSL(.1, .08, .7 + hash(i, 39) * .15); im.setColorAt(n, c); n++;
+  }
+  im.count = n; im.castShadow = im.receiveShadow = true; scene.add(im);
+}
 function baeumePflanzen() {
   const MAX = 3600, kr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), MAX), st = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .26, 1, 5, 1, true), mat(0x5a4632), MAX);
   const o = new THREE.Object3D(), c = new THREE.Color(); let n = 0;
@@ -295,25 +314,35 @@ function baeumePflanzen() {
   for (let k = 0; k < AARSTRASSE_PX.length - 1 && n < MAX; k++) { const [ax, ay] = AARSTRASSE_PX[k], [bx, by] = AARSTRASSE_PX[k + 1], l = Math.hypot(bx - ax, by - ay); for (let t = 0; t < l && n < MAX; t += 26) { const f = t / l, px = ax + (bx - ax) * f, py = ay + (by - ay) * f + 14; const p = pruefen(px, py); if (!p) continue; const y = hoehe(p.x, p.z); o.position.set(p.x, y + 7, p.z); o.scale.set(3.4, 4.2, 3.4); o.rotation.set(0, t, 0); o.updateMatrix(); kr.setMatrixAt(n, o.matrix); c.setHSL(.25, .45, .24); kr.setColorAt(n, c); o.position.set(p.x, y + 2, p.z); o.scale.set(1, 4, 1); o.updateMatrix(); st.setMatrixAt(n, o.matrix); n++; } }
   kr.count = st.count = n; kr.instanceMatrix.needsUpdate = st.instanceMatrix.needsUpdate = true; kr.castShadow = true; scene.add(kr, st); baumKronen = kr; baumStaemme = st; baumKronen.userData.max = n;
 }
-function haus(x, z, b, t, h, dreh, wand, dach, p = scene) { const g = gruppe(x, hoehe(x, z), z, p); g.rotation.y = dreh; box(b, h, t, wand, 0, h / 2, 0, g); const r = b * .62, geo = new THREE.CylinderGeometry(r, r, t * 1.06, 3); geo.rotateX(-Math.PI / 2); const d = new THREE.Mesh(geo, mat(dach, { flatShading: true })); d.scale.y = .45; d.position.y = h + .5 * r * .45; g.add(d); box(.9, 2.2, .9, 0x8a5a44, b * .25, h + r * .5, 0, g); return g; }
-function halle(px, py, b, t, h, dreh = 0, farbe = 0xd9dad6, dach = 0x9aa0a4) { const p = bild(px, py), g = gruppe(p.x, hoehe(p.x, p.z), p.z, scene); g.rotation.y = dreh; box(b, h, t, farbe, 0, h / 2, 0, g); box(b + .4, .5, t + .4, dach, 0, h + .25, 0, g); for (let i = 0; i < Math.floor(b / 7); i++) box(1.2, h * .25, .1, 0x6d7d8a, -b / 2 + 3.5 + i * 7, h * .7, t / 2 + .06, g); return g; }
+function haus(x, z, b, t, h, dreh, wand, dach, p = scene) { const g = gruppe(x, hoehe(x, z), z, p); g.rotation.y = dreh; rechteck(x, z, b, t, dreh); box(b, h, t, wand, 0, h / 2, 0, g); const r = b * .62, geo = new THREE.CylinderGeometry(r, r, t * 1.06, 3); geo.rotateX(-Math.PI / 2); const d = new THREE.Mesh(geo, mat(dach, { flatShading: true })); d.scale.y = .45; d.position.y = h + .5 * r * .45; g.add(d); box(.9, 2.2, .9, 0x8a5a44, b * .25, h + r * .5, 0, g); return g; }
+const FASSADE = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = x % 16 ? 'rgba(0,0,0,.05)' : 'rgba(0,0,0,.11)'; g.fillRect(x, 0, 2, h); } g.fillStyle = 'rgba(40,60,80,.85)'; for (let i = 0; i < 6; i++) g.fillRect(14 + i * 40, 70, 26, 34); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, h - 10, w, 10); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, w, 6); });
+const fassadenMat = new Map(); const fassade = farbe => { if (!fassadenMat.has(farbe)) fassadenMat.set(farbe, new THREE.MeshLambertMaterial({ map: FASSADE, color: farbe })); return fassadenMat.get(farbe); };
+function halle(px, py, b, t, h, dreh = 0, farbe = 0xd9dad6, dach = 0x9aa0a4) { const p = bild(px, py), g = gruppe(p.x, hoehe(p.x, p.z), p.z, scene); g.rotation.y = dreh; rechteck(p.x, p.z, b, t, dreh); box(b, h, t, fassade(farbe), 0, h / 2, 0, g); box(Math.min(6, b * .3), Math.min(5, h * .6), .1, 0x5a6066, -b / 4, Math.min(5, h * .6) / 2, t / 2 + .05, g); box(b + .4, .5, t + .4, dach, 0, h + .25, 0, g); for (let i = 0; i < Math.floor(b / 7); i++) box(1.2, h * .25, .1, 0x6d7d8a, -b / 2 + 3.5 + i * 7, h * .7, t / 2 + .06, g); return g; }
 let autos = [];
 function umgebungBauen() {
   // Dorf im Nordwesten (Hahnstätten-Rand) und Gewerbe
   for (let i = 0; i < 26; i++) { const p = bild(170 + hash(i, 1) * 320, 40 + hash(i, 2) * 140); if (hash(i, 9) < .25) continue; haus(p.x, p.z, 8 + hash(i, 3) * 5, 9 + hash(i, 4) * 6, 5 + hash(i, 5) * 3, hash(i, 6) * .4 - .2, [0xeee7dc, 0xe7ddc8, 0xf2efe8][i % 3], [0xa0412d, 0x7b3a2a, 0x4a4a4a][i % 3]); }
   halle(400, 120, 40, 22, 9, .1, 0xd8d8d0, 0x6a7a8a); halle(440, 90, 22, 14, 7, .1);
-  // Kalkwerk im Osten: Schachtöfen, Silos, Hallen, Schornstein, Bänder
-  const werk = [[1560, 560, 34, 22, 30, -.5], [1520, 800, 44, 26, 15, -.2], [1610, 960, 64, 42, 18, -.15], [1700, 530, 30, 14, 10, -.95], [1650, 860, 22, 22, 24, -.3]];
-  for (const w of werk) halle(w[0], w[1], w[2], w[3], w[4], w[5]);
-  for (const [px, py, l] of [[1800, 760, 46], [1830, 860, 46], [1880, 940, 46], [2060, 960, 44]]) halle(px, py, l, 13, 6, -.52, 0xc9c9c0, 0x8a8e90);
-  const ofen = [[1535, 600], [1570, 615], [1605, 640], [1585, 690]];
-  for (const [px, py] of ofen) { const p = bild(px, py), y = hoehe(p.x, p.z); zyl(4.2, 46, 0xd2d0c8, p.x, y + 23, p.z, scene, 14); zyl(5.2, 2, 0x7a8288, p.x, y + 30, p.z, scene, 14); zyl(5.2, 1.4, 0x7a8288, p.x, y + 46.5, p.z, scene, 14); box(3, 10, 3, 0x9aa0a4, p.x + 5, y + 51, p.z, scene); dampfQuellen.push(new THREE.Vector3(p.x, y + 48, p.z)); }
-  for (const [px, py] of [[1640, 720], [1662, 742], [1684, 764], [1706, 786]]) { const p = bild(px, py), y = hoehe(p.x, p.z); zyl(5, 30, 0xeceae4, p.x, y + 15, p.z, scene, 18); zyl(5.1, 1.5, 0xb9bcbe, p.x, y + 30.5, p.z, scene, 18, 1.5); }
-  { const p = bild(1590, 575), y = hoehe(p.x, p.z); zyl(1.9, 62, 0xc8c6c0, p.x, y + 31, p.z, scene, 12, 2.6); zyl(2, 2, 0xd23a30, p.x, y + 58, p.z, scene, 12); dampfQuellen.push(new THREE.Vector3(p.x, y + 62, p.z)); }
-  const band = (a, b, h0, h1, breite = 2.4) => { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), ya = hoehe(a.x, a.z) + h0, yb = hoehe(b.x, b.z) + h1; const m = box(breite, 1.3, l, 0x50585e, (a.x + b.x) / 2, (ya + yb) / 2, (a.z + b.z) / 2, scene); m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(dx, dz); m.rotation.x = -Math.atan2(yb - ya, l); for (let t = 12; t < l - 6; t += 18) { const px = a.x + dx * t / l, pz = a.z + dz * t / l, py = ya + (yb - ya) * t / l; box(.5, py - hoehe(px, pz), .5, 0x6a7278, px, (py + hoehe(px, pz)) / 2, pz, scene); } };
-  band(bild(1700, 820), bild(2150, 1250), 8, 6); band({ x: KIPPSTELLE.x + 6, z: KIPPSTELLE.z + 22 }, bild(1560, 560), 10, 22, 2.2); band(bild(1610, 960), bild(1765, 1050), 12, 8);
+  // Kalkwerk im Osten (Aarstraße 1): Schachtöfen, Silos, Aufbereitung, PCC- und Hydratanlage, Verwaltung, Verladung
+  const P = (px, py) => bild(px, py);
+  halle(1700, 520, 30, 14, 11, -.95, 0xeef0ee, 0x0460ad); halle(1735, 560, 16, 10, 7, -.95, 0xe2e4e0, 0x7a8288); // Verwaltung, Labor
+  halle(1515, 830, 46, 26, 22, -.12, 0xd8dad8, 0x8a9096); // Aufbereitung (Brechen, Mahlen, Klassieren)
+  halle(1670, 965, 52, 34, 16, -.15, 0xdcdedc, 0x9aa0a4); halle(1705, 870, 24, 18, 19, -.3, 0xe8e8e4, 0x8a9096); // PCC- und Hydratanlage
+  halle(1500, 940, 30, 18, 12, -.1, 0xd0d2d0, 0x7a8288); // Lager
+  { const ofenH = 0; for (const [i, [px, py]] of [[1522, 545], [1528, 590], [1534, 635], [1540, 680]].entries()) { const p = P(px, py), y = hoehe(p.x, p.z); zyl(4.4, 44, 0xd6d4cc, p.x, y + 22, p.z, scene, 16); for (const hh of [10, 20, 30]) zyl(4.6, .6, 0x8a9096, p.x, y + hh, p.z, scene, 16); box(10, 1, 10, 0x6a7278, p.x, y + 44.5, p.z, scene); box(3, 9, 3, 0x9aa0a4, p.x + 3, y + 49, p.z + 2, scene); box(.25, 44, .25, 0x6a7278, p.x + 4.8, y + 22, p.z + 4.8, scene); box(.25, 44, .25, 0x6a7278, p.x - 4.8, y + 22, p.z + 4.8, scene); KREISE.push({ x: p.x, z: p.z, r: 6 }); dampfQuellen.push(new THREE.Vector3(p.x + 3, y + 54, p.z + 2)); const nr = panel(4, 2.2, 256); nr.g.fillStyle = '#0460ad'; nr.g.fillRect(0, 0, nr.w, nr.h); nr.g.fillStyle = '#fff'; nr.g.font = `70px ${PIXEL}`; nr.g.textAlign = 'center'; nr.g.fillText('OFEN ' + (i + 1), nr.w / 2, 90); nr.auf(); nr.m.position.set(p.x + 4.45, y + 16, p.z); nr.m.rotation.y = Math.PI / 2; scene.add(nr.m); } }
+  for (const [px, py] of [[1680, 715], [1700, 738], [1720, 761], [1740, 784]]) { const p = P(px, py), y = hoehe(p.x, p.z); zyl(5, 30, 0xeceae4, p.x, y + 15, p.z, scene, 18); zyl(5.1, 1.5, 0xb9bcbe, p.x, y + 30.5, p.z, scene, 18, 1.5); KREISE.push({ x: p.x, z: p.z, r: 5.6 }); }
+  { const p = P(1500, 625), y = hoehe(p.x, p.z); zyl(1.9, 62, 0xc8c6c0, p.x, y + 31, p.z, scene, 12, 2.6); zyl(2, 2, 0xd23a30, p.x, y + 58, p.z, scene, 12); dampfQuellen.push(new THREE.Vector3(p.x, y + 62, p.z)); KREISE.push({ x: p.x, z: p.z, r: 3 }); }
+  // Verladebrücke über der Werkstraße (durchfahrbar, 9 m Durchfahrtshöhe)
+  { const a = P(1612, 860), b = P(1620, 720), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), c = { x: a.x + dx * .5, z: a.z + dz * .5 }, nx = -dz / l, nz = dx / l, y = hoehe(c.x, c.z);
+    for (const sgn of [-1, 1]) for (const v of [-6, 6]) { const px = c.x + nx * sgn * 11 + dx / l * v, pz = c.z + nz * sgn * 11 + dz / l * v; box(1.2, 9, 1.2, 0x6a7278, px, y + 4.5, pz, scene); KREISE.push({ x: px, z: pz, r: 1 }); }
+    const br = box(26, 7, 16, 0xe4e4e0, c.x, y + 12.5, c.z, scene); br.rotation.y = Math.atan2(dx, dz) + Math.PI / 2; const ba = box(26.4, .6, 16.4, 0x0460ad, c.x, y + 16.2, c.z, scene); ba.rotation.y = br.rotation.y;
+    const vs = panel(8, 1.4, 600); vs.g.fillStyle = '#0460ad'; vs.g.fillRect(0, 0, vs.w, vs.h); vs.g.fillStyle = '#fff'; vs.g.font = `56px ${PIXEL}`; vs.g.textAlign = 'center'; vs.g.fillText('VERLADUNG', vs.w / 2, 75); vs.auf(); vs.m.position.set(c.x - dx / l * 8.1, y + 12.5, c.z - dz / l * 8.1); vs.m.rotation.y = Math.atan2(-dx, -dz); scene.add(vs.m); }
+  // Fahrzeugwaage am Tor
+  { const p = P(1760, 668), y = hoehe(p.x, p.z); box(18, .2, 5, 0x5a6066, p.x, y + .1, p.z, scene).rotation.y = -.12; halle(1772, 640, 6, 5, 3.4, -.12, 0xeef0ee, 0x0460ad); }
+  const band = (a, b, h0, h1, breite = 2.4) => { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), ya = hoehe(a.x, a.z) + h0, yb = hoehe(b.x, b.z) + h1; const m = box(breite, 1.3, l, 0x50585e, (a.x + b.x) / 2, (ya + yb) / 2, (a.z + b.z) / 2, scene); m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(dx, dz); m.rotation.x = -Math.atan2(yb - ya, l); for (let t = 12; t < l - 6; t += 18) { const px = a.x + dx * t / l, pz = a.z + dz * t / l, py = ya + (yb - ya) * t / l; box(.5, py - hoehe(px, pz), .5, 0x6a7278, px, (py + hoehe(px, pz)) / 2, pz, scene); KREISE.push({ x: px, z: pz, r: .7 }); } };
+  band(P(1740, 1000), P(2150, 1250), 8, 6); band({ x: KIPPSTELLE.x - 2, z: KIPPSTELLE.z + 24 }, { x: 212, z: -45 }, 12, 20, 2.2); band({ x: 212, z: -45 }, { x: 212, z: 102 }, 20, 22, 2.2); band(P(1690, 965), P(1765, 1050), 12, 8);
   // Halden (Schotter-Kegel)
-  for (const [px, py, r, h] of [[1765, 1050, 24, 13], [1800, 1095, 14, 8], [1452, 1005, 12, 7]]) { const p = bild(px, py), m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 18, 1), mat(0xd9d4c6, { flatShading: true })); m.position.set(p.x, hoehe(p.x, p.z) + h / 2 - .3, p.z); scene.add(m); }
+  for (const [px, py, r, h] of [[1765, 1050, 24, 13], [1800, 1095, 14, 8], [1452, 1005, 12, 7]]) { const p = bild(px, py); KREISE.push({ x: p.x, z: p.z, r: r * .9 }); const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 18, 1), mat(0xd9d4c6, { flatShading: true })); m.position.set(p.x, hoehe(p.x, p.z) + h / 2 - .3, p.z); scene.add(m); }
   // Solarpark
   { const a = SOLAR.a, b = SOLAR.b, reihen = Math.floor((b.z - a.z) / 9), proReihe = Math.floor((b.x - a.x) / 21), im = new THREE.InstancedMesh(new THREE.BoxGeometry(20, .12, 4.4), new THREE.MeshPhongMaterial({ color: 0x1e2c4a, specular: 0x9ab8e0, shininess: 90 }), reihen * proReihe), o = new THREE.Object3D(); let n = 0;
     for (let r = 0; r < reihen; r++) for (let k = 0; k < proReihe; k++) { const x = a.x + 11 + k * 21, z = a.z + 5 + r * 9; o.position.set(x, hoehe(x, z) + 1.7, z); o.rotation.set(-.5, 0, 0); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); } im.count = n; scene.add(im); }
@@ -323,7 +352,7 @@ function umgebungBauen() {
   for (let i = 0; i < 9; i++) { const g = gruppe(0, 0, 0, scene); box(1.8, .75, 4.3, farben[i % farben.length], 0, .7, 0, g); box(1.6, .6, 2.2, 0x2d3a44, 0, 1.3, .2, g); if (i === 4) { g.scale.set(1.4, 2.2, 2.6); } autos.push({ g, s: hash(i, 2) * lang, v: (12 + hash(i, 3) * 6) * (i % 2 ? 1 : -1), spur: i % 2 ? 2 : -2 }); }
   autos.seg = seg; autos.lang = lang;
 }
-function autosTick(dt) { if (!autos.seg) return; for (const a of autos) { a.s = ((a.s + a.v * dt) % autos.lang + autos.lang) % autos.lang; const sg = autos.seg.find(q => a.s >= q.s && a.s < q.s + q.l) || autos.seg[0], t = (a.s - sg.s) / sg.l, dx = sg.b.x - sg.a.x, dz = sg.b.z - sg.a.z, l = sg.l; const x = sg.a.x + dx * t - dz / l * a.spur, z = sg.a.z + dz * t + dx / l * a.spur; a.g.position.set(x, hoehe(x, z), z); a.g.rotation.y = Math.atan2(dx, dz) + (a.v < 0 ? Math.PI : 0); } }
+function autosTick(dt) { if (!autos.seg) return; for (const a of autos) { const p = a.g.position, fx = Math.sin(a.g.rotation.y), fz = Math.cos(a.g.rotation.y), qx = F.x - p.x, qz = F.z - p.z, vor = qx * fx + qz * fz, quer = Math.abs(qx * fz - qz * fx); const soll = vor > 0 && vor < 32 && quer < 6.5 ? 0 : 1; a.f = (a.f ?? 1) + Math.max(-dt * 1.2, Math.min(dt * .4, soll - (a.f ?? 1))); if (soll === 0 && a.f < .05 && (a.hupT = (a.hupT || 0) + dt) > 4 && Math.hypot(qx, qz) < 60) { a.hupT = -5; ton(420, .3, 'square', .04); } a.s = ((a.s + a.v * a.f * dt) % autos.lang + autos.lang) % autos.lang; const sg = autos.seg.find(q => a.s >= q.s && a.s < q.s + q.l) || autos.seg[0], t = (a.s - sg.s) / sg.l, dx = sg.b.x - sg.a.x, dz = sg.b.z - sg.a.z, l = sg.l; const x = sg.a.x + dx * t - dz / l * a.spur, z = sg.a.z + dz * t + dx / l * a.spur; a.g.position.set(x, hoehe(x, z), z); a.g.rotation.y = Math.atan2(dx, dz) + (a.v < 0 ? Math.PI : 0); } }
 
 /* ---------- Brecher, Werkstatt, Bagger, Radlader ---------- */
 const KIPPSTELLE = { x: 225, z: -98, breite: 12 }; // Bunkerkante, LKW steht nördlich davon (Blick nach Norden), Heck nach Süden
@@ -418,13 +447,13 @@ box(2.2, .12, 2.3, 0x2a2c30, 0, 0, 0, KABINE); // Boden
 box(2.2, .12, 2.3, GELB, 0, 2.35, 0, KABINE); // Dach
 for (const [x, z] of [[-1.05, -1.1], [1.05, -1.1], [-1.05, 1.1], [1.05, 1.1]]) box(.1, 2.3, .1, GELB, x, 1.18, z, KABINE); // Säulen
 box(2.2, 1.0, .08, GELB, 0, .5, 1.12, KABINE); box(.08, .9, 2.3, GELB, 1.1, .45, 0, KABINE); box(.08, .9, 2.3, GELB, -1.1, .45, 0, KABINE);
-box(2.1, 1.3, .03, glas, 0, 1.7, -1.13, KABINE); box(.03, 1.3, 2.2, glas, -1.12, 1.6, 0, KABINE); box(.03, 1.3, 2.2, glas, 1.12, 1.6, 0, KABINE); box(2.1, 1.2, .03, glas, 0, 1.6, 1.13, KABINE);
+box(2.1, 1.75, .03, glas, 0, 1.48, -1.13, KABINE); box(2.1, .06, .1, 0x2a2c30, 0, .6, -1.13, KABINE); box(.03, 1.3, 2.2, glas, -1.12, 1.6, 0, KABINE); box(.03, 1.3, 2.2, glas, 1.12, 1.6, 0, KABINE); box(2.1, 1.2, .03, glas, 0, 1.6, 1.13, KABINE);
 // Sitz
 const SITZ = gruppe(0, .12, .35, KABINE); box(.6, .14, .55, 0x2a2c30, 0, .45, 0, SITZ); box(.6, .8, .14, 0x2a2c30, 0, .9, .3, SITZ); box(.12, .2, .5, 0x2a2c30, .38, .65, 0, SITZ);
 // Augpunkt des Fahrers (Kabine lokal)
-const AUGE = new THREE.Vector3(0, 1.32, .25);
+const AUGE = new THREE.Vector3(0, 1.45, .16);
 // Armaturenbrett
-const ARMATUR = gruppe(0, .85, -.68, KABINE); box(2.0, .5, .45, 0x464a50, 0, 0, 0, ARMATUR); ARMATUR.rotation.x = .3; // Oberseite zum Fahrer geneigt
+const ARMATUR = gruppe(0, .78, -.7, KABINE); box(2.0, .4, .45, 0x464a50, 0, 0, 0, ARMATUR); ARMATUR.rotation.x = .3; // Oberseite zum Fahrer geneigt
 const anzeige = panel(.56, .21, 840); anzeige.m.position.set(0, .2, .02); anzeige.m.rotation.x = -.35; ARMATUR.add(anzeige.m); anzeige.m.position.set(0, .33, -.05); anzeige.m.rotation.x = -1.0;
 const funk = panel(.62, .12, 900); funk.m.position.set(0, 1.98, -1.05); funk.m.rotation.x = .25; KABINE.add(funk.m);
 // Rückfahrkamera-Monitor
@@ -433,7 +462,7 @@ const monitor = new THREE.Mesh(new THREE.PlaneGeometry(.26, .16), new THREE.Mesh
 const monitorRahmen = box(.29, .19, .03, 0x111111, .62, 1.35, -.8, KABINE); monitorRahmen.rotation.set(-.15, -.35, 0);
 const rueckKamera = new THREE.PerspectiveCamera(80, 1.6, .5, 200); rueckKamera.position.set(0, 4.2, 5.6); rueckKamera.rotation.set(-.55, Math.PI, 0); AUFBAU.add(rueckKamera);
 // Lenkrad an der Lenksäule
-const LENKSAEULE = gruppe(0, 1.0, -.25, KABINE); LENKSAEULE.rotation.x = .95; // Lenkradfläche zeigt zum Fahrer, Säule geht schräg nach vorn ins Armaturenbrett
+const LENKSAEULE = gruppe(0, .98, -.27, KABINE); LENKSAEULE.rotation.x = .95; // Lenkradfläche zeigt zum Fahrer, Säule geht schräg nach vorn ins Armaturenbrett
 zyl(.03, .45, 0x1d1d1b, 0, -.2, 0, LENKSAEULE, 8);
 const LENKRAD = gruppe(0, 0, 0, LENKSAEULE);
 const kranz = new THREE.Mesh(new THREE.TorusGeometry(.21, .022, 10, 32), mat(0x1d1d1b)); kranz.rotation.x = Math.PI / 2; LENKRAD.add(kranz);
@@ -487,6 +516,7 @@ const MASSE_LEER = 62000, P_MAX = 860000, F_ZUG = 300000;
 const vorn = () => new THREE.Vector3(-Math.sin(F.psi), 0, -Math.cos(F.psi));
 function radPos(lx, lz) { const s = Math.sin(F.psi), c = Math.cos(F.psi); return [F.x + lx * c + lz * s, F.z - lx * s + lz * c]; }
 let lenkradWinkel = 0; // rad, ±3π
+const KOLL_PUNKTE = [[-2.8, -5.5], [2.8, -5.5], [-2.8, 4.6], [2.8, 4.6], [0, -5.6], [-3, -.5], [3, -.5], [0, 4.7], [-3, 2.4], [3, 2.4]];
 function physik(dt) {
   const m = MASSE_LEER + F.ladung * 1000;
   // Lenkung: Lenkrad 1,5 Umdrehungen je Seite = 37° Radeinschlag
@@ -509,7 +539,7 @@ function physik(dt) {
   const v3 = vorn(); let nx = F.x + v3.x * F.v * dt, nz = F.z + v3.z * F.v * dt;
   // Kollision: Sicherheitswall, Bruchwand, Gebäude, Bagger, Anschlag
   let stoss = null;
-  for (const [lx, lz] of [[-2.8, -5.5], [2.8, -5.5], [-2.8, 4.6], [2.8, 4.6]]) { const [px, pz] = radPosBei(nx, nz, F.psi, lx, lz); if (!befahrbar(px, pz)) stoss = 'wall'; for (const h of HINDERNISSE) if (Math.hypot(px - h.x, pz - h.z) < h.r) stoss = 'objekt'; }
+  for (const [lx, lz] of KOLL_PUNKTE) { const [px, pz] = radPosBei(nx, nz, F.psi, lx, lz); if (!befahrbar(px, pz)) stoss = 'wall'; for (const h of HINDERNISSE) if (h && Math.hypot(px - h.x, pz - h.z) < h.r) stoss = 'objekt'; for (const h of KREISE) if (Math.hypot(px - h.x, pz - h.z) < h.r) stoss = 'objekt'; for (const a of autos) if (Math.abs(px - a.g.position.x) < 3 && Math.abs(pz - a.g.position.z) < 3 && Math.hypot(px - a.g.position.x, pz - a.g.position.z) < 2.6) stoss = 'objekt'; if (inRechteck(px, pz)) stoss = 'objekt'; }
   const [hx2, hz2] = radPosBei(nx, nz, F.psi, 0, 4.7); if (Math.abs(hx2 - KIPPSTELLE.x) < 8 && hz2 > KIPPSTELLE.z - .3 && hz2 < KIPPSTELLE.z + 1.5) stoss = 'anschlag';
   if (stoss) { const wucht = Math.abs(F.v); if (wucht > .8) { F.wackel = Math.min(1.5, .2 + wucht * .18); F.nickV += (F.v > 0 ? 1 : -1) * wucht * .05; tonStoss(wucht); if (stoss !== 'anschlag' || wucht > 2.5) strafe(stoss === 'anschlag' ? 'Zu schnell an den Anschlag!' : stoss === 'wall' ? 'Sicherheitswall gerammt!' : 'Zusammenstoß!', 40); } F.v = stoss === 'anschlag' ? 0 : -F.v * .15; }
   else { F.x = nx; F.z = nz; }
@@ -569,8 +599,8 @@ function zielSetzen(z) { SP.ziel = z; markierung.visible = !!z; if (z) markierun
 const markierung = new THREE.Group(); scene.add(markierung);
 { const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6, 40), new THREE.MeshBasicMaterial({ color: 0x70ceec, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .2; markierung.add(ring);
   const pfeil = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.6, 4), new THREE.MeshBasicMaterial({ color: 0x70ceec })); pfeil.rotation.x = Math.PI; pfeil.position.y = 12; markierung.add(pfeil); markierung.userData.pfeil = pfeil; }
-function schichtStart() {
-  Object.assign(SP, { phase: 'zumBagger', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, aktiv: true, schaufeln: 0, gurt: false, gurtT: 0 }); gurtZeigen();
+function schichtStart(frei = false) {
+  Object.assign(SP, { phase: 'zumBagger', zeit: 0, tonnen: 0, fuhren: 0, strafen: 0, aktiv: true, schaufeln: 0, gurt: false, gurtT: 0, frei }); gurtZeigen();
   Object.assign(F, { x: START.x, z: START.z, psi: START.psi, v: 0, ladung: 0, gang: 'N', richtung: 1, kippen: 0, kippZiel: 0 }); lenkradWinkel = 0; ladungZeigen(0); gangSetzen('N');
   zielSetzen({ x: LADESTELLE.x, z: LADESTELLE.z, r: LADESTELLE.r });
   funkSpruch('Herr Ax (Leitstand): Moin SKW 3! Erst anschnallen (GURT), dann Gang V. Die Rampe geht links runter zur Sohle, Bagger steht im Westen. Tempo 30, rechts fahren, SKW 7 kommt Dir entgegen!');
@@ -618,7 +648,7 @@ function schichtLogik(dt) {
     if (F.ladung <= 0 && F.kippen < .05 && F.kippZiel === 0) { SP.phase = 'zumBagger'; SP.hinweisR = false; zielSetzen({ x: LADESTELLE.x, z: LADESTELLE.z }); brecherTeile.gruen.material.color.setHex(0x114411); brecherTeile.rot.material.color.setHex(0xff3020); }
     if (Math.abs(F.v) > .5 && F.kippen > .1) strafe('Mit gekippter Mulde fahren ist verboten!', 30);
   }
-  if (SP.zeit >= SCHICHT) schichtEnde();
+  if (SP.zeit >= SCHICHT && !SP.frei) schichtEnde();
 }
 function baggerTick(dt, t) {
   const b = bagger; if (!b) return; b.t += dt;
@@ -686,7 +716,7 @@ function anzeigeMalen() {
   g.fillStyle = '#1d3a52'; g.fillRect(300, 140, 220, 24); g.fillStyle = F.drehzahl > 1900 ? '#ff5a4a' : '#ffd21f'; g.fillRect(300, 140, 220 * Math.min(1, F.drehzahl / 2200), 24); g.fillStyle = '#9fb6cc'; g.font = `14px ${PIXEL}`; g.fillText(`${Math.round(F.drehzahl)} U/MIN`, 300, 190);
   // Ladung, Schicht
   g.fillStyle = '#70ceec'; g.font = `16px ${PIXEL}`; g.fillText('NUTZLAST', 570, 50); g.fillStyle = '#fff'; g.font = `40px ${PIXEL}`; g.fillText(`${Math.round(F.ladung)} t`, 570, 100);
-  const rest = Math.max(0, SCHICHT - SP.zeit); g.fillStyle = '#70ceec'; g.font = `16px ${PIXEL}`; g.fillText('SCHICHT', 570, 150); g.fillStyle = '#ffd21f'; g.font = `30px ${PIXEL}`; g.fillText(`${Math.floor(rest / 60)}:${String(Math.floor(rest % 60)).padStart(2, '0')}`, 570, 192);
+  const rest = SP.frei ? SP.zeit : Math.max(0, SCHICHT - SP.zeit); g.fillStyle = '#70ceec'; g.font = `16px ${PIXEL}`; g.fillText('SCHICHT', 570, 150); g.fillStyle = '#ffd21f'; g.font = `30px ${PIXEL}`; g.fillText(`${Math.floor(rest / 60)}:${String(Math.floor(rest % 60)).padStart(2, '0')}`, 570, 192);
   g.fillStyle = '#9fb6cc'; g.font = `16px ${PIXEL}`; g.fillText(`${Math.round(SP.tonnen)} t · ${SP.fuhren} FUHREN`, 570, 240);
   // Ziel-Kompass
   if (SP.ziel) { const dx = SP.ziel.x - F.x, dz = SP.ziel.z - F.z, d = Math.hypot(dx, dz); const rel = Math.atan2(-dx, -dz) - F.psi; g.save(); g.translate(150, 260); g.fillStyle = '#70ceec'; g.font = `14px ${PIXEL}`; g.textAlign = 'center'; g.fillText(`ZIEL ${Math.round(d)} M`, 0, 46); g.rotate(-rel); g.beginPath(); g.moveTo(0, -24); g.lineTo(14, 10); g.lineTo(-14, 10); g.fill(); g.restore(); }
@@ -698,12 +728,12 @@ function anzeigeMalen() {
    EINGABE: Handtracking (Lenkrad, Fahrhebel, Taster) + Tastatur/Maus
    ========================================================================= */
 const tasten = {}; addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!tasten[k]) einmal(k); tasten[k] = true; }); addEventListener('keyup', e => { tasten[e.key.toLowerCase()] = false; });
-function einmal(k) { if (!SP.aktiv) return; if (k === 'v' || k === 'f') gangSetzen('V'); if (k === 'n') gangSetzen('N'); if (k === 'r') gangSetzen('R'); if (k === 'k') kippenUmschalten(); if (k === 'h' || k === ' ') hupen(); if (k === 'g') gurtUmschalten(); }
+function einmal(k) { if (!SP.aktiv) return; if (k === 'v' || k === 'f') gangSetzen('V'); if (k === 'n') gangSetzen('N'); if (k === 'r') gangSetzen('R'); if (k === 'k') kippenUmschalten(); if (k === 'h' || k === ' ') hupen(); if (k === 'g') gurtUmschalten(); if (k === 'c') ansichtWechseln(); }
 let blick = { yaw: 0, pitch: -.12 }, ziehen = null;
 renderer.domElement.addEventListener('pointerdown', e => { ziehen = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { ziehen = null; });
 addEventListener('pointermove', e => { if (!ziehen || renderer.xr.isPresenting) return; blick.yaw -= (e.clientX - ziehen.x) * .004; blick.pitch = Math.max(-1.1, Math.min(.6, blick.pitch - (e.clientY - ziehen.y) * .004)); ziehen = { x: e.clientX, y: e.clientY }; });
-const touchKnopf = {}; document.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t; b.addEventListener('pointerdown', e => { e.stopPropagation(); touchKnopf[k] = true; if (['v', 'n', 'k', 'h', 'g'].includes(k)) einmal(k); if (k === 'r2') einmal('r'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touchKnopf[k] = false; }); });
+const touchKnopf = {}; document.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t; b.addEventListener('pointerdown', e => { e.stopPropagation(); touchKnopf[k] = true; if (['v', 'n', 'k', 'h', 'g', 'c'].includes(k)) einmal(k); if (k === 'r2') einmal('r'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touchKnopf[k] = false; }); });
 const hebelZiel = { gas: 0 };
 function eingabe(dt) {
   if (window.__auto) { const a = window.__auto(F); lenkradWinkel = a.lenk; F.gas = a.gas; F.brems = a.brems; return; }
@@ -981,6 +1011,7 @@ function qualitaetSetzen(q, vr) {
   if (baumKronen) { const n = baumKronen.userData.max, k = q === 'schnell' ? Math.floor(n * .45) : n; baumKronen.count = baumStaemme.count = k; }
   renderer.setPixelRatio(q === 'schnell' ? 1 : Math.min(2, devicePixelRatio));
   try { renderer.xr.setFramebufferScaleFactor(q === 'schnell' ? .85 : q === 'hoch' ? 1.15 : 1); } catch (e) {}
+  try { renderer.xr.setFoveation(q === 'schnell' ? 1 : q === 'normal' ? .7 : .35); } catch (e) {}
   scene.fog.near = q === 'schnell' ? 240 : 320; scene.fog.far = q === 'schnell' ? 1400 : 2100;
 }
 zusammenfassen(AUFBAU, new Set([KABINE, MULDE_DREH])); zusammenfassen(MULDE); zusammenfassen(KABINE, new Set([LENKRAD, HEBEL, ...KONSOLE, monitorRahmen, gurtBand, gurtSchloss, rig]));
@@ -998,7 +1029,9 @@ function weltTick(dt) {
    HAUPTSCHLEIFE
    ========================================================================= */
 const uhr = new THREE.Clock(); let anzeigeT = 0, rueckT = 0, naviT = 0;
-let simZeit = 0;
+let simZeit = 0, ANSICHT = 0; const ansichtPos = new THREE.Vector3(), ansichtZiel = new THREE.Vector3();
+function ansichtWechseln() { if (renderer.xr.isPresenting) return; ANSICHT = (ANSICHT + 1) % 3; ansichtPos.set(0, 1e5, 0); funkSpruch(['Ansicht: Fahrerkabine', 'Ansicht: hinter dem SKW', 'Ansicht: von oben'][ANSICHT]); }
+addEventListener('wheel', e => { if (renderer.xr.isPresenting || ANSICHT) return; kamera.fov = Math.max(45, Math.min(95, kamera.fov + Math.sign(e.deltaY) * 4)); kamera.updateProjectionMatrix(); }, { passive: true });
 function schritt(dtFest, ohneBild) {
   const dt = dtFest || Math.min(.04, uhr.getDelta()); simZeit += dt; const t = simZeit;
   eingabe(dt);
@@ -1014,7 +1047,10 @@ function schritt(dtFest, ohneBild) {
   for (const w of dampf) { w.t = (w.t + dt * .05) % 1; w.m.position.set(w.q.x + w.t * 18, w.q.y + w.t * 40, w.q.z); w.m.scale.setScalar(1 + w.t * 3); w.m.material.opacity = .45 * (1 - w.t); }
   if (markierung.visible) { markierung.userData.pfeil.position.y = 11 + Math.sin(t * 3) * 1.2; markierung.userData.pfeil.rotation.y += dt * 2; }
   // PC-Kamera: Kopf im Fahrersitz, Maus schaut herum
-  if (!renderer.xr.isPresenting) { kamera.position.copy(AUGE); kamera.rotation.set(blick.pitch, blick.yaw, 0, 'YXZ'); }
+  if (!renderer.xr.isPresenting) {
+    if (ANSICHT === 0) { kamera.position.copy(AUGE); kamera.rotation.set(blick.pitch, blick.yaw, 0, 'YXZ'); }
+    else { const vx = -Math.sin(F.psi), vz = -Math.cos(F.psi), P = LKW.position; const ab = ANSICHT === 1 ? 24 : 6, ho = ANSICHT === 1 ? 10 : 55; ansichtZiel.set(P.x - vx * ab, P.y + ho, P.z - vz * ab); ansichtPos.lerp(ansichtZiel, Math.min(1, dt * (ANSICHT === 1 ? 3 : 6))); if (ansichtPos.distanceTo(ansichtZiel) > 60) ansichtPos.copy(ansichtZiel); rig.updateMatrixWorld(true); kamera.position.copy(rig.worldToLocal(ansichtPos.clone())); kamera.updateMatrixWorld(true); kamera.lookAt(P.x + vx * 8, P.y + 2, P.z + vz * 8); }
+  }
   haendeMalen(); blickTick(dt);
   anzeigeT -= dt; if (anzeigeT <= 0) { anzeigeT = .1; anzeigeMalen(); }
   if (SP.meldT > 0) { SP.meldT -= dt; funk.m.visible = true; } else funk.m.visible = SP.aktiv && false;
@@ -1030,7 +1066,7 @@ function schritt(dtFest, ohneBild) {
 renderer.setAnimationLoop(() => schritt());
 
 /* ---------- Start ---------- */
-gelaende(); brecher(); baggerBauen(); radladerBauen(); umgebungBauen(); baeumePflanzen(); dampfBauen();
+gelaende(); brecher(); baggerBauen(); radladerBauen(); umgebungBauen(); baeumePflanzen(); felsenStreuen(); dampfBauen();
 zusammenfassen(scene, new Set([LKW, KI.g, bagger.b, radlader.g, markierung, ...autos.map(a => a.g)])); zusammenfassen(bagger.b, new Set([bagger.oben])); zusammenfassen(KI.a, new Set([KI.ladung])); zusammenfassen(radlader.g);
 federung(.016, 0);
 async function vrLos(sitzung) {
@@ -1040,7 +1076,7 @@ async function vrLos(sitzung) {
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
     s.addEventListener('end', () => { $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
     $('#start').hidden = true;
-    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: draufhauen. Zuerst GURT!', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }]); }, 900);
+    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: draufhauen. Zuerst GURT!', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }, { text: 'FREIE FAHRT', farbe: '#70ceec', aktion: () => { sitzEinstellen(); schichtStart(true); funkSpruch('Freie Fahrt ohne Zeitlimit: Fahr durchs Werk, über die Werkstraße und die Aarstraße. Bagger und Brecher arbeiten trotzdem.'); } }]); }, 900);
   } catch (e) { $('#vrInfo').textContent = 'VR konnte nicht starten: ' + e.message; }
 }
 window.__vrStart = () => vrLos(null);
@@ -1048,5 +1084,6 @@ window.__vrSessionDa = () => vrLos(window.__xrSession);
 if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
-$('#pcBtn').onclick = () => { tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(); };
+const pcStart = frei => { tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt ohne Zeitlimit: Fahr durchs Werk, über die Werkstraße und die Aarstraße. Mit C wechselst Du die Ansicht.'); };
+$('#pcBtn').onclick = () => pcStart(false); if ($('#freiBtn')) $('#freiBtn').onclick = () => pcStart(true);
 window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt } };
