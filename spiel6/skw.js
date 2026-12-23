@@ -233,6 +233,7 @@ function bodenMaterial() {
 }
 
 /* ---------- Gelände-Mesh: fein in der Grube, grob drumherum, Hügel am Horizont ---------- */
+let HUEGEL_MAT = null;
 const FEIN = { x0: -240, x1: 280, z0: -240, z1: 240, s: 2.5 };
 const bodenUV = (x, z) => [(x - WELT.x0) / WELT.g, (z - WELT.z0) / WELT.g];
 function gelaende(qualitaet) {
@@ -267,10 +268,10 @@ function gelaende(qualitaet) {
     scene.add(new THREE.Mesh(geo, BM)); }
   // Hügelkette am Horizont (Taunus/Westerwald)
   { const ringe = 14, seg = 160, pos = [], col = [], idx = [];
-    for (let j = 0; j <= ringe; j++) for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, r = 1050 + j * 90, t = j / ringe, h = -8 + Math.pow(t, .8) * (40 + rausch(i * .18, 3) * 90 + rausch(i * .6, 9) * 25); pos.push(Math.cos(a) * r, h, Math.sin(a) * r + 50); const w = rausch(i * .3, j * .5); col.push(.32 + w * .12, .45 + w * .1, .28); }
-    for (let j = 0; j < ringe; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + 1, c = a + seg + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    for (let j = 0; j <= ringe; j++) for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, r = 1050 + j * 90, t = j / ringe, h = -8 + Math.pow(t, .8) * (70 + rausch(i * .18, 3) * 150 + rausch(i * .6, 9) * 35); pos.push(Math.cos(a) * r, h, Math.sin(a) * r + 50); const w = rausch(i * .3, j * .5), d = .3 + t * .35; col.push((.26 + w * .1) * (1 - d) + .5 * d, (.38 + w * .08) * (1 - d) + .6 * d, .24 * (1 - d) + .7 * d); }
+    for (let j = 0; j < ringe; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + 1, c = a + seg + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }))); }
+    HUEGEL_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false }); scene.add(new THREE.Mesh(geo, HUEGEL_MAT)); }
   // Wasserflächen
   const wasser = (farbe, op) => new THREE.MeshPhongMaterial({ color: farbe, emissive: new THREE.Color(farbe).multiplyScalar(.18), specular: 0xcfe8f0, shininess: 120, transparent: true, opacity: op, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (const t of TEICHE) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40), wasser(0x3f9e86, .9)); m.scale.set(t.rx * 1.05, t.rz * 1.05, 1); m.rotation.x = -Math.PI / 2; m.position.set(t.x, SOHLE - .55, t.z); scene.add(m); }
@@ -286,7 +287,7 @@ const himmel = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), new THREE.
   fragmentShader: 'uniform vec3 hor; uniform vec3 zen; uniform vec3 sonne; varying vec3 vR; void main(){ float h = max(vR.y, 0.0); vec3 c = mix(hor, zen, pow(h, .55)); if (vR.y < 0.0) c = hor * .95; float s = max(dot(normalize(vR), sonne), 0.0); c += vec3(1.0,.93,.8) * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * .25); gl_FragColor = vec4(c, 1.0); }'
 })); himmel.renderOrder = -10; himmel.frustumCulled = false; scene.add(himmel);
 const wolkenTex = canvasTex(256, 128, (g, w, h) => { for (let i = 0; i < 26; i++) { const x = 40 + hash(i, 1) * 176, y = 50 + hash(i, 2) * 30, r = 18 + hash(i, 3) * 30; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
-const wolken = []; for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: wolkenTex, transparent: true, depthWrite: false, fog: false, opacity: .9 })); const s = 260 + hash(i, 5) * 300; m.scale.set(s, s * .5, 1); m.rotation.x = Math.PI / 2; m.position.set((hash(i, 6) - .5) * 2600, 420 + hash(i, 7) * 220, (hash(i, 8) - .5) * 2600); m.renderOrder = -5; scene.add(m); wolken.push(m); }
+const wolken = []; for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: wolkenTex, transparent: true, depthWrite: false, fog: false, opacity: .9 })); const s = 700 + hash(i, 5) * 700; m.scale.set(s, s * .5, 1); m.material.opacity = .75; m.rotation.x = Math.PI / 2; m.position.set((hash(i, 6) - .5) * 3600, 520 + hash(i, 7) * 260, (hash(i, 8) - .5) * 3600); m.renderOrder = -5; scene.add(m); wolken.push(m); }
 
 /* ---------- Bäume, Häuser, Kalkwerk, Solarpark, Autos ---------- */
 function imPoly(px, py, poly) { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) r = !r; } return r; }
@@ -684,6 +685,7 @@ function tonStart() {
     for (const [typ, mul, vol] of [['sawtooth', 1, .5], ['square', .5, .35], ['sawtooth', 2.01, .15]]) { const o = AC.createOscillator(); o.type = typ; const g = AC.createGain(); g.gain.value = vol; o.connect(g).connect(motorF); o.start(); motorOsc.push({ o, mul }); }
     const len = AC.sampleRate * 2, b = AC.createBuffer(1, len, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < len; i++) x[i] = Math.random() * 2 - 1;
     const sq = AC.createBufferSource(); sq.buffer = b; sq.loop = true; schotterF = AC.createBiquadFilter(); schotterF.type = 'bandpass'; schotterF.frequency.value = 600; schotterF.Q.value = .6; schotterG = AC.createGain(); schotterG.gain.value = 0; sq.connect(schotterF).connect(schotterG).connect(master); sq.start();
+    { const ws = AC.createBufferSource(); ws.buffer = b; ws.loop = true; windF = AC.createBiquadFilter(); windF.type = 'lowpass'; windF.frequency.value = 380; windG = AC.createGain(); windG.gain.value = .05; ws.connect(windF).connect(windG).connect(master); ws.start(); }
     hupeG = AC.createGain(); hupeG.gain.value = 0; hupeG.connect(master); for (const f of [330, 415]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const g = AC.createGain(); g.gain.value = .12; o.connect(g).connect(hupeG); o.start(); }
   } catch (e) {}
 }
@@ -691,9 +693,12 @@ function ton(f, d = .08, typ = 'square', vol = .05, gleit) { if (!AC) return; co
 function rauschStoss(d, vol, f) { if (!AC) return; const len = AC.sampleRate * d, b = AC.createBuffer(1, len, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < len; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5); const s = AC.createBufferSource(); s.buffer = b; const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f; const g = AC.createGain(); g.gain.value = vol; s.connect(fl).connect(g).connect(AC.destination); s.start(); }
 const tonRumpeln = (st = 1) => { rauschStoss(.7 * st, .5 * st, 260); ton(60, .5, 'sine', .25 * st, 35); };
 const tonStoss = w => { rauschStoss(.4, Math.min(.8, w * .12), 500); ton(70, .3, 'sine', Math.min(.4, w * .06), 40); };
-let pieperT = 0, luftT = 0, vAlt = 0;
+let pieperT = 0, luftT = 0, vAlt = 0, windF = null, windG = null, vogelT = 3;
+function vogel() { if (!AC) return; const t = AC.currentTime, n = 2 + Math.floor(Math.random() * 4), f0 = 2400 + Math.random() * 1800; for (let i = 0; i < n; i++) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t + i * .13); o.frequency.exponentialRampToValueAtTime(f0 * (1.3 + Math.random() * .4), t + i * .13 + .08); g.gain.setValueAtTime(0, t + i * .13); g.gain.linearRampToValueAtTime(.025, t + i * .13 + .02); g.gain.linearRampToValueAtTime(0, t + i * .13 + .1); o.connect(g).connect(AC.destination); o.start(t + i * .13); o.stop(t + i * .13 + .12); } }
 function tonTick(dt) {
   if (!AC) return; const t = AC.currentTime, rpm = F.drehzahl, last = Math.max(F.gas, F.ladung / 120);
+  if (windG) { const tief = Math.max(0, -LKW.position.y / 54); windG.gain.setTargetAtTime(.035 + Math.min(.08, Math.abs(F.v) * .006) * (1 - tief * .5), t, .3); windF.frequency.setTargetAtTime(300 + Math.abs(F.v) * 40, t, .3); }
+  vogelT -= dt; if (vogelT < 0) { vogelT = 3 + Math.random() * 7; if (LKW.position.y > -12 && TAGESZEIT === 'tag') vogel(); }
   for (const m of motorOsc) m.o.frequency.setTargetAtTime(rpm / 60 * 3 * m.mul, t, .05);
   motorG.gain.setTargetAtTime(.1 + F.gas * .14 + last * .05, t, .08); motorF.frequency.setTargetAtTime(260 + rpm * .35 + F.gas * 500, t, .08);
   schotterG.gain.setTargetAtTime(Math.min(.35, Math.abs(F.v) * .03), t, .1); schotterF.frequency.setTargetAtTime(300 + Math.abs(F.v) * 50, t, .1);
@@ -1033,7 +1038,7 @@ const kamW = new THREE.Vector3();
 function weltTick(dt) {
   kamera.getWorldPosition(kamW); himmel.position.copy(kamW);
   sonne.position.set(LKW.position.x + SONNE_RICHT.x * 260, LKW.position.y + SONNE_RICHT.y * 260, LKW.position.z + SONNE_RICHT.z * 260); sonne.target.position.copy(LKW.position);
-  for (const w of wolken) { w.position.x += dt * 4; if (w.position.x > 1400) w.position.x -= 2800; }
+  for (const w of wolken) { w.position.x += dt * 4; if (w.position.x > 1800) w.position.x -= 3600; }
   autosTick(dt); tunnelTick(dt); knochenMalen();
 }
 
@@ -1051,7 +1056,7 @@ function tageszeitSetzen(t) {
   himmelsLicht.color.setHex(abend ? 0x9fb0d8 : 0xe4f0ff); himmelsLicht.groundColor.setHex(abend ? 0x5a4a40 : 0x8f8370); himmelsLicht.intensity = abend ? .75 : 1.15;
   HIMMEL_HORIZONT.setHex(abend ? 0xffb47c : 0xd7e6ef); HIMMEL_ZENIT.setHex(abend ? 0x4a6ca6 : 0x5f9fd6);
   scene.fog.color.setHex(abend ? 0xd89a70 : 0xd3e2ec); scene.background.setHex(abend ? 0xd89a70 : 0xd7e6ef);
-  renderer.toneMappingExposure = abend ? .95 : 1.05;
+  renderer.toneMappingExposure = abend ? .95 : 1.05; if (HUEGEL_MAT) HUEGEL_MAT.color.setHex(abend ? 0xa07868 : 0xffffff);
   for (const l of LAMPEN) l.material.color.setHex(abend ? 0xffe0a0 : 0x8a8a80);
   if (abend && !LICHT_AN) lichtUmschalten(); if (!abend && LICHT_AN) lichtUmschalten();
 }
