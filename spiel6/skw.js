@@ -36,8 +36,8 @@ function zusammenfassen(wurzel, ausser = new Set()) {
   wurzel.traverse(m => {
     if (!m.isMesh || m.isInstancedMesh || m === wurzel || m.children.length) return;
     for (let p = m; p && p !== wurzel; p = p.parent) if (ausser.has(p)) return;
-    const ma = m.material; if (Array.isArray(ma) || ma.type !== 'MeshLambertMaterial' || (ma.map && !ma.userData.teilbar) || ma.transparent || ma.vertexColors || ma.emissive.getHex() !== 0 || !m.visible || !m.geometry.attributes.uv && ma.map) return;
-    const key = ma.map ? ma.uuid : ma.color.getHex() + '|' + (ma.flatShading ? 1 : 0), geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    const ma = m.material; if (Array.isArray(ma) || (ma.type !== 'MeshLambertMaterial' && ma.type !== 'MeshPhongMaterial') || (ma.map && !ma.userData.teilbar) || ma.transparent || ma.vertexColors || ma.emissive.getHex() !== 0 || !m.visible || !m.geometry.attributes.uv && ma.map) return;
+    const key = ma.map || ma.type === 'MeshPhongMaterial' ? ma.uuid : ma.color.getHex() + '|' + (ma.flatShading ? 1 : 0), geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); if (!gruppen.has(key)) gruppen.set(key, { ma, geos: [] }); gruppen.get(key).geos.push(geo); weg.push(m);
   });
   for (const m of weg) m.parent.remove(m);
@@ -302,6 +302,15 @@ function felsenStreuen() {
   }
   im.count = n; im.castShadow = im.receiveShadow = true; scene.add(im);
 }
+function grasStreuen() {
+  const tex = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 70; i++) { const x = 10 + Math.random() * 108, hh = 50 + Math.random() * 70; g.strokeStyle = `hsl(${80 + Math.random() * 30},${40 + Math.random() * 25}%,${22 + Math.random() * 22}%)`; g.lineWidth = 2 + Math.random() * 2; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + (Math.random() - .5) * 20, h - hh * .6, x + (Math.random() - .5) * 30, h - hh); g.stroke(); } });
+  const geo = new THREE.PlaneGeometry(1.6, .9); geo.translate(0, .45, 0); const g2 = geo.clone(); g2.rotateY(Math.PI / 2); const pos = [...geo.attributes.position.array, ...g2.attributes.position.array], uv = [...geo.attributes.uv.array, ...g2.attributes.uv.array], nor = []; for (let i = 0; i < pos.length / 3; i++) nor.push(0, 1, 0); const idx = [0, 2, 1, 2, 3, 1, 4, 6, 5, 6, 7, 5];
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  const N = 4500, im = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ map: tex, alphaTest: .45, side: THREE.DoubleSide }), N), o = new THREE.Object3D(); let n = 0;
+  for (let i = 0; i < N * 4 && n < N; i++) { const a = hash(i, 51) * Math.PI * 2, d = 6 + Math.pow(hash(i, 52), 1.6) * 160, R = randR(a) + d, x = Math.cos(a) * R, z = Math.sin(a) * R; if (aufFahrweg(x, z) || imWerkshof(x, z) || imPlateau(x, z) || Math.abs(x) > 420 || Math.abs(z) > 420) continue; o.position.set(x, hoehe(x, z), z); o.rotation.y = hash(i, 53) * 3; const sc = .7 + hash(i, 54) * .9; o.scale.set(sc, sc, sc); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); }
+  im.count = n; scene.add(im); GRAS = im; GRAS.userData.max = n;
+}
+let GRAS = null;
 function baeumePflanzen() {
   const MAX = 3600, kr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), MAX), st = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .26, 1, 5, 1, true), mat(0x5a4632), MAX);
   const o = new THREE.Object3D(), c = new THREE.Color(); let n = 0;
@@ -416,7 +425,7 @@ function radladerBauen() { const g = gruppe(RADLADER_C.x, SOHLE, RADLADER_C.z, s
    ========================================================================= */
 const LKW = gruppe(0, 0, 0, scene); // Fahrgestell: Position + Gierwinkel
 const AUFBAU = gruppe(0, 0, 0, LKW); // gefedert: Hub, Nicken, Wanken
-const GELB = mat(0xf2b818), SCHWARZ = mat(0x1d1d1b), STAHL = mat(0x5a6066);
+const GELB = new THREE.MeshPhongMaterial({ color: 0xf2b818, specular: 0x6a5a30, shininess: 38 }), SCHWARZ = mat(0x1d1d1b), STAHL = new THREE.MeshPhongMaterial({ color: 0x5a6066, specular: 0x404448, shininess: 30 });
 const ACHSE_V = -2.6, ACHSE_H = 2.0, SPUR = 2.25, RADR = 1.35, RADSTAND = ACHSE_H - ACHSE_V;
 const reifen = [];
 const profilTex = canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#1b1b1b'; g.fillRect(0, 0, w, h); g.fillStyle = '#2e2e2e'; for (let i = 0; i < 24; i++) { const x = i / 24 * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 12, 0); g.lineTo(x + 26, h / 2); g.lineTo(x + 12, h); g.lineTo(x, h); g.lineTo(x + 14, h / 2); g.closePath(); g.fill(); } g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, h / 2 - 3, w, 6); });
@@ -1058,6 +1067,7 @@ let QUALI = 'normal';
 function qualitaetSetzen(q, vr) {
   if (q === 'auto') q = vr ? 'normal' : 'hoch'; QUALI = q;
   sonne.castShadow = q === 'hoch';
+  if (GRAS) GRAS.count = Math.floor(GRAS.userData.max * (q === 'schnell' ? 0 : q === 'normal' ? .5 : 1));
   if (baumKronen) { const n = baumKronen.userData.max, k = Math.floor(n * (q === 'schnell' ? .4 : q === 'normal' ? .55 : 1)); baumKronen.count = baumStaemme.count = k; }
   renderer.setPixelRatio(q === 'schnell' ? 1 : Math.min(2, devicePixelRatio));
   try { renderer.xr.setFramebufferScaleFactor(q === 'schnell' ? .85 : q === 'hoch' ? 1.15 : 1); } catch (e) {}
@@ -1072,7 +1082,7 @@ function weltTick(dt) {
   kamera.getWorldPosition(kamW); himmel.position.copy(kamW);
   sonne.position.set(LKW.position.x + SONNE_RICHT.x * 260, LKW.position.y + SONNE_RICHT.y * 260, LKW.position.z + SONNE_RICHT.z * 260); sonne.target.position.copy(LKW.position);
   for (const w of wolken) { w.position.x += dt * 4; if (w.position.x > 1800) w.position.x -= 3600; }
-  autosTick(dt); tunnelTick(dt); knochenMalen(); waschTick(dt); tourTick(dt);
+  autosTick(dt); tunnelTick(dt); knochenMalen(); waschTick(dt); tourTick(dt); fleckenTick();
 }
 
 
@@ -1131,6 +1141,15 @@ const saeule = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 16, 1, tr
 function tourZeigen() { const z = TOUR[SP.tour]; if (!z) { saeule.visible = false; return; } saeule.visible = true; saeule.position.set(z.x, hoehe(z.x, z.z) + 30, z.z); }
 function tourTick(dt) { if (!SP.frei || SP.tour == null || SP.tour >= TOUR.length) return; saeule.material.opacity = .25 + Math.sin(performance.now() / 300) * .1; const z = TOUR[SP.tour]; if (Math.hypot(F.x - z.x, F.z - z.z) < 14) { funkSpruch('Tour ' + (SP.tour + 1) + '/' + TOUR.length + ': ' + z.text, '#9fe8ff'); ton(880, .1, 'sine', .08); ton(1320, .14, 'sine', .06); SP.tour++; tourZeigen(); } }
 
+
+// Kontaktschatten unter den Fahrzeugen (auch ohne Schattenberechnung)
+const fleckTex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(.6, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const fleckMat = new THREE.MeshBasicMaterial({ map: fleckTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const FLECKEN = [];
+function fleck(obj, b, l) { const geo = new THREE.PlaneGeometry(b, l); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, fleckMat); m.renderOrder = 1; scene.add(m); FLECKEN.push({ m, obj }); }
+fleck(null, 9, 14); fleck(KI.g, 9, 14);
+function fleckenTick() { for (const f of FLECKEN) { const p = f.obj ? f.obj.position : LKW.position, r = f.obj ? f.obj.rotation.y : F.psi; f.m.position.set(p.x, hoehe(p.x, p.z) + .06, p.z); f.m.rotation.set(0, r, 0); f.m.visible = QUALI !== 'hoch' || !sonne.castShadow; } }
+
 /* =========================================================================
    HAUPTSCHLEIFE
    ========================================================================= */
@@ -1172,7 +1191,7 @@ function schritt(dtFest, ohneBild) {
 renderer.setAnimationLoop(() => schritt());
 
 /* ---------- Start ---------- */
-gelaende(); brecher(); baggerBauen(); radladerBauen(); umgebungBauen(); baeumePflanzen(); felsenStreuen(); dampfBauen();
+gelaende(); brecher(); baggerBauen(); radladerBauen(); umgebungBauen(); baeumePflanzen(); felsenStreuen(); grasStreuen(); dampfBauen();
 zusammenfassen(scene, new Set([LKW, KI.g, bagger.b, radlader.g, markierung, ...autos.map(a => a.g)])); zusammenfassen(bagger.b, new Set([bagger.oben])); zusammenfassen(KI.a, new Set([KI.ladung])); zusammenfassen(radlader.g);
 federung(.016, 0);
 async function vrLos(sitzung) {
