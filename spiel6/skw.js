@@ -837,7 +837,7 @@ function vrMenu(titel, zeilenText, knoepfe) {
   vrMenuWeg(); const g = gruppe(0, 0, 0, KABINE); const p = panel(1.3, .8, 1000); g.add(p.m);
   p.g.fillStyle = '#06223f'; p.g.fillRect(0, 0, p.w, p.h); p.g.strokeStyle = '#ffd21f'; p.g.lineWidth = 10; p.g.strokeRect(5, 5, p.w - 10, p.h - 10);
   p.g.fillStyle = '#ffd21f'; p.g.font = `40px ${PIXEL}`; p.g.textAlign = 'center'; p.g.fillText(titel, p.w / 2, 80); p.g.fillStyle = '#fff'; p.g.font = `30px ${TEXT}`; zeilenText.forEach((z, i) => p.g.fillText(z, p.w / 2, 150 + i * 42)); p.auf();
-  menuKnoepfe = knoepfe.map((k, i) => { const b = panel(.5, .13, 400); b.g.fillStyle = k.farbe || '#ffd21f'; b.g.fillRect(0, 0, b.w, b.h); b.g.fillStyle = '#1d1d1b'; b.g.font = `30px ${PIXEL}`; b.g.textAlign = 'center'; b.g.textBaseline = 'middle'; b.g.fillText(k.text, b.w / 2, b.h / 2); b.auf(); b.m.position.set((i - (knoepfe.length - 1) / 2) * .58, -.28, .01); b.m.userData.aktion = k.aktion; g.add(b.m); return b.m; });
+  menuKnoepfe = knoepfe.map((k, i) => { const b = panel(.5, .13, 400); b.g.fillStyle = k.farbe || '#ffd21f'; b.g.fillRect(0, 0, b.w, b.h); b.g.fillStyle = '#1d1d1b'; b.g.font = `30px ${PIXEL}`; b.g.textAlign = 'center'; b.g.textBaseline = 'middle'; b.g.fillText(k.text, b.w / 2, b.h / 2); b.auf(); { const zwei = knoepfe.length > 2, reihe = zwei ? Math.floor(i / 2) : 0, spalte = zwei ? i % 2 : i, n = zwei ? Math.min(2, knoepfe.length - reihe * 2) : knoepfe.length; b.m.position.set((spalte - (n - 1) / 2) * .58, (zwei ? -.12 - reihe * .16 : -.28), .01); } b.m.userData.aktion = k.aktion; g.add(b.m); return b.m; });
   g.position.set(AUGE.x, AUGE.y + .02, AUGE.z - .55); g.scale.setScalar(.45); g.traverse(o => { if (o.material) { o.material.depthTest = false; o.renderOrder = menuKnoepfe.includes(o) ? 22 : 20; } }); menuGruppe = g; ring.visible = true;
 }
 function vrMenuWeg() { if (menuGruppe) KABINE.remove(menuGruppe); menuGruppe = null; menuKnoepfe = []; ring.visible = false; blickZiel = null; if (typeof zeiger !== 'undefined') for (const Z of zeiger) { Z.lin.visible = Z.pkt.visible = false; Z.ziel = null; } }
@@ -845,7 +845,7 @@ const ray = new THREE.Raycaster();
 function blickTick(dt) {
   if (!menuKnoepfe.length) return;
   // Knopf mit der Hand antippen oder draufhauen
-  for (const H of haende) for (const n of SCHLAG_GELENKE) { const q = gelenk(H, n); if (!q) continue; for (const k of menuKnoepfe) { const l = k.worldToLocal(q.clone()); if (Math.abs(l.x) < .28 && Math.abs(l.y) < .1 && l.z < .14 && l.z > -.1) { menuDruck(k); return; } } }
+  for (const H of haende) for (const n of SCHLAG_GELENKE) { const q = gelenk(H, n); if (!q) continue; for (const k of menuKnoepfe) { const l = k.worldToLocal(q.clone()); if (Math.abs(l.x) < .27 && Math.abs(l.y) < .075 && l.z < .14 && l.z > -.1) { menuDruck(k); return; } } }
   const xc = renderer.xr.getCamera(), p = new THREE.Vector3(), q = new THREE.Quaternion(); xc.getWorldPosition(p); xc.getWorldQuaternion(q);
   const hover = zeigerTick();
   ray.set(p, new THREE.Vector3(0, 0, -1).applyQuaternion(q)); const h = ray.intersectObjects(menuKnoepfe)[0], z = h ? h.object : null;
@@ -1160,43 +1160,123 @@ function fleckenTick() { for (const f of FLECKEN) { const p = f.obj ? f.obj.posi
    Modus 'bei':  zusammen in einem SKW – einer fährt, der andere sitzt daneben, regelmäßig tauschen
    Übertragung: Supabase Realtime (Broadcast) und zusätzlich BroadcastChannel (zwei Tabs am selben Gerät)
    ========================================================================= */
-const KOOP = { an: false, raum: '', modus: 'zwei', host: false, rolle: 'fahrer', id: Math.random().toString(36).slice(2, 10), ws: null, wsBereit: false, bc: null, partner: null, partnerZeit: 0, sendT: 0, tauschMin: 5, tauschT: 0, tauschWunsch: false, ref: 1, fremd: null };
+const KOOP = { an: false, raum: '', modus: 'zwei', host: false, rolle: 'fahrer', id: Math.random().toString(36).slice(2, 10), k: null, partner: null, partnerId: null, partnerName: '', partnerZeit: 0, partnerEmpfang: 0, wartet: false, sendT: 0, tauschMin: 5, tauschT: 0, tauschWunsch: false, fremd: null, ping: 0 };
 const koopIstBeifahrer = () => KOOP.an && KOOP.modus === 'bei' && KOOP.rolle === 'beifahrer';
-function koopStatus(t) { const el = document.getElementById('koopInfo'); if (el) el.textContent = t; }
-function koopVerbinden(raum, modus, host) {
-  koopTrennen(); Object.assign(KOOP, { an: true, raum, modus, host, rolle: host ? 'fahrer' : 'beifahrer', partner: null, tauschT: 0 });
-  if (modus === 'zwei') KOOP.rolle = 'fahrer';
-  const topic = 'realtime:schaeferkalk-skw-' + raum;
-  try { KOOP.bc = new BroadcastChannel('skw-koop-' + raum); KOOP.bc.onmessage = e => { try { koopEmpfang(JSON.parse(e.data)); } catch (x) {} }; } catch (e) {}
-  const C = window.KALK_CONFIG || {}, url = (C.supabaseUrl || '').replace(/\/+$/, ''), key = C.supabaseKey || '';
-  const oeffnen = () => {
-    if (!url || !key || !KOOP.an) return;
-    let ws; try { ws = new WebSocket(url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0'); } catch (e) { return; }
-    KOOP.ws = ws; KOOP.wsBereit = false;
-    ws.onopen = () => { const p = { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } }; if (key.startsWith('eyJ')) p.access_token = key; ws.send(JSON.stringify({ topic, event: 'phx_join', payload: p, ref: '1', join_ref: '1' })); KOOP.hb = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++KOOP.ref) })); }, 25000); };
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.event === 'phx_reply' && m.ref === '1') { KOOP.wsBereit = m.payload && m.payload.status === 'ok'; koopStatus(KOOP.wsBereit ? `Raum ${raum}: online verbunden, warte auf Partner …` : 'Online-Verbindung abgelehnt (nur gleiches Gerät möglich).'); } if (m.event === 'broadcast' && m.payload && m.payload.event === 'koop') koopEmpfang(m.payload.payload); };
-    ws.onclose = () => { clearInterval(KOOP.hb); KOOP.wsBereit = false; if (KOOP.an && KOOP.ws === ws) setTimeout(oeffnen, 3000); };
-    ws.onerror = () => {};
-    KOOP.topic = topic;
-  };
-  oeffnen();
-  koopStatus(`Raum ${raum}: verbinde …`); koopSenden({ t: 'hallo', m: modus, host });
+const partnerDa = () => KOOP.an && KOOP.partnerId && performance.now() - KOOP.partnerZeit < 6000;
+function spielerName() { let n = ''; try { n = localStorage.getItem('skw-name') || ''; } catch (e) {} if (!n) { n = 'FAHRER ' + KOOP.id.slice(0, 3).toUpperCase(); } return n.slice(0, 14); }
+function koopStatus(t) { KOOP.statusText = t; const el = document.getElementById('koopInfo'); if (el) el.textContent = t; }
+
+/* ---------- Netz: eine WebSocket-Verbindung zu Supabase Realtime, mehrere Kanäle; dazu BroadcastChannel fürs selbe Gerät ---------- */
+const NETZ = { ws: null, offen: false, ref: 1, kanaele: new Map(), versuch: 0, fehler: '' };
+function netzOeffnen() {
+  if (NETZ.ws && NETZ.ws.readyState <= 1) return;
+  const C = window.KALK_CONFIG || {}, url = (C.supabaseUrl || '').replace(/\/+$/, ''), key = C.supabaseKey || ''; if (!url || !key) { NETZ.fehler = 'Kein Server eingetragen'; return; }
+  let ws; try { ws = new WebSocket(url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0'); } catch (e) { NETZ.fehler = 'WebSocket nicht möglich'; return; }
+  NETZ.ws = ws;
+  ws.onopen = () => { NETZ.offen = true; NETZ.versuch = 0; NETZ.fehler = ''; for (const k of NETZ.kanaele.values()) kanalJoin(k); clearInterval(NETZ.hb); NETZ.hb = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++NETZ.ref) })); }, 20000); };
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } const k = NETZ.kanaele.get(m.topic); if (!k) return;
+    if (m.event === 'phx_reply' && m.ref === k.joinRef) { k.ok = m.payload && m.payload.status === 'ok'; if (!k.ok) NETZ.fehler = 'Server lehnt ab: ' + JSON.stringify(m.payload && m.payload.response || '').slice(0, 80); if (k.status) k.status(); }
+    else if (m.event === 'broadcast' && m.payload && m.payload.event === 'koop') { try { k.cb(m.payload.payload); } catch (x) { console.error(x); } }
+    else if (m.event === 'phx_error' || m.event === 'phx_close') { k.ok = false; } };
+  ws.onclose = () => { NETZ.offen = false; clearInterval(NETZ.hb); for (const k of NETZ.kanaele.values()) k.ok = false; if (NETZ.ws === ws && NETZ.kanaele.size) { NETZ.versuch++; setTimeout(netzOeffnen, Math.min(10000, 1000 * NETZ.versuch)); } };
+  ws.onerror = () => { NETZ.fehler = 'Keine Verbindung zum Server'; };
 }
-function koopTrennen() { KOOP.an = false; if (KOOP.ws) try { KOOP.ws.close(); } catch (e) {} if (KOOP.bc) KOOP.bc.close(); KOOP.ws = KOOP.bc = null; clearInterval(KOOP.hb); if (KOOP.fremd) KOOP.fremd.g.visible = false; avatar.g.visible = false; }
-function koopSenden(o) {
-  if (!KOOP.an) return; o.id = KOOP.id; const s = JSON.stringify(o);
-  if (KOOP.bc) try { KOOP.bc.postMessage(s); } catch (e) {}
-  if (KOOP.ws && KOOP.wsBereit && KOOP.ws.readyState === 1) KOOP.ws.send(JSON.stringify({ topic: KOOP.topic, event: 'broadcast', payload: { type: 'broadcast', event: 'koop', payload: o }, ref: String(++KOOP.ref), join_ref: '1' }));
+function kanalJoin(k) { if (!NETZ.offen || NETZ.ws.readyState !== 1) return; k.joinRef = String(++NETZ.ref); NETZ.ws.send(JSON.stringify({ topic: k.topic, event: 'phx_join', payload: { config: { broadcast: { ack: false, self: false }, presence: { enabled: false }, private: false } }, ref: k.joinRef, join_ref: k.joinRef })); }
+function kanalAuf(name, cb, status) {
+  const topic = 'realtime:schaeferkalk-skw-' + name; if (NETZ.kanaele.has(topic)) return NETZ.kanaele.get(topic);
+  const k = { topic, cb, status, ok: false, joinRef: null, bc: null };
+  try { k.bc = new BroadcastChannel(topic); k.bc.onmessage = e => { try { cb(JSON.parse(e.data)); } catch (x) {} }; } catch (e) {}
+  NETZ.kanaele.set(topic, k); netzOeffnen(); kanalJoin(k); return k;
 }
+function kanalZu(k) { if (!k) return; try { if (NETZ.offen && k.joinRef) NETZ.ws.send(JSON.stringify({ topic: k.topic, event: 'phx_leave', payload: {}, ref: String(++NETZ.ref), join_ref: k.joinRef })); } catch (e) {} if (k.bc) k.bc.close(); NETZ.kanaele.delete(k.topic); }
+function kanalSenden(k, o) { if (!k) return; o.id = KOOP.id; const s = JSON.stringify(o); if (k.bc) try { k.bc.postMessage(s); } catch (e) {} if (NETZ.offen && k.ok && NETZ.ws.readyState === 1) NETZ.ws.send(JSON.stringify({ topic: k.topic, event: 'broadcast', payload: { type: 'broadcast', event: 'koop', payload: o }, ref: String(++NETZ.ref), join_ref: k.joinRef })); }
+const netzOnline = () => NETZ.offen && [...NETZ.kanaele.values()].some(k => k.ok);
+
+/* ---------- Lobby: offene Server finden ---------- */
+const LOBBY = { k: null, server: new Map() };
+function lobbyAuf() { if (LOBBY.k) return; LOBBY.k = kanalAuf('lobby', o => { if (o.id === KOOP.id) return; if (o.t === 'server') { LOBBY.server.set(o.code, { ...o, zeit: performance.now() }); serverListeZeigen(); } else if (o.t === 'server-zu') { LOBBY.server.delete(o.code); serverListeZeigen(); } else if (o.t === 'suche' && KOOP.host && KOOP.an) serverAnkuendigen(); }, () => kanalSenden(LOBBY.k, { t: 'suche' })); kanalSenden(LOBBY.k, { t: 'suche' }); }
+function offeneServer() { const jetzt = performance.now(); for (const [c, s] of LOBBY.server) if (jetzt - s.zeit > 7000) LOBBY.server.delete(c); return [...LOBBY.server.values()].filter(s => !s.voll && s.code !== KOOP.raum).sort((a, b) => b.zeit - a.zeit); }
+function serverAnkuendigen() { if (KOOP.an && KOOP.host) kanalSenden(LOBBY.k, { t: 'server', code: KOOP.raum, name: spielerName(), modus: KOOP.modus, voll: !!partnerDa(), laeuft: SP.aktiv }); }
+const MODUS_TEXT = { zwei: 'Jeder sein SKW', bei: 'Zusammen (Beifahrer)' };
+function serverListeZeigen() {
+  const el = document.getElementById('serverListe'); if (!el) return; const L = offeneServer();
+  el.innerHTML = L.length ? '' : '<p class="fein">Noch keine offenen Server gefunden … (Liste aktualisiert sich selbst)</p>';
+  for (const s of L) { const d = document.createElement('div'); d.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;background:#000;padding:6px 10px'; d.innerHTML = `<span style="font-size:18px">🖥 <b>${s.name.replace(/[<>&]/g, '')}</b> · ${MODUS_TEXT[s.modus] || ''} · Code ${s.code}</span>`; const b = document.createElement('button'); b.className = 'k'; b.textContent = 'Beitreten'; b.onclick = () => koopBeitreten(s.code); d.appendChild(b); el.appendChild(d); }
+  if (menuGruppe && menuGruppe.userData.serverListe) vrServerListe();
+}
+
+/* ---------- Server erstellen / beitreten / verlassen ---------- */
+function koopErstellen(modus) {
+  koopTrennen(true); lobbyAuf(); let code; do { code = String(1000 + Math.floor(Math.random() * 9000)); } while (LOBBY.server.has(code));
+  Object.assign(KOOP, { an: true, host: true, raum: code, modus, rolle: 'fahrer', partnerId: null, partner: null, wartet: false, tauschT: 0 });
+  KOOP.k = kanalAuf('raum-' + code, koopEmpfang, () => koopStatusAktualisieren());
+  serverAnkuendigen(); koopStatusAktualisieren(); koopUIAktualisieren(); return code;
+}
+function koopBeitreten(code) {
+  koopTrennen(true); lobbyAuf();
+  Object.assign(KOOP, { an: true, host: false, raum: code, modus: 'zwei', rolle: 'fahrer', partnerId: null, partner: null, wartet: true, warteSeit: performance.now() });
+  KOOP.k = kanalAuf('raum-' + code, koopEmpfang, () => kanalSenden(KOOP.k, { t: 'anfrage', name: spielerName() }));
+  kanalSenden(KOOP.k, { t: 'anfrage', name: spielerName() }); koopStatus(`Verbinde mit Server ${code} …`); koopUIAktualisieren();
+}
+function koopTrennen(still) {
+  if (KOOP.an) { kanalSenden(KOOP.k, { t: 'tschuess' }); if (KOOP.host) kanalSenden(LOBBY.k, { t: 'server-zu', code: KOOP.raum }); }
+  kanalZu(KOOP.k); KOOP.k = null; const warBei = koopIstBeifahrer(); Object.assign(KOOP, { an: false, host: false, raum: '', partnerId: null, partner: null, wartet: false });
+  if (KOOP.fremd) KOOP.fremd.g.visible = false; avatar.g.visible = false; HINDERNISSE[6] = HINDERNISSE[7] = null; if (warBei) rolleSetzen('fahrer');
+  if (!still) { koopStatus('Allein unterwegs.'); koopUIAktualisieren(); }
+}
+function koopStatusAktualisieren() {
+  if (!KOOP.an) return; const netz = netzOnline() ? `online${KOOP.ping ? ' · ' + KOOP.ping + ' ms' : ''}` : (NETZ.fehler ? 'nur dieses Gerät (' + NETZ.fehler + ')' : 'verbinde …');
+  if (KOOP.wartet) koopStatus(`Verbinde mit Server ${KOOP.raum} … (${netz})`);
+  else if (partnerDa()) koopStatus(`Server ${KOOP.raum}: ${KOOP.partnerName || 'Partner'} ist dabei · ${MODUS_TEXT[KOOP.modus]}${KOOP.modus === 'bei' ? (KOOP.rolle === 'fahrer' ? ' · Du fährst' : ' · Du bist Beifahrer') : ''} · ${netz}`);
+  else koopStatus(KOOP.host ? `Dein Server ${KOOP.raum} ist offen – warte auf Mitspieler … (${netz})` : `Server ${KOOP.raum}: Partner nicht erreichbar … (${netz})`);
+}
+function koopUIAktualisieren() { const c = document.getElementById('koopCode'), aus = document.getElementById('koopAus'); if (c) c.textContent = KOOP.an ? KOOP.raum : '–'; if (aus) aus.hidden = !KOOP.an; serverListeZeigen(); }
+function koopSenden(o) { if (KOOP.an) kanalSenden(KOOP.k, o); }
 function koopEmpfang(o) {
   if (!o || o.id === KOOP.id) return;
-  const neu = !KOOP.partner || performance.now() - KOOP.partnerZeit > 8000;
-  if (o.t === 'hallo' || o.t === 'z') { KOOP.partnerZeit = performance.now(); if (neu) { koopStatus(`Raum ${KOOP.raum}: Partner ist da! ${KOOP.modus === 'bei' ? (KOOP.rolle === 'fahrer' ? 'Du fährst zuerst.' : 'Du sitzt erst daneben.') : 'Jeder fährt seinen SKW.'}`); if (SP.aktiv) funkSpruch('Koop: Dein Partner ist verbunden!', '#9fe8ff'); if (o.t === 'hallo') koopSenden({ t: 'hallo', m: KOOP.modus, host: KOOP.host }); } }
-  if (o.t === 'z') { KOOP.partner = o; KOOP.partnerEmpfang = performance.now(); if (!KOOP.host && typeof o.ki === 'number') KOOP.kiZiel = o.ki; }
-  if (o.t === 'funk' && koopIstBeifahrer()) funkSpruchLokal(o.text, o.farbe);
-  if (o.t === 'tauschwunsch' && KOOP.rolle === 'fahrer') { KOOP.tauschWunsch = true; funkSpruchLokal('Dein Partner möchte fahren. Halt kurz an, dann wird getauscht.', '#9fe8ff'); }
-  if (o.t === 'tausch' && KOOP.modus === 'bei') { koopZustandUebernehmen(o.z); rolleSetzen('fahrer'); funkSpruchLokal('Fahrerwechsel: Jetzt fährst DU! Gurt ist dran.', '#9fe8ff'); }
-  if (o.t === 'ende' && koopIstBeifahrer()) schichtEnde();
+  // Host: Anfragen annehmen (max. 2 Spieler)
+  if (o.t === 'anfrage' && KOOP.host) { if (!partnerDa() || KOOP.partnerId === o.id) { KOOP.partnerId = o.id; KOOP.partnerName = o.name || 'Partner'; KOOP.partnerZeit = performance.now(); koopSenden({ t: 'willkommen', an: o.id, name: spielerName(), modus: KOOP.modus, tauschMin: KOOP.tauschMin, laeuft: SP.aktiv, frei: !!SP.frei }); funkOderStatus(`${KOOP.partnerName} ist Deinem Server beigetreten!`); serverAnkuendigen(); } else koopSenden({ t: 'voll', an: o.id }); koopStatusAktualisieren(); return; }
+  if (o.t === 'voll' && o.an === KOOP.id) { koopTrennen(true); koopStatus('Dieser Server ist schon voll (2 Spieler).'); koopUIAktualisieren(); return; }
+  if (o.t === 'willkommen' && o.an === KOOP.id && !KOOP.host) {
+    Object.assign(KOOP, { wartet: false, partnerId: o.id, partnerName: o.name || 'Host', partnerZeit: performance.now(), modus: o.modus, tauschMin: o.tauschMin ?? 5 }); KOOP.rolle = o.modus === 'bei' ? 'beifahrer' : 'fahrer'; if (KOOP.rolle === 'beifahrer') rolleSetzen('beifahrer');
+    funkOderStatus(`Verbunden mit ${KOOP.partnerName}! ${o.modus === 'bei' ? 'Du sitzt erst daneben.' : 'Jeder fährt seinen eigenen SKW.'}`); koopStatusAktualisieren(); koopUIAktualisieren();
+    if (o.laeuft && !SP.aktiv && renderer.xr.isPresenting) { vrMenuWeg(); sitzEinstellen(); schichtStart(o.frei); } else if (menuGruppe) vrKoopMenu();
+    return;
+  }
+  if (o.id !== KOOP.partnerId) return; // fremde Spieler ignorieren
+  KOOP.partnerZeit = performance.now();
+  if (o.t === 'ping') koopSenden({ t: 'pong', ts: o.ts });
+  else if (o.t === 'pong') { KOOP.ping = Math.round(performance.now() - o.ts); koopStatusAktualisieren(); }
+  else if (o.t === 'tschuess') { funkOderStatus(`${KOOP.partnerName || 'Partner'} hat den Server verlassen.`); if (KOOP.host) { KOOP.partnerId = null; serverAnkuendigen(); } else koopTrennen(); if (koopIstBeifahrer()) rolleSetzen('fahrer'); koopStatusAktualisieren(); }
+  else if (o.t === 'z') { KOOP.partner = o; KOOP.partnerEmpfang = performance.now(); if (!KOOP.host && typeof o.ki === 'number') KOOP.kiZiel = o.ki; }
+  else if (o.t === 'start' && !SP.aktiv && renderer.xr.isPresenting) { vrMenuWeg(); sitzEinstellen(); schichtStart(o.frei); funkSpruchLokal('Dein Partner hat gestartet – los geht’s!', '#9fe8ff'); }
+  else if (o.t === 'start' && !SP.aktiv) koopStatus(`${KOOP.partnerName} hat gestartet – tipp jetzt auf Start!`);
+  else if (o.t === 'funk' && koopIstBeifahrer()) funkSpruchLokal(o.text, o.farbe);
+  else if (o.t === 'tauschwunsch' && KOOP.rolle === 'fahrer') { KOOP.tauschWunsch = true; funkSpruchLokal('Dein Partner möchte fahren. Halt kurz an, dann wird getauscht.', '#9fe8ff'); }
+  else if (o.t === 'tausch' && KOOP.modus === 'bei') { koopZustandUebernehmen(o.z); rolleSetzen('fahrer'); funkSpruchLokal('Fahrerwechsel: Jetzt fährst DU!', '#9fe8ff'); }
+  else if (o.t === 'ende' && koopIstBeifahrer()) schichtEnde();
+}
+function funkOderStatus(t) { koopStatus(t); if (SP.aktiv || renderer.xr.isPresenting) funkSpruchLokal('Koop: ' + t, '#9fe8ff'); }
+// Netz-Takt: Ankündigen, Ping, Verbindungsanfrage wiederholen, Zeitüberschreitung erkennen (läuft auch im Menü)
+setInterval(() => {
+  if (!KOOP.an) { if (LOBBY.k) serverListeZeigen(); return; }
+  if (KOOP.host) serverAnkuendigen();
+  if (KOOP.wartet) { kanalSenden(KOOP.k, { t: 'anfrage', name: spielerName() }); if (performance.now() - KOOP.warteSeit > 12000) { const c = KOOP.raum; koopTrennen(true); koopStatus(`Server ${c} antwortet nicht. Ist er noch offen?`); koopUIAktualisieren(); return; } }
+  if (KOOP.partnerId) { koopSenden({ t: 'ping', ts: performance.now() }); if (!SP.aktiv) koopSenden({ t: 'z', r: KOOP.rolle, m: KOOP.modus, ...zustandPaket() }); if (performance.now() - KOOP.partnerZeit > 6000 && !KOOP.weg) { KOOP.weg = true; funkOderStatus('Verbindung zum Partner unterbrochen …'); } else if (performance.now() - KOOP.partnerZeit < 6000) KOOP.weg = false; }
+  koopStatusAktualisieren();
+}, 1000);
+addEventListener('pagehide', () => { if (KOOP.an) koopTrennen(true); });
+
+/* ---------- Koop-Menüs in VR (ohne Tippen: Server erstellen, Liste, Beitreten) ---------- */
+function vrHauptmenu() { vrMenu('SKW-SCHICHT', ['Lenkrad greifen und drehen, Fahrhebel rechts = Gas/Bremse.', 'Taster neben dem Lenkrad: draufhauen. Zuerst GURT!', KOOP.an ? (KOOP.statusText || '') : 'KOOP: mit einem zweiten Spieler in der gleichen Welt.'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); if (KOOP.an && KOOP.host) koopSenden({ t: 'start', frei: false }); } }, { text: 'FREIE FAHRT', farbe: '#70ceec', aktion: () => { sitzEinstellen(); schichtStart(true); if (KOOP.an && KOOP.host) koopSenden({ t: 'start', frei: true }); funkSpruch('Freie Fahrt: Folge den gelben Leuchtsäulen. Erst GURT!'); } }, { text: KOOP.an ? 'KOOP: ' + KOOP.raum : 'KOOP', farbe: '#9fe8ff', aktion: vrKoopMenu }]); }
+function vrKoopMenu() {
+  if (KOOP.an) { vrMenu('KOOP · SERVER ' + KOOP.raum, [KOOP.statusText || '', KOOP.host ? 'Dein Mitspieler findet den Server unter BEITRETEN.' : '', 'Modus: ' + MODUS_TEXT[KOOP.modus]], [{ text: 'ZURÜCK', farbe: '#70ceec', aktion: vrHauptmenu }, { text: 'TRENNEN', farbe: '#ff8a7a', aktion: () => { koopTrennen(); vrKoopMenu(); } }]); return; }
+  lobbyAuf(); vrMenu('KOOP', ['Spiel mit einem Freund in derselben Welt.', 'Er braucht dieses Spiel auf seiner Brille oder am PC.'], [{ text: 'SERVER: JEDER SKW', aktion: () => { koopErstellen('zwei'); vrKoopMenu(); } }, { text: 'SERVER: ZUSAMMEN', aktion: () => { koopErstellen('bei'); vrKoopMenu(); } }, { text: 'BEITRETEN', farbe: '#9fe8ff', aktion: vrServerListe }, { text: 'ZURÜCK', farbe: '#70ceec', aktion: vrHauptmenu }]);
+}
+function vrServerListe() {
+  const L = offeneServer().slice(0, 3);
+  vrMenu('OFFENE SERVER', L.length ? ['Tipp auf einen Server zum Beitreten.'] : ['Suche … noch kein Server offen.', 'Dein Freund muss erst einen Server erstellen.'], [...L.map(s => ({ text: (s.name.slice(0, 10) + ' ' + s.code), farbe: '#ffd21f', aktion: () => { koopBeitreten(s.code); setTimeout(vrKoopMenu, 300); } })), { text: 'ZURÜCK', farbe: '#70ceec', aktion: vrKoopMenu }]);
+  if (menuGruppe) menuGruppe.userData.serverListe = true;
 }
 function koopZustandUebernehmen(z) { if (!z) return; Object.assign(F, { x: z.x, z: z.z, psi: z.psi, v: z.v, ladung: z.ld, kippen: z.k, kippZiel: z.kz ?? z.k }); if (z.g && z.g !== F.gang) gangSetzen(z.g); F.gangNr = z.gn || F.gangNr; lenkradWinkel = z.lw || 0; Object.assign(SP, { phase: z.ph || SP.phase, tonnen: z.to ?? SP.tonnen, fuhren: z.fu ?? SP.fuhren, strafen: z.st ?? SP.strafen, zeit: z.ze ?? SP.zeit, gurt: true }); ladungZeigen(F.ladung); gurtZeigen(); if (SP.phase === 'zumBagger') zielSetzen(LADESTELLE); else if (SP.phase === 'zumBrecher') zielSetzen({ x: KIPPSTELLE.x, z: KIPPSTELLE.z - 6 }); }
 function zustandPaket() { return { x: +F.x.toFixed(2), z: +F.z.toFixed(2), psi: +F.psi.toFixed(3), v: +F.v.toFixed(2), lw: +lenkradWinkel.toFixed(2), k: +F.kippen.toFixed(3), kz: F.kippZiel, ld: Math.round(F.ladung), g: F.gang, gn: F.gangNr, ph: SP.phase, to: Math.round(SP.tonnen), fu: SP.fuhren, st: SP.strafen, ze: Math.round(SP.zeit) }; }
@@ -1314,21 +1394,23 @@ async function vrLos(sitzung) {
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
     s.addEventListener('end', () => { if (window.__vrFrei) window.__vrFrei(); $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
     $('#start').hidden = true; if (window.__ladenAus) window.__ladenAus();
-    setTimeout(() => { sitzEinstellen(); vrMenu('SKW-SCHICHT', ['Setz Dich gerade hin, Blick nach vorn.', 'Lenkrad: mit der Hand zugreifen (Faust oder kneifen) und drehen.', 'Fahrhebel rechts: nach vorn = Gas, zurück = Bremse.', 'Taster neben dem Lenkrad: draufhauen. Zuerst GURT!', 'Starten: Knopf antippen, anschauen oder mit dem Strahl zeigen und kneifen'], [{ text: 'SCHICHT STARTEN', aktion: () => { sitzEinstellen(); schichtStart(); } }, { text: 'FREIE FAHRT', farbe: '#70ceec', aktion: () => { sitzEinstellen(); schichtStart(true); funkSpruch('Freie Fahrt ohne Zeitlimit: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. Erst GURT!'); } }]); }, 900);
+    setTimeout(() => { sitzEinstellen(); vrHauptmenu(); }, 600);
   } catch (e) { $('#vrInfo').textContent = 'VR konnte nicht starten: ' + e.message; if (window.__ladenFehler) window.__ladenFehler('VR konnte nicht starten: ' + e.message); }
 }
 window.__vrStart = () => vrLos(null);
 // Koop-Lobby auf der Startseite
-{ const raumCode = () => String(1000 + Math.floor(Math.random() * 9000));
-  const neu = $('#koopNeu'), bei = $('#koopBei'), aus = $('#koopAus');
-  if (neu) neu.onclick = () => { const r = raumCode(); KOOP.tauschMin = +$('#koopTausch').value; koopVerbinden(r, $('#koopModus').value, true); $('#koopCode').textContent = r; $('#koopRaum').value = r; aus.hidden = false; };
-  if (bei) bei.onclick = () => { const r = ($('#koopRaum').value || '').replace(/\D/g, '').slice(0, 4); if (r.length !== 4) { koopStatus('Bitte den 4-stelligen Raumcode eingeben.'); return; } KOOP.tauschMin = +$('#koopTausch').value; koopVerbinden(r, $('#koopModus').value, false); $('#koopCode').textContent = r; aus.hidden = false; };
-  if (aus) aus.onclick = () => { koopTrennen(); $('#koopCode').textContent = '–'; aus.hidden = true; koopStatus('Allein unterwegs.'); rolleSetzen('fahrer'); };
+{ lobbyAuf(); const $1 = id => document.getElementById(id);
+  if ($1('koopNeuZwei')) $1('koopNeuZwei').onclick = () => { KOOP.tauschMin = +$1('koopTausch').value; koopErstellen('zwei'); };
+  if ($1('koopNeuBei')) $1('koopNeuBei').onclick = () => { KOOP.tauschMin = +$1('koopTausch').value; koopErstellen('bei'); };
+  if ($1('koopBei')) $1('koopBei').onclick = () => { const r = ($1('koopRaum').value || '').replace(/\D/g, '').slice(0, 4); if (r.length !== 4) { koopStatus('Bitte den 4-stelligen Code eingeben.'); return; } koopBeitreten(r); };
+  if ($1('koopAus')) $1('koopAus').onclick = () => koopTrennen();
+  if ($1('koopName')) { try { $1('koopName').value = localStorage.getItem('skw-name') || ''; } catch (e) {} $1('koopName').onchange = () => { try { localStorage.setItem('skw-name', $1('koopName').value.toUpperCase().replace(/[^A-Z0-9ÄÖÜ _-]/g, '').slice(0, 14)); } catch (e) {} }; }
+  serverListeZeigen();
 }
 window.__vrSessionDa = () => vrLos(window.__xrSession);
 if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
-const pcStart = async frei => { if (window.__ladenAn) window.__ladenAn('Spiel startet …'); if (!weltFertig) { $('#ladeInfo').textContent = 'Einen Moment, der Steinbruch wird noch gebaut …'; await welt; } if (window.__ladenAus) window.__ladenAus(); tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. G = Gurt, C = Ansicht.'); };
+const pcStart = async frei => { if (window.__ladenAn) window.__ladenAn('Spiel startet …'); if (!weltFertig) { $('#ladeInfo').textContent = 'Einen Moment, der Steinbruch wird noch gebaut …'; await welt; } if (window.__ladenAus) window.__ladenAus(); tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (KOOP.an && KOOP.host) koopSenden({ t: 'start', frei }); if (frei) funkSpruch('Freie Fahrt: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. G = Gurt, C = Ansicht.'); };
 $('#pcBtn').onclick = () => pcStart(false); if ($('#freiBtn')) $('#freiBtn').onclick = () => pcStart(true);
-window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, TOUR, KOOP, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt, randR, blick } };
+window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, TOUR, KOOP, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt, randR, blick, vrHauptmenu, vrKoopMenu, vrServerListe, menuKnoepfe: () => menuKnoepfe } };

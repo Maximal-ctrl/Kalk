@@ -54,12 +54,14 @@ a{color:#b4e8f7}
   <p class="fein" id="ladeInfo" style="color:#ffd21f">Steinbruch wird gebaut …</p>
   <button class="k zweit" id="pcBtn">Am Bildschirm: Schicht fahren</button>
   <button class="k zweit" id="freiBtn">Am Bildschirm: Freie Fahrt (Werk, Straßen)</button>
-  <details class="koop"><summary style="font-size:19px;cursor:pointer;color:#ffd21f">👥 Koop mit 2 Spielern</summary>
-    <p class="fein">Beide öffnen dieses Spiel (zwei Brillen, Brille + PC oder zwei Tabs). Einer erstellt einen Raum, der andere gibt den Code ein. Danach starten beide ganz normal.</p>
-    <label>Modus: <select id="koopModus"><option value="zwei">Jeder fährt seinen eigenen SKW</option><option value="bei">Zusammen in einem SKW (Beifahrer, Fahrer tauschen)</option></select></label>
-    <label>Fahrerwechsel: <select id="koopTausch"><option value="3">alle 3 Minuten</option><option value="5" selected>alle 5 Minuten</option><option value="10">alle 10 Minuten</option><option value="0">nur auf Wunsch (SITZ-Taster / T)</option></select></label>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="k" id="koopNeu">Raum erstellen</button> Code: <span id="koopCode">–</span></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input id="koopRaum" inputmode="numeric" maxlength="4" placeholder="1234"><button class="k" id="koopBei">Beitreten</button><button class="k zweit" id="koopAus" hidden>Trennen</button></div>
+  <details class="koop" open><summary style="font-size:19px;cursor:pointer;color:#ffd21f">👥 Koop: Server erstellen oder beitreten</summary>
+    <p class="fein">Zwei Spieler in derselben Welt – zwei Brillen, Brille + PC oder zwei Tabs. In der Brille geht das auch im Spiel über den Knopf KOOP.</p>
+    <label>Dein Name: <input id="koopName" maxlength="14" placeholder="FAHRER" style="width:160px;letter-spacing:1px;text-align:left"></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="k" id="koopNeuZwei">Server erstellen: jeder sein SKW</button><button class="k" id="koopNeuBei">Server erstellen: zusammen in einem SKW</button></div>
+    <label>Fahrerwechsel (zusammen): <select id="koopTausch"><option value="3">alle 3 Minuten</option><option value="5" selected>alle 5 Minuten</option><option value="10">alle 10 Minuten</option><option value="0">nur auf Wunsch (SITZ-Taster / T)</option></select></label>
+    <p class="fein" style="color:#ffd21f">Offene Server:</p>
+    <div id="serverListe" style="display:grid;gap:6px"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">Code: <span id="koopCode">–</span> <input id="koopRaum" inputmode="numeric" maxlength="4" placeholder="1234"><button class="k zweit" id="koopBei">Mit Code beitreten</button><button class="k zweit" id="koopAus" hidden>Server verlassen</button></div>
     <p class="fein" id="koopInfo">Allein unterwegs.</p>
   </details>
   <details><summary style="font-size:19px;cursor:pointer;color:#b4e8f7">⚙ Einstellungen (Grafik, Sitzhöhe, Tageszeit …)</summary><div style="display:grid;gap:10px;margin-top:10px">
@@ -102,6 +104,6 @@ window.onerror = (m, q, z) => { const i = document.getElementById('vrInfo'); if 
   const b = $('vrBtn'); b.addEventListener('click', vrKlick); b.addEventListener('pointerup', vrKlick); b.addEventListener('touchend', vrKlick);
 })();
 </script>
-<script type="module" src="skw.js?v=23"></script>
+<script type="module" src="skw.js?v=24"></script>
 </body>
 </html>
