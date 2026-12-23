@@ -11,8 +11,8 @@
 :root{--blau:#0460ad;--cyan:#70ceec;--nacht:#06223f;--kalk:#f4f2ec;--gelb:#ffd21f}
 html,body{margin:0;height:100%;background:var(--nacht);color:var(--kalk);font-family:"Jersey 15",system-ui,sans-serif;font-size-adjust:.56;overflow:hidden}
 canvas{display:block}
-#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#0a2f54,#06223f 70%);z-index:5;padding:20px}
-.karte{max-width:520px;background:var(--nacht);box-shadow:0 0 0 4px #000,0 8px 0 4px #00000059;padding:22px;display:grid;gap:12px;border-top:5px solid var(--gelb)}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;overflow:auto;background:radial-gradient(ellipse at 50% 40%,#0a2f54,#06223f 70%);z-index:5;padding:20px}
+.karte{margin:auto;max-width:520px;background:var(--nacht);box-shadow:0 0 0 4px #000,0 8px 0 4px #00000059;padding:22px;display:grid;gap:12px;border-top:5px solid var(--gelb)}
 h1{font-family:"Press Start 2P",monospace;font-weight:400;font-size:26px;margin:0;color:#c9e04a;text-shadow:3px 3px 0 #000;line-height:1.3}
 .unter{font-family:"Press Start 2P",monospace;font-size:9px;color:var(--cyan);margin:0}
 p{margin:0;font-size:20px;line-height:1.35}

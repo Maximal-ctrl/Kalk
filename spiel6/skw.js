@@ -780,7 +780,7 @@ let blick = { yaw: 0, pitch: -.12 }, ziehen = null;
 renderer.domElement.addEventListener('pointerdown', e => { ziehen = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { ziehen = null; });
 addEventListener('pointermove', e => { if (!ziehen || renderer.xr.isPresenting) return; blick.yaw -= (e.clientX - ziehen.x) * .004; blick.pitch = Math.max(-1.1, Math.min(.6, blick.pitch - (e.clientY - ziehen.y) * .004)); ziehen = { x: e.clientX, y: e.clientY }; });
-const touchKnopf = {}; document.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t; b.addEventListener('pointerdown', e => { e.stopPropagation(); touchKnopf[k] = true; if (['v', 'n', 'k', 'h', 'g', 'c', 'l'].includes(k)) einmal(k); if (k === 'r2') einmal('r'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touchKnopf[k] = false; }); });
+const touchKnopf = {}; document.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t; b.addEventListener('pointerdown', e => { e.stopPropagation(); touchKnopf[k] = true; if (['v', 'n', 'k', 'h', 'c', 'l'].includes(k)) einmal(k); if (k === 'r2') einmal('r'); if (k === 'gurt') einmal('g'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touchKnopf[k] = false; }); });
 const hebelZiel = { gas: 0 };
 function eingabe(dt) {
   if (window.__auto) { const a = window.__auto(F); lenkradWinkel = a.lenk; F.gas = a.gas; F.brems = a.brems; return; }
@@ -1188,15 +1188,22 @@ function schritt(dtFest, ohneBild) {
   rueckT -= dt; if (rueckSicht && rueckT <= 0 && !menuOffen) { rueckT = 1 / 12; const xr = renderer.xr.enabled, ziel = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(rueckZiel); renderer.render(scene, rueckKamera); renderer.setRenderTarget(ziel); renderer.xr.enabled = xr; }
   renderer.render(scene, kamera);
 }
-renderer.setAnimationLoop(() => schritt());
 
 /* ---------- Start ---------- */
-gelaende(); brecher(); baggerBauen(); radladerBauen(); umgebungBauen(); baeumePflanzen(); felsenStreuen(); grasStreuen(); dampfBauen();
-zusammenfassen(scene, new Set([LKW, KI.g, bagger.b, radlader.g, markierung, ...autos.map(a => a.g)])); zusammenfassen(bagger.b, new Set([bagger.oben])); zusammenfassen(KI.a, new Set([KI.ladung])); zusammenfassen(radlader.g);
-federung(.016, 0);
+let weltFertig = false;
+const welt = (async () => {
+  const pause = () => new Promise(r => setTimeout(r, 0)), info = t => { const el = $('#ladeInfo'); if (el) el.textContent = t; };
+  const schritte = [['Gelände', gelaende], ['Brecher und Werkstatt', brecher], ['Bagger', baggerBauen], ['Radlader', radladerBauen], ['Kalkwerk und Straßen', umgebungBauen], ['Wald', baeumePflanzen], ['Felsen', felsenStreuen], ['Gras', grasStreuen], ['Dampf', dampfBauen]];
+  for (let i = 0; i < schritte.length; i++) { info(`Steinbruch wird gebaut … ${Math.round(i / schritte.length * 100)} % (${schritte[i][0]})`); await pause(); schritte[i][1](); }
+  zusammenfassen(scene, new Set([LKW, KI.g, bagger.b, radlader.g, markierung, ...autos.map(a => a.g)])); zusammenfassen(bagger.b, new Set([bagger.oben])); zusammenfassen(KI.a, new Set([KI.ladung])); zusammenfassen(radlader.g);
+  federung(.016, 0); await pause();
+  renderer.setAnimationLoop(() => schritt()); weltFertig = true; info('Bereit!');
+  document.querySelectorAll('#start button').forEach(b => b.classList.remove('wartet'));
+})();
 async function vrLos(sitzung) {
-  try { tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, true); TUNNEL = $('#tunnel').checked; sitzhoeheSetzen(); tageszeitSetzen($('#tageszeit').value);
-    const s = sitzung || await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
+  try { const s = sitzung || await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
+    tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, true); TUNNEL = $('#tunnel').checked; sitzhoeheSetzen(); tageszeitSetzen($('#tageszeit').value);
+    if (!weltFertig) { $('#vrInfo').textContent = 'VR läuft – Steinbruch wird noch gebaut …'; await welt; }
     let raum = 'local-floor'; try { await s.requestReferenceSpace('local-floor'); } catch (e) { raum = 'local'; }
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
     s.addEventListener('end', () => { $('#start').hidden = false; SP.aktiv = false; vrMenuWeg(); kamera.position.copy(AUGE); });
@@ -1209,6 +1216,6 @@ window.__vrSessionDa = () => vrLos(window.__xrSession);
 if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
-const pcStart = frei => { tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. G = Gurt, C = Ansicht.'); };
+const pcStart = async frei => { if (!weltFertig) { $('#ladeInfo').textContent = 'Einen Moment, der Steinbruch wird noch gebaut …'; await welt; } tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt: Folge den gelben Leuchtsäulen auf Tour durchs Werk und über die Aarstraße. G = Gurt, C = Ansicht.'); };
 $('#pcBtn').onclick = () => pcStart(false); if ($('#freiBtn')) $('#freiBtn').onclick = () => pcStart(true);
 window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, TOUR, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt, randR, blick } };

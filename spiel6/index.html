@@ -11,9 +11,9 @@
 :root{--blau:#0460ad;--cyan:#70ceec;--nacht:#06223f;--kalk:#f4f2ec;--gelb:#ffd21f;--rot:#e2453b}
 html,body{margin:0;height:100%;background:var(--nacht);color:var(--kalk);font-family:"Jersey 15",system-ui,sans-serif;overflow:hidden;touch-action:none}
 canvas{display:block}
-.ov{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#0a2f54ee,#06223fee 70%);z-index:5;padding:18px;overflow:auto}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse at 50% 40%,#0a2f54ee,#06223fee 70%);z-index:5;padding:18px;overflow:auto}
 [hidden]{display:none!important}
-.karte{max-width:560px;background:var(--nacht);box-shadow:0 0 0 4px #000,0 8px 0 4px #00000059;padding:20px;display:grid;gap:12px;border-top:5px solid var(--gelb)}
+.karte{margin:auto;max-width:560px;background:var(--nacht);box-shadow:0 0 0 4px #000,0 8px 0 4px #00000059;padding:20px;display:grid;gap:12px;border-top:5px solid var(--gelb)}
 h1{font-family:"Press Start 2P",monospace;font-weight:400;font-size:clamp(18px,5vw,26px);margin:0;color:#fff;text-shadow:3px 3px 0 #000;line-height:1.3}
 h1 span{color:var(--gelb)}
 .unter{font-family:"Press Start 2P",monospace;font-size:9px;color:var(--cyan);margin:0}
@@ -41,22 +41,25 @@ a{color:#b4e8f7}
 <div class="ov" id="start"><div class="karte">
   <p class="unter">SPIEL 6 · VR · SKW-FAHRER IM STEINBRUCH</p>
   <h1>SKW-<span>SCHICHT</span></h1>
-  <p>Du sitzt in der Kabine eines 60-Tonnen-Muldenkippers im Steinbruch nach dem Vorbild Hahnstätten. <b>Schicht:</b> Rampe runter zum Bagger, 90 t laden, rauf zum Brecher, rückwärts abkippen. <b>Freie Fahrt:</b> Tour mit Leuchtsäulen durchs Kalkwerk, durch die Reifenwäsche und über die Aarstraße.</p>
-  <p class="fein" id="vrInfo">VR wird geprüft …</p>
   <button class="k gross" id="vrBtn">In VR starten</button>
+  <p class="fein" id="vrInfo">VR wird geprüft …</p>
+  <p class="fein" id="ladeInfo" style="color:#ffd21f">Steinbruch wird gebaut …</p>
   <button class="k zweit" id="pcBtn">Am Bildschirm: Schicht fahren</button>
   <button class="k zweit" id="freiBtn">Am Bildschirm: Freie Fahrt (Werk, Straßen)</button>
-  <label>Schütteln: <select id="schuetteln"><option value="1.6">stark</option><option value="1" selected>normal</option><option value="0.4">wenig</option><option value="0">aus</option></select></label>
+  <details><summary style="font-size:19px;cursor:pointer;color:#b4e8f7">⚙ Einstellungen (Grafik, Sitzhöhe, Tageszeit …)</summary><div style="display:grid;gap:10px;margin-top:10px">
+  <p>Du sitzt in der Kabine eines 60-Tonnen-Muldenkippers im Steinbruch nach dem Vorbild Hahnstätten. <b>Schicht:</b> Rampe runter zum Bagger, 90 t laden, rauf zum Brecher, rückwärts abkippen. <b>Freie Fahrt:</b> Tour mit Leuchtsäulen durchs Kalkwerk, durch die Reifenwäsche und über die Aarstraße.</p>
+    <label>Schütteln: <select id="schuetteln"><option value="1.6">stark</option><option value="1" selected>normal</option><option value="0.4">wenig</option><option value="0">aus</option></select></label>
   <label>Grafik: <select id="grafik"><option value="auto" selected>automatisch</option><option value="hoch">hoch (Schatten, beide Spiegel)</option><option value="normal">normal</option><option value="schnell">schnell (für ältere Brillen)</option></select></label>
   <label>Sitzhöhe (bessere Sicht): <select id="sitzhoehe"><option value="0" selected>normal</option><option value="0.18">höher</option><option value="0.36">ganz hoch</option></select></label>
   <label>Tageszeit: <select id="tageszeit"><option value="tag" selected>Tag</option><option value="abend">Abendschicht (Sonnenuntergang, Licht an)</option></select></label>
   <label><input type="checkbox" id="tunnel"> Komfort-Tunnel in VR (Rand wird in Kurven dunkler, hilft gegen Übelkeit)</label>
+  </div></details>
   <p class="fein"><b>VR (ohne Controller):</b> am besten im Sitzen. Lenkrad mit der Hand greifen (Faust machen oder Daumen und Zeigefinger zusammen) und drehen. Rechts der Fahrhebel: nach vorn drücken = Gas, zurückziehen = Bremse. Die Taster GURT, V/N/R, KIPP, HUPE, LICHT und SITZ neben dem Lenkrad einfach mit der Hand draufhauen. Menüknöpfe: antippen, anschauen oder mit dem Strahl aus der Hand drauf zeigen und Daumen und Zeigefinger zusammendrücken. Auf der Rampe rechts fahren, SKW 7 kommt Dir entgegen!<br><b>PC:</b> G anschnallen, W Gas, S Bremse, A/D lenken, V/N/R Fahrtrichtung, K kippen, H oder Leertaste hupen, Maus ziehen zum Umsehen.</p>
   <p class="fein"><a href="../">← Alle Spiele</a></p>
 </div></div>
 <div class="ov" id="ergebnis" hidden><div class="karte" id="ergebnisBox"></div></div>
 <div id="pcHud" hidden><div id="pcInfo">Gang V einlegen und losfahren!</div><div id="pcTasten">G Gurt · W Gas · S Bremse · A/D lenken · V/N/R Gang · K kippen · H hupen · L Licht · C Ansicht · Mausrad Zoom · Maus ziehen = umsehen</div></div>
-<div id="touch" hidden><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="g">GURT</button><button data-t="v">V</button><button data-t="n">N</button><button data-t="r2" onclick="">R</button><button data-t="k">KIPP</button><button data-t="h">📯</button><button data-t="c">CAM</button></div><div><button class="b" data-t="b">BREMS</button><button class="g" data-t="g">GAS</button></div></div>
+<div id="touch" hidden><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="gurt">GURT</button><button data-t="v">V</button><button data-t="n">N</button><button data-t="r2" onclick="">R</button><button data-t="k">KIPP</button><button data-t="h">📯</button><button data-t="c">CAM</button></div><div><button class="b" data-t="b">BREMS</button><button class="g" data-t="g">GAS</button></div></div>
 <script src="../config.js?v=1796930750"></script>
 <script>
 window.onerror = (m, q, z) => { const i = document.getElementById('vrInfo'); if (i) i.textContent = 'Fehler beim Laden: ' + m + ' (Zeile ' + z + ')'; };
@@ -68,6 +71,6 @@ document.getElementById('vrBtn').onclick = async () => {
   catch (e) { info.textContent = 'VR konnte nicht starten: ' + e.message; }
 };
 </script>
-<script type="module" src="skw.js?v=21"></script>
+<script type="module" src="skw.js?v=22"></script>
 </body>
 </html>
