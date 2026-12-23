@@ -41,7 +41,7 @@ function tick(dt) {
     if (f < .38) l.x = 300 - (300 - 158) * (f / .38), l.dir = -1;
     else if (f < .5) { l.x = 158; if (!l.geladen) { l.geladen = true; const nimm = Math.min(S.oben, capL); S.oben -= nimm; l.last = nimm; } }
     else if (f < .88) l.x = 158 + (300 - 158) * ((f - .5) / .38), l.dir = 1;
-    else { l.x = 300; if (l.last > 0) { const b = l.last; verdienen(b); schwebeZahl(318, OBEN - 96, '+' + euro(b)); if (!autoL || Math.random() < .25) kasse(); l.last = 0; } }
+    else { l.x = 300; if (l.last > 0) { const b = l.last; verdienen(b); schwebeZahl(318, OBEN - 96, '+' + euro(b)); if (!autoL || Math.random() < .25) kasse(); if (typeof muenzFlug === 'function') muenzFlug(316, OBEN - 50, autoL ? 2 : 5); l.last = 0; } }
     if (f >= 1) { l.t = 0; l.geladen = false; if (!autoL) { l.zust = 'warte'; l.x = 300; } }
   }
   // Effekte

@@ -14,9 +14,18 @@ function toast(t) { toastQ.push(t); if (!toastAn) toastWeiter(); }
 function toastWeiter() { const t = toastQ.shift(); if (!t) { toastAn = false; return; } toastAn = true; const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); setTimeout(toastWeiter, toastQ.length > 2 ? 800 : 1500); }
 function zeigeFakt(i) { const f = FAKTEN[(i - 1 + FAKTEN.length) % FAKTEN.length]; zeigen(`<h2>⛏ SOHLE ${i + 1} GEBAUT!</h2><p class="gr" style="font-size:12px">Abbau hier: ${euro(sohleRate(i, 1) * gMult())}/s auf Stufe 1</p><div class="fakt">💡 <b>Wusstest Du?</b> ${f}</div><p>Tipp: Stell eine/n Manager/-in ein, dann läuft die Sohle von allein.</p><button class="knopf gelb" onclick="zu()">WEITER ▶</button>`); }
 
+/* ---------- Münzen fliegen in die Kasse ---------- */
+let muenzT = 0;
+function muenzFlug(wx, wy, n) {
+  const now = performance.now(); if (now - muenzT < 500 || document.hidden) return; muenzT = now; const c = cv.getBoundingClientRect(), x = c.left + wx * SK, y = c.top + (wy - scrollY) * SK; if (y < c.top || y > c.bottom) return; const z = $('#geld').getBoundingClientRect();
+  for (let k = 0; k < n; k++) { const d = document.createElement('div'); d.className = 'muenze'; d.style.left = (x + (Math.random() - .5) * 30) + 'px'; d.style.top = (y + (Math.random() - .5) * 16) + 'px'; document.body.appendChild(d);
+    requestAnimationFrame(() => { d.style.transitionDelay = (k * 60) + 'ms'; d.style.transform = `translate(${z.left + 30 - parseFloat(d.style.left)}px,${z.top + 10 - parseFloat(d.style.top)}px) scale(.6)`; d.style.opacity = '.2'; }); setTimeout(() => d.remove(), 900 + k * 60); }
+  setTimeout(() => { const g2 = $('#geld'); g2.classList.add('puls'); setTimeout(() => g2.classList.remove('puls'), 120); }, 750);
+}
+let geldAnzeige = 0;
 /* ---------- Kopfzeile ---------- */
 function kopf() {
-  $('#geld').textContent = euro(S.geld); const k = kette(true); const ges = k.min + andereMinenRate(); $('#rate').textContent = ges > 0 ? `${euro(ges)}/s` : 'Tippen!';
+  geldAnzeige += (S.geld - geldAnzeige) * .35; if (Math.abs(S.geld - geldAnzeige) < Math.max(1, S.geld * 1e-4) || S.geld < geldAnzeige) geldAnzeige = S.geld; $('#geld').textContent = euro(geldAnzeige); const k = kette(true); const ges = k.min + andereMinenRate(); $('#rate').textContent = ges > 0 ? `${euro(ges)}/s` : 'Tippen!';
   $('#dia').textContent = S.dia; const b = $('#boostBtn'); const rest = (S.boostBis - jetzt()) / 1000;
   b.classList.toggle('aktiv', rest > 0); b.innerHTML = rest > 0 ? `⚡x2<small>${dauer(rest)}</small>` : `⚡BOOST<small>${S.boostLadung > 0 ? S.boostLadung + ' frei' : 'laden …'}</small>`;
   const rad = $('#radBtn'), frei = jetzt() >= S.radAb; rad.classList.toggle('bereit', frei); rad.innerHTML = frei ? '🎡<small>GRATIS!</small>' : `🎡<small>${dauer((S.radAb - jetzt()) / 1000)}</small>`;
