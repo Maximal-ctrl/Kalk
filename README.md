@@ -4,7 +4,7 @@ Fünf Browser-Spiele rund um die Ausbildung im Kalkwerk Hahnstätten.
 
 | Spiel | Worum geht es |
 |---|---|
-| **Kalk-Mine Tycoon** (`spiel4/`) | Idle-Tycoon im Stil von Idle Miner Tycoon: Sohlen mit Arbeitern, Förderkorb und LKW als Engpass-Kette, Manager (Junior/Senior/Executive/Super) mit Fähigkeiten, Gesteinsschichten zum Sprengen, Prestige je Standort, 4 Standorte, Forschung mit Punkten, Glücksrad (im Winter mit Nordpol-Manager), Kisten, Boost, Tagesaufträge, Offline-Ertrag mit Quiz. Quellcode in `spiel4/teile/` → `mine.js`. Die alte Version liegt in `spiel4/klassisch.html`. |
+| **Kalkwerk Welt** (`spiel4/`) | Idle-Tycoon nach dem Prinzip der ersten Version: Anlagen kaufen (x1/x10/x100/Nächste/Max), je Anlage 3 Geräte zum Upgraden, Azubis für Automatik, Meister-Karten, Forschung. Weltkarte mit 12 Ländern und je 3 Werksgrößen (6/8/10 Anlagen), unterschiedliche Kalkqualität, eigene Kasse je Werk, Modernisieren für Meisterbriefe. Kalkbörse mit 6 Produkten und wechselnden Kursen, Kundenaufträge, 18 Großprojekte mit Echtzeit-Bauzeit (ca. 48 h Inhalt). Störungen und Events mit Puzzles (Kabel, Schalter-Reihenfolge, Druck). Realistisch gezeichnete Szenen mit SKW-Serpentine, Tag/Nacht, Wetter. Quellcode in `spiel4/werk/` → `werk.js`. Ältere Versionen: `spiel4/klassisch.html` (erste Version), `spiel4/mine.html` (Kalk-Mine). |
 | **Schicht-Survivor** (`spiel5/`) | Action im Stil von Vampire Survivors: 5 Minuten gegen Störungen überleben, alle paar Sekunden ein Level-up mit 3 Karten, Werkzeuge entwickeln sich, Berufe freischalten, Werkstatt-Upgrades, tägliche Tagesschicht, Bestenliste. |
 | **Kalkstapel** (`spiel2/`) | Stapel Kalksteine zu vollen Reihen, die zu Kalkstaub zerbröseln. Mit Kalkfieber, Aufträgen, Tag-und-Nacht-Schicht und Bestenliste. |
 | **SKW-Schicht** (`spiel6/`) | VR-Muldenkipper in der Ich-Perspektive. Karte nach dem Luftbild des Steinbruchs Hahnstätten (vereinfacht): Grube mit 6 Sohlen, Rampe mit 10 % Gefälle an Nord- und Westwand, Brecher-Plateau und Kalkwerk im Osten, Felder, Wald, Absetzteich, Solarpark. Lenkrad und Fahrhebel per Handtracking, Taster GURT/V/N/R/KIPP/HUPE/SITZ zum Draufhauen, Menüs per Klick-Strahl. Rückspiegel, Navi und Rückfahrkamera, Gegenverkehr (SKW 7, Rechtsverkehr), Federung und Schütteln, Komfort-Tunnel und drei Grafikstufen. Neu: Kalkwerk und Straßen befahrbar (Werkstraße, Verladebrücke, Waage, Reifenwäsche, Aarstraße mit Autos), freie Fahrt mit Erkundungstour, Abendschicht mit Scheinwerfern, Kameraansichten am PC (C), wählbare Sitzhöhe. Koop für 2 Spieler (Raumcode, über Supabase Realtime): eigener SKW je Spieler oder zusammen in einem SKW mit Fahrerwechsel. |
@@ -21,7 +21,7 @@ Fünf Browser-Spiele rund um die Ausbildung im Kalkwerk Hahnstätten.
 index.html            Startseite
 spiel2/index.html     Kalkstapel als eine Datei
 spiel3/               VR-Praktikum (WebXR, three.js lokal in spiel3/lib)
-spiel4/index.html     Kalkwerk-Tycoon als eine Datei
+spiel4/index.html     Kalkwerk Welt (Quellcode in spiel4/werk/)
 spiel5/index.html     Schicht-Survivor als eine Datei
 spiel6/               SKW-Schicht (nutzt three.js aus spiel3/lib)
 spiel7/               Kalk-Hof (nutzt three.js aus spiel3/lib; teile/*.js -> hof.js)
