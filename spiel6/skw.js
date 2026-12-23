@@ -20,7 +20,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd7e6ef); scene.fog = new THREE.Fog(0xd3e2ec, 320, 2100);
 const kamera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, .03, 4200);
 addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x8f8370, 1.15));
+const himmelsLicht = new THREE.HemisphereLight(0xe4f0ff, 0x8f8370, 1.15); scene.add(himmelsLicht);
 const sonne = new THREE.DirectionalLight(0xfff0da, 2.1); sonne.position.set(-150, 220, 90); scene.add(sonne, sonne.target);
 sonne.shadow.mapSize.set(2048, 2048); Object.assign(sonne.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 500 }); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .05;
 
@@ -433,7 +433,7 @@ box(2.6, 1.8, 2.6, GELB, 0, 2.6, -4.3, AUFBAU); // Motor
 const grill = box(2.6, 1.6, .2, mat(0x2a2c30), 0, 2.5, -5.62, AUFBAU); for (let i = 0; i < 6; i++) box(2.4, .06, .22, 0x5a6066, 0, 1.9 + i * .25, -5.64, AUFBAU);
 for (const s of [-1, 1]) { box(.12, 1, .12, 0xffd21f, s * 3.1, 4.15, -4.7, AUFBAU); box(.08, .08, 2.6, 0xffd21f, s * 3.1, 4.6, -3.4, AUFBAU); } // Geländer
 box(6.3, .08, .08, 0xffd21f, 0, 4.6, -4.75, AUFBAU);
-const scheinw = []; for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, .1), new THREE.MeshBasicMaterial({ color: 0xfff6d0 })); l.position.set(s * .9, 3.3, -4.75); AUFBAU.add(l); scheinw.push(l); }
+const SCHEINW_LICHT = []; const scheinw = []; for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, .1), new THREE.MeshBasicMaterial({ color: 0xfff6d0 })); l.position.set(s * .9, 3.3, -4.75); AUFBAU.add(l); scheinw.push(l); }
 box(.9, 2.2, .3, 0x5a6066, -2.9, 2.4, -4.6, AUFBAU); // Aufstiegsleiter
 for (let i = 0; i < 5; i++) box(.85, .05, .3, 0x9aa4aa, -2.9, 1.5 + i * .42, -4.78, AUFBAU);
 for (const x of [.95, 1.45]) { zyl(.16, 2.2, 0x2a2a2a, x, 4.6, -2.6, AUFBAU, 10); zyl(.19, .25, 0x5a6066, x, 5.75, -2.6, AUFBAU, 10); } // Auspuff
@@ -451,7 +451,8 @@ box(2.1, 1.75, .03, glas, 0, 1.48, -1.13, KABINE); box(2.1, .06, .1, 0x2a2c30, 0
 // Sitz
 const SITZ = gruppe(0, .12, .35, KABINE); box(.6, .14, .55, 0x2a2c30, 0, .45, 0, SITZ); box(.6, .8, .14, 0x2a2c30, 0, .9, .3, SITZ); box(.12, .2, .5, 0x2a2c30, .38, .65, 0, SITZ);
 // Augpunkt des Fahrers (Kabine lokal)
-const AUGE = new THREE.Vector3(0, 1.45, .16);
+const AUGE = new THREE.Vector3(0, 1.45, .16); const AUGE_Y0 = 1.45;
+function sitzhoeheSetzen() { const el = document.getElementById('sitzhoehe'); AUGE.y = AUGE_Y0 + (el ? +el.value : 0); }
 // Armaturenbrett
 const ARMATUR = gruppe(0, .78, -.7, KABINE); box(2.0, .4, .45, 0x464a50, 0, 0, 0, ARMATUR); ARMATUR.rotation.x = .3; // Oberseite zum Fahrer geneigt
 const anzeige = panel(.56, .21, 840); anzeige.m.position.set(0, .2, .02); anzeige.m.rotation.x = -.35; ARMATUR.add(anzeige.m); anzeige.m.position.set(0, .33, -.05); anzeige.m.rotation.x = -1.0;
@@ -474,10 +475,10 @@ const HEBEL_DREH = gruppe(.43, .72, -.02, KABINE); box(.14, .18, .3, 0x2a2c30, 0
 const HEBEL = gruppe(0, 0, 0, HEBEL_DREH); zyl(.015, .26, 0x9aa4aa, 0, .13, 0, HEBEL, 8); const hebelKnauf = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), mat(0x1d1d1b)); hebelKnauf.position.y = .28; HEBEL.add(hebelKnauf);
 // Taster auf der Armatur (antippen mit dem Zeigefinger)
 const TASTER = [];
-const KONSOLE = [-1, 1].map(s => { const g = gruppe(s * .5 + (s < 0 ? -.06 : 0), .98, -.3, KABINE); g.rotation.set(.55, -s * .35, 0); box(s < 0 ? .6 : .46, .06, .2, 0x464a50, 0, -.04, 0, g); box(.06, .5, .06, 0x2a2c30, 0, -.3, .02, g); return g; });
+const KONSOLE = [-1, 1].map(s => { const g = gruppe(s * .56, .98, -.3, KABINE); g.rotation.set(.55, -s * .35, 0); box(.6, .06, .2, 0x464a50, 0, -.04, 0, g); box(.06, .5, .06, 0x2a2c30, 0, -.3, .02, g); return g; });
 function taster(name, text, farbe, x, y, z) { const t = gruppe(x, y, z, KONSOLE[['GURT', 'V', 'N', 'R'].includes(name) ? 0 : 1]); const k = box(.12, .04, .14, farbe, 0, 0, 0, t); const p = panel(.12, .14, 200); p.g.fillStyle = '#1d1d1b'; p.g.font = `${text.length > 2 ? 36 : 80}px ${PIXEL}`; p.g.textAlign = 'center'; p.g.textBaseline = 'middle'; p.g.fillText(text, 100, 117); p.auf(); p.m.rotation.x = -Math.PI / 2; p.m.position.set(0, .0205, 0); k.add(p.m); TASTER.push({ name, k, t, an: false, farbe }); return k; }
 taster('GURT', 'GURT', 0xe07020, -.21, 0, 0); taster('V', 'V', 0x3cc46a, -.07, 0, 0); taster('N', 'N', 0x9aa4aa, .07, 0, 0); taster('R', 'R', 0xe2453b, .21, 0, 0);
-taster('KIPPEN', 'KIPP', 0xffd21f, -.14, 0, 0); taster('HUPE', 'HUPE', 0x70ceec, 0, 0, 0); taster('SITZ', 'SITZ', 0x5a6066, .14, 0, 0);
+taster('KIPPEN', 'KIPP', 0xffd21f, -.21, 0, 0); taster('HUPE', 'HUPE', 0x70ceec, -.07, 0, 0); taster('LICHT', 'LICHT', 0xf0f0e0, .07, 0, 0); taster('SITZ', 'SITZ', 0x5a6066, .21, 0, 0);
 // Mulde (kippbar um die Hinterkante)
 const MULDE_DREH = gruppe(0, 3.25, 5.4, AUFBAU);
 const MULDE = gruppe(0, 0, -5.4, MULDE_DREH);
@@ -728,12 +729,12 @@ function anzeigeMalen() {
    EINGABE: Handtracking (Lenkrad, Fahrhebel, Taster) + Tastatur/Maus
    ========================================================================= */
 const tasten = {}; addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!tasten[k]) einmal(k); tasten[k] = true; }); addEventListener('keyup', e => { tasten[e.key.toLowerCase()] = false; });
-function einmal(k) { if (!SP.aktiv) return; if (k === 'v' || k === 'f') gangSetzen('V'); if (k === 'n') gangSetzen('N'); if (k === 'r') gangSetzen('R'); if (k === 'k') kippenUmschalten(); if (k === 'h' || k === ' ') hupen(); if (k === 'g') gurtUmschalten(); if (k === 'c') ansichtWechseln(); }
+function einmal(k) { if (!SP.aktiv) return; if (k === 'v' || k === 'f') gangSetzen('V'); if (k === 'n') gangSetzen('N'); if (k === 'r') gangSetzen('R'); if (k === 'k') kippenUmschalten(); if (k === 'h' || k === ' ') hupen(); if (k === 'g') gurtUmschalten(); if (k === 'c') ansichtWechseln(); if (k === 'l') lichtUmschalten(); }
 let blick = { yaw: 0, pitch: -.12 }, ziehen = null;
 renderer.domElement.addEventListener('pointerdown', e => { ziehen = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { ziehen = null; });
 addEventListener('pointermove', e => { if (!ziehen || renderer.xr.isPresenting) return; blick.yaw -= (e.clientX - ziehen.x) * .004; blick.pitch = Math.max(-1.1, Math.min(.6, blick.pitch - (e.clientY - ziehen.y) * .004)); ziehen = { x: e.clientX, y: e.clientY }; });
-const touchKnopf = {}; document.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t; b.addEventListener('pointerdown', e => { e.stopPropagation(); touchKnopf[k] = true; if (['v', 'n', 'k', 'h', 'g', 'c'].includes(k)) einmal(k); if (k === 'r2') einmal('r'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touchKnopf[k] = false; }); });
+const touchKnopf = {}; document.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t; b.addEventListener('pointerdown', e => { e.stopPropagation(); touchKnopf[k] = true; if (['v', 'n', 'k', 'h', 'g', 'c', 'l'].includes(k)) einmal(k); if (k === 'r2') einmal('r'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { touchKnopf[k] = false; }); });
 const hebelZiel = { gas: 0 };
 function eingabe(dt) {
   if (window.__auto) { const a = window.__auto(F); lenkradWinkel = a.lenk; F.gas = a.gas; F.brems = a.brems; return; }
@@ -772,7 +773,7 @@ function haendeTick(dt) {
   hebelZiel.gas = gasHand ?? hebelZiel.gas * Math.pow(.02, dt); // losgelassen: federt in die Mitte zurück
   F.gas = Math.max(0, hebelZiel.gas); F.brems = Math.max(0, -hebelZiel.gas);
 }
-function tasterDruck(n) { const t = TASTER.find(x => x.name === n); if (t) { t.k.position.y = -.012; setTimeout(() => t.k.position.y = 0, 160); } ton(700, .04); if (n === 'V' || n === 'N' || n === 'R') gangSetzen(n); if (n === 'KIPPEN') kippenUmschalten(); if (n === 'HUPE') hupen(); if (n === 'SITZ') { sitzEinstellen(); funkSpruch('Sitz eingestellt.'); } if (n === 'GURT') gurtUmschalten(); }
+function tasterDruck(n) { const t = TASTER.find(x => x.name === n); if (t) { t.k.position.y = -.012; setTimeout(() => t.k.position.y = 0, 160); } ton(700, .04); if (n === 'V' || n === 'N' || n === 'R') gangSetzen(n); if (n === 'KIPPEN') kippenUmschalten(); if (n === 'HUPE') hupen(); if (n === 'SITZ') { sitzEinstellen(); funkSpruch('Sitz eingestellt.'); } if (n === 'GURT') gurtUmschalten(); if (n === 'LICHT') lichtUmschalten(); }
 function haendeMalen() {
   const o = new THREE.Object3D(); let i = 0;
   if (renderer.xr.isPresenting) for (const H of haende) for (const n of GELENKE) { const p = gelenk(H, n); if (!p || i >= 50) continue; o.position.copy(p); o.scale.setScalar(n.endsWith('tip') ? .9 : 1.1); o.updateMatrix(); handMesh.setMatrixAt(i, o.matrix); handMesh.setColorAt(i, H.greift ? handHandschuh : handHaut); i++; }
@@ -1025,6 +1026,28 @@ function weltTick(dt) {
   autosTick(dt); tunnelTick(dt); knochenMalen();
 }
 
+
+// Scheinwerfer (echte Lichtkegel) und Tageszeit
+for (const s of [-1, 1]) { const L = new THREE.SpotLight(0xfff2d8, 0, 120, .42, .45, 1.2); L.position.set(s * .9, 3.3, -4.9); L.target.position.set(s * 2, -1, -40); AUFBAU.add(L, L.target); L.visible = false; SCHEINW_LICHT.push(L); }
+let LICHT_AN = false;
+function lichtUmschalten() { LICHT_AN = !LICHT_AN; for (const L of SCHEINW_LICHT) { L.visible = LICHT_AN; L.intensity = LICHT_AN ? (TAGESZEIT === 'abend' ? 900 : 200) : 0; } for (const l of scheinw) l.material.color.setHex(LICHT_AN ? 0xffffff : 0x8a8676); const t = TASTER.find(x => x.name === 'LICHT'); if (t) t.k.material.emissive = new THREE.Color(LICHT_AN ? 0x666600 : 0); ton(LICHT_AN ? 1500 : 1000, .04, 'square', .03); }
+let TAGESZEIT = 'tag';
+const LAMPEN = [];
+function tageszeitSetzen(t) {
+  TAGESZEIT = t; const abend = t === 'abend';
+  SONNE_RICHT.set(abend ? -.75 : -.35, abend ? .16 : .62, abend ? .62 : .7).normalize();
+  sonne.color.setHex(abend ? 0xffa060 : 0xfff0da); sonne.intensity = abend ? 1.5 : 2.1;
+  himmelsLicht.color.setHex(abend ? 0x9fb0d8 : 0xe4f0ff); himmelsLicht.groundColor.setHex(abend ? 0x5a4a40 : 0x8f8370); himmelsLicht.intensity = abend ? .75 : 1.15;
+  HIMMEL_HORIZONT.setHex(abend ? 0xffb47c : 0xd7e6ef); HIMMEL_ZENIT.setHex(abend ? 0x4a6ca6 : 0x5f9fd6);
+  scene.fog.color.setHex(abend ? 0xd89a70 : 0xd3e2ec); scene.background.setHex(abend ? 0xd89a70 : 0xd7e6ef);
+  renderer.toneMappingExposure = abend ? .95 : 1.05;
+  for (const l of LAMPEN) l.material.color.setHex(abend ? 0xffe0a0 : 0x8a8a80);
+  if (abend && !LICHT_AN) lichtUmschalten(); if (!abend && LICHT_AN) lichtUmschalten();
+}
+// Laternen im Werk und am Brecher (leuchten abends)
+for (const [px, py, ox, oz] of [[1560, 470, 12, 0], [1600, 600, 12, 0], [1625, 720, -12, 0], [1610, 860, -12, 0], [1700, 660, 0, -12], [1500, 380, 12, 0]]) { const p = bild(px, py), y = hoehe(p.x, p.z), q = { x: p.x + ox, z: p.z + oz }; box(.25, 10, .25, 0x6a7278, q.x, y + 5, q.z, scene); const l = box(1.2, .3, .6, new THREE.MeshBasicMaterial({ color: 0x8a8a80 }), q.x - .5, y + 10, q.z, scene); LAMPEN.push(l); KREISE.push({ x: q.x, z: q.z, r: .5 }); }
+{ const y = hoehe(KIPPSTELLE.x, KIPPSTELLE.z - 6); for (const s of [-1, 1]) { const x = KIPPSTELLE.x + s * 11, z = KIPPSTELLE.z - 2; box(.25, 9, .25, 0x6a7278, x, y + 4.5, z, scene); LAMPEN.push(box(1.2, .3, .6, new THREE.MeshBasicMaterial({ color: 0x8a8a80 }), x, y + 9, z, scene)); KREISE.push({ x, z, r: .5 }); } }
+
 /* =========================================================================
    HAUPTSCHLEIFE
    ========================================================================= */
@@ -1070,7 +1093,7 @@ gelaende(); brecher(); baggerBauen(); radladerBauen(); umgebungBauen(); baeumePf
 zusammenfassen(scene, new Set([LKW, KI.g, bagger.b, radlader.g, markierung, ...autos.map(a => a.g)])); zusammenfassen(bagger.b, new Set([bagger.oben])); zusammenfassen(KI.a, new Set([KI.ladung])); zusammenfassen(radlader.g);
 federung(.016, 0);
 async function vrLos(sitzung) {
-  try { tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, true); TUNNEL = $('#tunnel').checked;
+  try { tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, true); TUNNEL = $('#tunnel').checked; sitzhoeheSetzen(); tageszeitSetzen($('#tageszeit').value);
     const s = sitzung || await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
     let raum = 'local-floor'; try { await s.requestReferenceSpace('local-floor'); } catch (e) { raum = 'local'; }
     renderer.xr.setReferenceSpaceType(raum); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s);
@@ -1084,6 +1107,6 @@ window.__vrSessionDa = () => vrLos(window.__xrSession);
 if (window.__xrSession) window.__vrSessionDa();
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!window.__xrSession) $('#vrInfo').textContent = ok ? 'VR-Brille erkannt. Setz Dich hin und tipp auf „In VR starten“!' : 'Keine VR-Brille erkannt. Du kannst am Bildschirm fahren.'; }).catch(() => {});
 else $('#vrInfo').textContent = 'Dieser Browser kann kein WebXR. Am Bildschirm geht es trotzdem.';
-const pcStart = frei => { tonStart(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt ohne Zeitlimit: Fahr durchs Werk, über die Werkstraße und die Aarstraße. Mit C wechselst Du die Ansicht.'); };
+const pcStart = frei => { tonStart(); sitzhoeheSetzen(); SCHUETTELN = +$('#schuetteln').value; qualitaetSetzen($('#grafik').value, false); tageszeitSetzen($('#tageszeit').value); $('#start').hidden = true; $('#pcHud').hidden = false; if (matchMedia('(pointer:coarse)').matches) $('#touch').hidden = false; schichtStart(frei); if (frei) funkSpruch('Freie Fahrt ohne Zeitlimit: Fahr durchs Werk, über die Werkstraße und die Aarstraße. Mit C wechselst Du die Ansicht.'); };
 $('#pcBtn').onclick = () => pcStart(false); if ($('#freiBtn')) $('#freiBtn').onclick = () => pcStart(true);
 window.__skw = { F, SP, schichtStart, gangSetzen, kippenUmschalten, hupen, get lenk() { return lenkradWinkel; }, set lenk(v) { lenkradWinkel = v; }, hoehe, RAMPE, LADESTELLE, KIPPSTELLE, befahrbar, rig, LKW, vrMenu, KI, dbg: { scene, renderer, THREE, kamera, qualitaetSetzen, schritt } };
